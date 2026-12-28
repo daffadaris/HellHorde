@@ -5,7 +5,7 @@ import { CORE, HARD, KINDS, LAST_WAVE, MANA, POWERS, SLOTS, SPARED, START_GOLD, 
 import { MAPS } from '../js/maps.js';
 import { STEP, armsOf, build, cast, coreMax, createGame, enemyHp, harvest, repairCost, starsOf, startWave, step, upgrade } from '../js/sim.js';
 import { BOARDS, KIT, NODES, SCREEN, SOULS, TABS, allOpen, isKnown, powerOf } from '../js/tech.js';
-import { PROFILES, backup, canLearn, earned, erase, forget, isOpen, isReady, learn, left, missing, nextCost, pack, peek, prizes, rankIn, readProgress, record, restore, runKey, saveProgress, techOf } from '../js/progress.js';
+import { PROFILES, backup, canLearn, earned, erase, forget, isOpen, isReady, learn, left, missing, nextCost, pack, peek, prizes, rankIn, readProgress, record, restore, runKey, saveProgress, techOf, glance, savedAt } from '../js/progress.js';
 
 const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
 const TOWER = slotsOf('tower')[2];
@@ -340,10 +340,18 @@ test('a file that is no profile, or does not fit, changes nothing', () => {
   withStorage(1e6, () => { saveProgress(played(3)); localStorage.setItem(runKey(1), JSON.stringify('x'.repeat(2000))); file = backup(1); });
   withStorage(1500, (kept) => {
     saveProgress(played(1));
-    const before = [...kept];
+    const before = new Map(kept); // the order of the keys does not matter
     for (const text of ['', 'null', '[]', '{}', '{"hellhorde":1}', '{"hellhorde":1,"saves":{"other":"1"}}', '{"hellhorde":2,"saves":{"hellhorde-progress":"{}"}}', '{"hellhorde":1,"saves":{"hellhorde-progress":"{oops"}}', file]) {
       assert.equal(restore(1, text), false, text.slice(0, 60));
-      assert.deepEqual([...kept], before);
+      assert.deepEqual(kept, before);
     }
   });
 });
+
+test('a backup shows its stars and souls, and a profile knows when it was saved', () => withStorage(1e6, () => {
+  assert.equal(savedAt(1), null);
+  saveProgress(played(3));
+  assert.ok(savedAt(1) > 0);
+  assert.deepEqual(glance(backup(1)), peek(1));
+  assert.equal(earned(glance('{oops')), 0);
+}));

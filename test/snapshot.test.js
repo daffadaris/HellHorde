@@ -35,7 +35,7 @@ test('moments of battles make room for the stars, and go with their profile but 
     const progress = JSON.stringify(readProgress(null));
     store(first, 'x'.repeat(4990));
     saveProgress(readProgress(null));
-    assert.deepEqual([...kept], [['hellhorde-progress', progress]]);
+    assert.deepEqual([kept.has(first), kept.get('hellhorde-progress')], [false, progress]);
     store(first, 'x'.repeat(3000));
     store(second, 'y'.repeat(3000)); // the newest battle stays
     assert.deepEqual([kept.has(first), kept.has(second)], [false, true]);

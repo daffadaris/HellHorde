@@ -5,6 +5,7 @@ import { KIT, NODES, SOULS, kitPart } from './tech.js';
 const KEY = 'hellhorde-progress';
 const WON = 'hellhorde-won'; // the furthest map won, from before there were stars
 const GUIDED = 'hellhorde-guided';
+const WHEN = 'hellhorde-when'; // the time of the last save, shown when the cloud has another one
 const runOf = (id) => `hellhorde-run-4-${id}`;
 const nowOf = (id) => `${runOf(id)}-now`;
 
@@ -112,7 +113,9 @@ export function store(key, text) {
     PROFILES.forEach(dropMoments);
     localStorage.setItem(key, text);
   }
+  try { localStorage.setItem(keyIn(profile, WHEN), String(Date.now())); } catch { /* only the date is missing */ }
 }
+const undated = (n) => localStorage.removeItem(keyIn(n, WHEN));
 const dropMoments = (n) => { for (const { id } of MAPS) localStorage.removeItem(keyIn(n, nowOf(id))); };
 export function saveProgress(p) {
   try { store(keyIn(profile, KEY), JSON.stringify(p)); } catch { /* lasts until the page closes */ }
@@ -134,7 +137,17 @@ export function peek(n) {
 export function playAs(n) {
   try { localStorage.setItem(PROFILE_KEY, n); return true; } catch { return false; }
 }
-export const erase = (n) => { replace(n, {}); dropMoments(n); };
+export const erase = (n) => { replace(n, {}); dropMoments(n); undated(n); };
+/** When profile `n` was last saved, in ms, or null when that is not known. */
+export function savedAt(n) {
+  try { return Number(localStorage.getItem(keyIn(n, WHEN))) || null; } catch { return null; }
+}
+/** The progress in the text of a backup. */
+export function glance(text) {
+  let saves = {};
+  try { saves = JSON.parse(text).saves ?? {}; } catch { /* unreadable: shows as nothing */ }
+  return readProgress(saves[KEY] ?? null, Number(saves[WON]) || 0);
+}
 /** Profile `n` as the text of a file. */
 export const backup = (n) => JSON.stringify({ hellhorde: 1, saves: saved(n) });
 /** Puts a backup in place of profile `n`. False, with nothing changed, when it is not one or does not fit. */
@@ -147,6 +160,7 @@ export function restore(n, text) {
     const before = saved(n);
     try { replace(n, Object.fromEntries(known)); } catch (full) { replace(n, before); throw full; }
     dropMoments(n);
+    undated(n);
     return true;
   } catch { return false; }
 }

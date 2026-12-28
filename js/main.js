@@ -9,7 +9,9 @@ import {
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
 import { freeze, thaw } from './snapshot.js';
-import { GUIDE_KEY, PROFILES, backup, earned, erase, left, loadProgress, nowKey, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, store, techOf } from './progress.js';
+import { GUIDE_KEY, PROFILES, backup, earned, erase, glance, left, loadProgress, nowKey, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, savedAt, store, techOf } from './progress.js';
+import { createAccount } from './account.js';
+import { CLOUD } from './cloud.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
@@ -2573,6 +2575,7 @@ function cover(title, content, buttons) {
   covered = true;
   armed = null;
   select(null);
+  $('logo').hidden = true;
   $('land').inert = true; // it may lie under this
   $('cover').hidden = false;
   $('cover').classList.toggle('logo', title === 'HellHorde');
@@ -2718,12 +2721,14 @@ const land = campaign({
 });
 function bigMap(what) {
   covered = true;
+  const back = battling;
   if (battling) forgetNow(); // who quits comes back to the start of the wave, as the pause screen says
   battling = false;
   select(null);
   $('cover').hidden = true;
   $('land').inert = false;
   land.open(what);
+  if (back) syncUp();
 }
 const techTree = () => bigMap('tree');
 
@@ -2732,6 +2737,7 @@ function menuScreen() {
   cover('HellHorde', [line(`Hell is emptying onto your land. Hold every wall for ${LAST_WAVE} waves.`)], [
     ['To the map', () => bigMap()],
     ['Profiles', () => profilesScreen()],
+    ...(account ? [['Account', () => accountScreen()]] : []),
     ['How to play', () => howTo(menuScreen)],
     ['Settings', () => settingsScreen(menuScreen)],
   ]);
@@ -2777,6 +2783,79 @@ function loadFile(n) {
   input.click();
 }
 
+// ---------- account ----------
+
+// Not in the Android app: it has no internet permission, and Google allows no signing in inside an app's web view.
+const account = CLOUD.url && location.hostname !== 'appassets.androidplatform.net' ? createAccount({
+  ...CLOUD, fetch: (...request) => fetch(...request),
+  kept: { getItem: (key) => localStorage.getItem(key), setItem: (key, text) => localStorage.setItem(key, text) },
+  trip: { getItem: (key) => sessionStorage.getItem(key), setItem: (key, text) => sessionStorage.setItem(key, text), removeItem: (key) => sessionStorage.removeItem(key) },
+  saves: { list: PROFILES, read: (n) => (peek(n) ? backup(n) : null), write: restore, clear: erase, when: savedAt },
+}) : null;
+/** Brings this device and the account together. What needs an answer is asked on the big map only, never in a battle. */
+let later = false; // the question of a clash was put off, until the page opens again
+const onAccount = () => !$('cover').hidden && $('cover').querySelector('h1')?.textContent === 'Account';
+async function syncUp() {
+  if (!account?.user) return;
+  await account.sync((n) => battling && n === profile, (n) => { if (n === profile) openProfile(n); });
+  if (account.clashes.length && !battling && !later && $('cover').hidden) clashScreen();
+}
+const DAY = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+function clashScreen(news = 'It was played on two devices. Keep one; the other is gone for good.') {
+  const [clash] = account.clashes;
+  if (!clash) return accountScreen();
+  const { n } = clash;
+  const keepIt = (side) => async () => {
+    if (!account.settle(n, side)) return clashScreen('That save could not be kept on this device. Nothing was changed.');
+    if (side === 'cloud' && n === profile) return openProfile(n); // the page starts afresh with it, and syncs
+    if (account.clashes.length) return clashScreen();
+    accountScreen();
+    await syncUp();
+    if (onAccount()) accountScreen();
+  };
+  const plate = (name, text, at) => {
+    const p = text && glance(text);
+    return el('section', { className: 'plaque side', ariaLabel: name },
+      el('h2', { textContent: name }),
+      el('span', {}, ...(p ? [signIcon('star', 22), `${earned(p)}/${MAPS.length * 4}`, signIcon('soul', 22), `${left(p)}`] : ['Deleted'])),
+      el('small', { textContent: at ? new Date(at).toLocaleString('en', DAY) : ' ' }));
+  };
+  cover(`Which profile ${n}?`, [line(news), el('div', {}, plate('This device', clash.here, clash.hereAt), plate('Your account', clash.cloud, clash.cloudAt))],
+    [['Decide later', () => { later = true; bigMap(); }], ['Keep this device', keepIt('here')], ['Keep the account', keepIt('cloud')]]);
+}
+function accountScreen(news) {
+  const title = 'Account';
+  if (!account.user) {
+    return cover(title, [line(news ?? 'Sign in to go on with your profiles on another device. The profiles on this device go into your account.'), line('Without an account everything stays on this device, as before.')], [['Back', menuScreen], ['Sign in with Google', async () => {
+      try { location.href = await account.leave(location.origin + location.pathname); } catch { accountScreen('This browser keeps no saves, so signing in cannot work.'); }
+    }]]);
+  }
+  const state = account.clashes.length ? 'A profile was played on two devices. Choose which one to keep.'
+    : { busy: 'Saving...', saved: 'Everything is saved in your account.', failed: 'Your account cannot be reached. Your progress is safe on this device and is sent later.' }[account.status] ?? '';
+  cover(title, [line(`Signed in as ${account.user.email}`), line(news ?? state)], [
+    ['Back', menuScreen],
+    account.clashes.length ? ['Choose', () => clashScreen()] : ['Save now', async () => {
+      const done = syncUp();
+      accountScreen();
+      await done;
+      if (onAccount()) accountScreen();
+    }],
+    ['Sign out', () => { account.signOut(); accountScreen('You are signed out. Your profiles are still on this device.'); }],
+    ['Delete account', () => cover('Delete account?', [line('Your account and its saves will be gone for good. The profiles on this device stay.')], [['Keep it', () => accountScreen()], ['Delete', async () => {
+      accountScreen(await account.remove() ? 'Your account is deleted. Your profiles are still on this device.' : 'That did not work. Nothing was deleted; try again later.');
+    }]])],
+  ]);
+}
+async function signedIn(search) {
+  const worked = await account.arrive(search);
+  if (worked === null) return syncUp();
+  accountScreen(worked ? 'Saving...' : 'Signing in did not work. Nothing was changed.');
+  if (!worked) return;
+  await syncUp();
+  if (!onAccount()) return;
+  if (account.clashes.length) clashScreen(); else accountScreen();
+}
+
 function pauseScreen() {
   const leaving = !loadSave() ? 'This browser keeps no saves: if you quit, this battle is gone.'
     : game.phase !== 'fight' ? 'Your town is saved. If you quit, you go on from here when you come back.'
@@ -2792,6 +2871,7 @@ function onPhaseChange() {
   progress.souls += souls;
   saveProgress(progress);
   save();
+  syncUp();
   armed = null;
   if (moment) endMoment();
   if (game.phase === 'build') {
@@ -3055,7 +3135,8 @@ $('repair').onclick = () => {
 };
 $('undo').onclick = undo;
 $('skip').onclick = () => { endGuide(); view.focus(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); keepNow(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); keepNow(); } syncUp(); }); // away: what was built since the last wave; back: what another device did
+addEventListener('online', () => syncUp());
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('resize', resize);
 
@@ -3110,4 +3191,9 @@ else {
   for (const end of ['animationend', 'pointerdown', 'keydown']) addEventListener(end, () => { logo.hidden = true; }, { once: true });
 }
 requestAnimationFrame(frame);
+if (account) {
+  const { search } = location;
+  if (/[?&](code|error)=/.test(search)) history.replaceState(null, '', location.pathname); // used once
+  signedIn(search);
+}
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // for playing offline; the Android app has its files already and no sw.js

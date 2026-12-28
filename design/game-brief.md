@@ -73,6 +73,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 - [x] Three profiles per device, each with its own stars, souls, tech tree, running battles and first-battle guide. A profile can be saved to a file and loaded from one, here or on another device. Sound and music are set for the whole device. *(you chose, 2026-12-28)*
 - [x] The website can be installed as an app and plays offline once it has loaded fully the first time (about 18 MB). `sw.js` lists the files it keeps, so a new file in `js/` or `assets/` goes in there too. *(you chose, 2026-12-28)*
 - [x] Refreshing the page goes on with the battle at the same moment, paused if a wave was under way. Closing it keeps that moment too: a new visit starts on the big map, and Continue on the flag goes on from there. Quitting to the map goes back to the start of the wave. *(you chose, 2026-12-28)*
+- [ ] Accounts on the website *(you asked, 2026-12-28)*: sign in with Google and go on with the three profiles on another device. Playing without an account works as before. Supabase keeps the saves; setting it up is in `docs/cloud-saves.md`, and until then the menu shows no Account. The game syncs when it opens, after each wave, on the way back to the map, and when the page is hidden or shown. A battle goes on from the start of its wave on another device. When a profile was played on two devices the player chooses, seeing stars, souls and date of both; nothing is overwritten unseen, and the question never comes in a battle. Signing out or deleting the account leaves the profiles on the device. Not in the Android app.
 - [ ] Music: four slow, creepy tracks, made by you (prompts in `design/music.md`)
 
 ## Keep
@@ -91,13 +92,15 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 
 ## Out of scope
 - Building the Android app: later, when you say so. `android/` and `store/` are kept up to date
-- Ads, purchases and accounts *(inferred (strong))*
+- Ads and purchases *(inferred (strong))*
+- Accounts in the Android app: it has no internet permission and would need Google's own sign-in for apps
 - Orders while paused: no building, no spells, no freeze without the menu. Pause opens the menu, and paused is paused. *(you chose, 2026-12-28)*
 
 ## Build order
-1. You play the new towers, buildings and spells, and we adjust what feels off
-2. Music tracks *(provisional)*
-3. More battles for the empty places on the big map *(provisional)*
+1. Accounts that save progress across devices *(you chose, 2026-12-28)*
+2. You play the new towers, buildings and spells, and we adjust what feels off
+3. Music tracks *(provisional)*
+4. Battle 7, in sprint 2 *(you chose, 2026-12-28)*, then more battles for the empty places on the big map *(provisional)*
 
 ---
 **Who it's for / what they feel:** Players who like Kingdom Rush and want far bigger hordes. *(guessed)*
