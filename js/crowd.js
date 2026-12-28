@@ -1,4 +1,5 @@
 // The people of the town, who come out of their houses when the last devil has fallen.
+import { worn } from './kingdom.js';
 import { INK, cel, darker, ellipse, ink, line, shape } from './paint.js';
 
 const DRESS = [['#b8483a', '#e8c06a'], ['#3f6fb0', '#f3e6c8'], ['#5f8a3a', '#d99a4a'], ['#8a5a9c', '#f0d9a8']]; // clothes, hat
@@ -22,7 +23,7 @@ export function citizen(g, kind, up) {
   if (role === 2) { // the flag of the town, taller than he is
     const [x, y] = up ? [3.6, -9] : [3.2, -2.8];
     line(g, [[x, y + 1.6], [x, y - 7]], 1); line(g, [[x, y + 1.6], [x, y - 7]], 0.45, '#c08a50');
-    cel(g, up ? shape([x, y - 7], [x + 3, y - 8, x + 5.8, y - 6.4], [x + 4.4, y - 5], [x + 5.6, y - 3.4], [x + 3, y - 4.4, x, y - 3.2]) : shape([x, y - 7], [x + 3, y - 6, x + 5.8, y - 7.4], [x + 4.6, y - 5.4], [x + 5.8, y - 4], [x + 3, y - 2.6, x, y - 3.2]), '#4b8cf2', 0.5, 0.35);
+    cel(g, up ? shape([x, y - 7], [x + 3, y - 8, x + 5.8, y - 6.4], [x + 4.4, y - 5], [x + 5.6, y - 3.4], [x + 3, y - 4.4, x, y - 3.2]) : shape([x, y - 7], [x + 3, y - 6, x + 5.8, y - 7.4], [x + 4.6, y - 5.4], [x + 5.8, y - 4], [x + 3, y - 2.6, x, y - 3.2]), worn('#4b8cf2'), 0.5, 0.35);
   }
   // the face: wide at the jaw, a nose, a mouth that is open when they cheer
   ink(g, shape([-1.9, -8.6], [-2.3, -5.6, -0.6, -5.1], [0, -4.9, 0.6, -5.1], [2.3, -5.6, 1.9, -8.6]), SKIN, 0.4);

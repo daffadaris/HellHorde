@@ -1,5 +1,5 @@
 import {
-  MAP, FIELD, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, nextDoor, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
+  MAP, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, nextDoor, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
 } from './data.js';
 import { MAPS } from './maps.js';
 import {
@@ -17,7 +17,7 @@ import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
 import { AREA, FLAT, INK, ellipse, hash, ink, shape } from './paint.js';
 import { paintCreatures, halfGold, goldTo, silhouette, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
-import { towerBase, towerPicture, deckHeight, saw, vine, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
+import { towerBase, towerPicture, deckHeight, saw, vine, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, cornerRoof, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
 import { aim, bush, claw, clawed, cracked, cursed, dripping, frosted, gilded, hurled, lance, leaf, pit, risen, star, swirl } from './magic.js';
 import { BOOM_FRAMES, CRUMBS, DOOR_LIFE, DOOR_SLAM, LOW, MARKS, PRINT_LIFE, SHATTER, bolt, boom, burn, charred, coinFall, crater, craterFront, craterGlow, doorPicture, embers, flame, fork, forkGlow, frostPatch, goldPrint, iceField, icePicture, meteor, paintPicture, patchPicture, pictureAt, printPicture, rimSliver, rime, rolled, smolder, snowflake, stormFloor, swept, trapdoor, warPaint, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
@@ -26,6 +26,8 @@ import { skull } from './skull.js';
 import { pool, doomed } from './lava.js';
 import { head, powerColor, powerIcon, sign } from './icons.js';
 import { batch } from './batch.js';
+import { KINGDOMS, dress, kingdom, worn } from './kingdom.js';
+import { dressMen } from './men.js';
 import { hold, placeAt, steer, sway } from './camera.js';
 import './skin.js';
 
@@ -313,6 +315,15 @@ function drawDawn() {
     for (const [width, color] of [[16, 'rgba(255,226,122,.3)'], [7, 'rgba(255,240,170,.65)'], [2.4, '#fffbe6']]) { ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(edge); }
   }
   ctx.restore();
+}
+// The towers at the ends of the town wall are in the painted map; their roofs and flags wear the color of the kingdom.
+const TWINS = CORES.length > 1; // the second of the Twin Towns keeps its red tiles
+const ROOFTOPS = RING ? [] : LINES.flatMap((l) => [l[0], l.at(-1)]);
+function drawRoofs() {
+  for (const { x, y } of ROOFTOPS) {
+    const tiles = TWINS && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y);
+    put(sprite(`roof${tiles}`, 34, (g) => cornerRoof(g, 0, 20, tiles ? '#c9573a' : undefined)), x, y - 20);
+  }
 }
 function drawPeople() {
   if (!dawn) return;
@@ -1919,7 +1930,7 @@ function drawSelection() {
 }
 function drawFlag({ x, y }) { // where a squad stands
   ink(ctx, shape([x - 0.6, y], [x - 0.6, y - 15], [x + 0.6, y - 15], [x + 0.6, y]), '#e2b27a', 0.5);
-  ink(ctx, shape([x + 0.6, y - 15], [x + 10, y - 12], [x + 0.6, y - 8]), '#3f8fe0', 0.6);
+  ink(ctx, shape([x + 0.6, y - 15], [x + 10, y - 12], [x + 0.6, y - 8]), worn('#3f8fe0'), 0.6);
 }
 // Free places are round, a work standing on one hides its far side.
 function ringAround(s, gap, color) {
@@ -1998,6 +2009,7 @@ function draw(dt) {
   ctx.globalAlpha = 1;
   lay(stains);
   drawDawn();
+  drawRoofs();
   if (bare) fadeEdges();
   drawTide(dt);
   drawSkull(dt);
@@ -2645,6 +2657,21 @@ function soundButton() {
     sound('build');
   }];
 }
+/** A flag to press for every color the kingdom can wear. */
+function kingdomRow() {
+  const row = el('div', { className: 'kingdom', role: 'group', ariaLabel: 'Kingdom color' }, el('h2', { textContent: 'Kingdom color' }), ...Object.entries(KINGDOMS).map(([id, { name }]) => el('button', {
+    ariaPressed: `${id === kingdom}`,
+    onclick: (event) => {
+      dress(id);
+      dressMen();
+      paintAnew();
+      land.repaint();
+      for (const b of row.querySelectorAll('button')) b.ariaPressed = `${b === event.currentTarget}`;
+      sound('build');
+    },
+  }, icon(30, 10.4, (g) => { ink(g, shape([-7.6, -9.6], [-5.4, -9.6], [-5.4, 9.8], [-7.6, 9.8]), '#c08a50', 0.8); ink(g, shape([-5, -9], [8.6, -9], [5.4, -3.4], [8.6, 2.2], [-5, 2.2]), worn('#4b8cf2', id), 0.8); }), name)));
+  return row;
+}
 function autoButton() {
   const label = () => `Auto-start: ${auto ? 'on' : 'off'}`;
   return [label(), (event) => {
@@ -2743,7 +2770,7 @@ function menuScreen() {
   ]);
 }
 function settingsScreen(back) {
-  cover('Settings', [line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton(), ...(keyboard.matches ? [['Keys', () => keysScreen(() => settingsScreen(back))]] : [])]);
+  cover('Settings', [kingdomRow(), line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton(), ...(keyboard.matches ? [['Keys', () => keysScreen(() => settingsScreen(back))]] : [])]);
 }
 const KEYS = [
   ['← →', 'Choose a spot'], ['Enter', 'Open its menu, press a card'], ['1 to 9', 'Take a card of the open menu'], ['1 2', 'Ready a spell, with no menu open'],

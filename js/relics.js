@@ -1,6 +1,7 @@
 // What stands on one map only: ruins you restore and helpers you hire. Drawn like js/works.js, in game units, the ground under the middle at 0,0.
 import { FLAT, INK, hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, rock, cone, house, flag } from './paint.js';
 import { sign } from './icons.js';
+import { worn } from './kingdom.js';
 
 const WOOD = '#a86f3c';
 const MARBLE = '#d8d3c4';
@@ -102,7 +103,7 @@ export const RELICS = {
     if (up) {
       fire(g, 0.4, 6.6, 1.25);
       for (const s of [-1, 1]) line(g, [[0.4 - s * 3, 7.4], [0.4 + s * 3, 6]], 1.5, INK), line(g, [[0.4 - s * 3, 7.4], [0.4 + s * 3, 6]], 0.8, WOOD);
-      flag(g, 6.4, -14.6, 7.4, '#3f74d6');
+      flag(g, 6.4, -14.6, 7.4, worn('#3f74d6'));
     } else {
       for (const s of [-1, 1]) ink(g, shape([0.2 + s * 1, -1.6], [0.2 + s * 3.6, -3], [0.2 + s * 3.2, -0.7], [0.2 + s * 1.5, -0.5]), '#ffd84a', 0.3);
       flat(g, shape([-3, 2.6], [0.2, 1.6, 3.4, 2.6], [2.8, 4], [1.6, 3], [0.8, 4.2], [-0.4, 3], [-1.4, 4], [-2.2, 3]), '#4a3a40'); // and grins
@@ -497,8 +498,8 @@ export function flier(g, beat) {
   for (const s of [-1, 1]) { ink(g, shape([20, s * 2.9], [22.8, s * 1.4], [23.4, s * 2.5]), '#fff06a', 0.35); g.fillStyle = INK; g.fill(ellipse(27, s * 0.8, 0.4)); }
   for (const [x, r] of [[13.4, 1.2], [10, 1.5], [-6.4, 1.7], [-10.4, 1.5], [-14.6, 1.2], [-18.6, 1]]) ink(g, shape([x + r, 0], [x, -r * 0.7], [x - r * 1.9, 0], [x, r * 0.7]), bone, 0.4); // spines
   line(g, [[-3, 4.4], [16, 6.4]], 1.8, INK); line(g, [[-3, 4.4], [16, 6.4]], 0.8, '#c98a4a'); ink(g, shape([15.4, 5], [20.6, 7], [15.2, 7.8]), '#eef2f8', 0.5); // his lance
-  ink(g, shape([1.4, -3], [-5, -3, -11.4, -4.6 - sway], [-9.8, -1.6 - sway], [-12.4, 0.6 - sway], [-9.8, 2.2 - sway], [-11, 4.6 - sway], [-5, 3, 1.4, 3]), '#2b57ad', 0.7); // a cape in the wind
-  ink(g, shape([-0.8, -4.8], [2, -5, 3, -3], [2.6, 0], [3, 3], [2, 5, -0.8, 4.8], [-1.8, 0]), '#4b8cf2', 0.6); // shoulders
+  ink(g, shape([1.4, -3], [-5, -3, -11.4, -4.6 - sway], [-9.8, -1.6 - sway], [-12.4, 0.6 - sway], [-9.8, 2.2 - sway], [-11, 4.6 - sway], [-5, 3, 1.4, 3]), worn('#2b57ad'), 0.7); // a cape in the wind
+  ink(g, shape([-0.8, -4.8], [2, -5, 3, -3], [2.6, 0], [3, 3], [2, 5, -0.8, 4.8], [-1.8, 0]), worn('#4b8cf2'), 0.6); // shoulders
   ink(g, shape([-2.4, 0], [-0.6, -2.2, 2, -1.7], [3.6, 0], [2, 1.7], [-0.6, 2.2, -2.4, 0]), '#eef2f8', 0.6); // helmet
 }
 

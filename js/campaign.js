@@ -1,5 +1,6 @@
 // The big map: a flag at every battle, the stars won there, and the way to the tech tree.
 import { MAPS } from './maps.js';
+import { kingdom, worn } from './kingdom.js';
 import { ENEMIES, castOf } from './data.js';
 import { cel, ellipse, ink, line, shadow, shape } from './paint.js';
 import { head, sign } from './icons.js';
@@ -23,11 +24,11 @@ function savedRun(id) {
   } catch { return null; }
 }
 
-function banner(g, won) { // blue where the battle is won, red where it waits
+function banner(g, won) { // the color of the kingdom where the battle is won, red where it waits
   shadow(g, 0, 15, 6, 2.4);
   line(g, [[0, -14], [0, 15]], 3.6);
   line(g, [[0, -14], [0, 15]], 1.9, '#c08a50');
-  cel(g, shape([-9, -14], [9, -14], [9, 4], [0, 8.6], [-9, 4]), won ? '#3f86e0' : '#e8452e', 1.8, 1.1);
+  cel(g, shape([-9, -14], [9, -14], [9, 4], [0, 8.6], [-9, 4]), won ? worn('#3f86e0') : '#e8452e', 1.8, 1.1);
   line(g, [[-10.4, -14], [10.4, -14]], 4);
   line(g, [[-10.4, -14], [10.4, -14]], 2.2, '#ffc93c');
   if (won) ink(g, shape([-4.4, -9], [4.4, -9], [4.4, -3], [0, 2.6], [-4.4, -3]), '#dbe9ff', 0.8);
@@ -60,7 +61,7 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   const alive = life(moving, size);
   const battles = () => MAPS.map(({ id, spot }) => ({ id, spot, won: progress.stars[id] > 0, open: isOpen(progress, id) }));
   function paint() {
-    const now = JSON.stringify([innerWidth, innerHeight, sharp(), progress.stars]);
+    const now = JSON.stringify([innerWidth, innerHeight, sharp(), progress.stars, kingdom]);
     if (now === painted) return;
     painted = now;
     for (const c of [canvas, moving]) { c.width = Math.round(innerWidth * sharp()); c.height = Math.round(innerHeight * sharp()); }
@@ -161,6 +162,8 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
       (root.querySelector('.flag.next') ?? [...root.querySelectorAll('.flag')].at(-1)).focus();
     },
     close() { root.hidden = true; alive.stop(); },
+    /** After the kingdom changed its color. */
+    repaint() { if (!root.hidden) show(); },
     /** The map `id` was won for the first time: its country heals when the land is next seen. */
     freed(id) { fresh = id; },
   };

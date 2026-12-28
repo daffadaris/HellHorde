@@ -4,7 +4,7 @@
 import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
 import { AREA, hash, noise, fbm, rnd, rgb, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, flag, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
-import { spot } from '../js/works.js';
+import { cornerRoof, cornerWall, spot } from '../js/works.js';
 import { round, trace as traced } from './trace.js';
 
 const HEALED = new URLSearchParams(location.search).has('healed'); // the same land after the war: the light of the last victory uncovers it
@@ -812,14 +812,7 @@ function knoll(g, { x, y }, bad) {
 }
 
 const second = (x, y) => LINES.length > 1 && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y); // of the Twin Towns: slate roofs there, red tiles here
-function cornerTower(g, x, y) {
-  shadow(g, x + 2, y + 3, 14);
-  drum(g, x, y + 2.6, 10, 2, '#a3937e');
-  drum(g, x, y + 1, 8.6, 14, '#c9ab7c', { top: 7.8, stones: 10 });
-  door(g, x, y + 4.6, 3.6, 5);
-  cone(g, x, y - 13, 10, 11, second(x, y) ? '#c9573a' : '#4a78b8');
-  flag(g, x, y - 23, 6, second(x, y) ? '#3f8fe0' : '#e8452e');
-}
+const cornerTower = (g, x, y) => { cornerWall(g, x, y); cornerRoof(g, x, y, ...(second(x, y) ? ['#c9573a', '#3f8fe0'] : ['#4a78b8', '#e8452e'])); }; // the game draws the roof once more, in the color of the kingdom
 
 const ROOFS = ['#c9573a', '#b0483a', '#4a78b8', '#c9573a', '#8a5a9c', '#a86a3a'];
 function home(g, x, y, w, d, a, i) {

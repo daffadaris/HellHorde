@@ -1,6 +1,7 @@
 // Icons for the menus and the app: heads seen from the front, because a face reads at 26 pixels and a body from above does not.
 // Drawn in a box from -10 to 10. One idea each, a different outline each, the three flat colors of the creature in one dark outline, thick shapes only.
 import { COLORS } from './creatures.js';
+import { worn } from './kingdom.js';
 import { INK, ellipse, shape, strand } from './paint.js';
 
 const [SHADE, MAIN, ACCENT] = [0, 1, 2];
@@ -327,6 +328,7 @@ const SIGNS = {
   cross: { colors: CREAM, parts: [[shape([-6.6, -4.4], [-4.4, -6.6], [6.6, 4.4], [4.4, 6.6]), MAIN], [shape([6.6, -4.4], [4.4, -6.6], [-6.6, 4.4], [-4.4, 6.6]), MAIN]] },
 };
 
+const clothed = (colors, i) => colors.with(i, worn(colors[i])); // the knights and the flag wear the color of the kingdom
 function paint(g, parts, colors) {
   g.scale(0.9, 0.9); // room for the outline
   g.lineJoin = 'round';
@@ -351,6 +353,6 @@ const ON_THE_ROAD = { knights: '#6fa8ff' }; // whose main color says too little
 /** The color a spell is aimed in. */
 export const powerColor = (power) => ON_THE_ROAD[power] ?? POWERS[power].colors[1];
 const WIDE = { meteor: 0.86, hedge: 0.86, hole: 0.94, banish: 0.88, fury: 0.94 }; // these reach further out than a button has room for
-export const powerIcon = (g, power) => { g.scale(WIDE[power] ?? 1, WIDE[power] ?? 1); paint(g, POWERS[power].parts, POWERS[power].colors); };
+export const powerIcon = (g, power) => { g.scale(WIDE[power] ?? 1, WIDE[power] ?? 1); paint(g, POWERS[power].parts, power === 'knights' ? clothed(POWERS.knights.colors, 0) : POWERS[power].colors); };
 SIGNS.wells = SIGNS.drop;
-export const sign = (g, name) => paint(g, SIGNS[name].parts, SIGNS[name].colors);
+export const sign = (g, name) => paint(g, SIGNS[name].parts, name === 'flag' ? clothed(SIGNS.flag.colors, 1) : SIGNS[name].colors);

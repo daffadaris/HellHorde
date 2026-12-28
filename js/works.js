@@ -1,5 +1,6 @@
 // Everything the player builds, in game units. The ground under its middle is 0,0; things stand up from there, towards -y.
 import { KINDS } from './data.js';
+import { worn } from './kingdom.js';
 import {
   INK, FLAT, hash, darker, lighter, ellipse, shape, rect, spin, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, crystal, flag, pile, rock,
 } from './paint.js';
@@ -65,7 +66,7 @@ export function towerBase(g, kind, level, form) {
 // Not a tower at all: a squat gatehouse with a turret at each corner, a wide door and a shield over it.
 function barracks(g, level, form) {
   const wall = BODY[form] ?? ['#c98f55', '#c9b99a', '#bdb6b4'][level - 1];
-  const roof = { hunters: '#26345f', beasts: '#5f9440', crossbow: '#d0562c' }[form] ?? '#3f74d6'; // each house its own, to tell them apart from afar
+  const roof = { hunters: worn('#26345f'), beasts: '#5f9440', crossbow: '#d0562c' }[form] ?? worn('#3f74d6'); // each house its own, to tell them apart from afar
   const gold = level > 2 ? GOLD : level > 1 ? '#e0893a' : '#b0a496';
   const h = 8 + Math.min(level, 4);
   const turret = (x, y, tall) => {
@@ -910,20 +911,23 @@ export function bannerAt(s) {
   const aside = Math.abs(s.b.x - s.a.x) > Math.abs(s.b.y - s.a.y) ? 1.6 : 9; // on the town side where the wall runs down, so that it doesn't look like the flag of the tower behind it
   return { x: x - (outward(s)[0] > 0.1 ? aside : -aside), y };
 }
-const CLOAKS = ['#3f7fd8', '#2fae8a', '#e8a92e'];
-const cloakOf = (level, form) => ({ marksmen: '#9a5fd0', torch: '#f0702a' }[form] ?? CLOAKS[level - 1]);
+// The archers wear the color of the kingdom; their scarf and the hem of their banner tell the level or the form.
+const cloak = () => worn('#3f7fd8');
+const SCARVES = ['#f3e6c8', '#2fae8a', '#e8a92e'];
+const scarfOf = (level, form) => ({ marksmen: '#9a5fd0', torch: '#f0702a' }[form] ?? SCARVES[level - 1]);
 /** The banner of the archers, hung from a crossbar. A wall without one has nobody on it. */
 export function banner(g, x, y, level, form) {
-  const color = cloakOf(level, form);
+  const color = cloak();
   line(g, [[x, y + 1], [x, y - 18]], 1.7); line(g, [[x, y + 1], [x, y - 18]], 0.8, '#c08a50');
   ink(g, ellipse(x, y - 18.6, 1.1), GOLD, 0.35);
   cel(g, shape([x - 3.8, y - 16.6], [x + 3.8, y - 16.6], [x + 3.8, y - 8], [x, y - 5.4], [x - 3.8, y - 8]), color, 0.8, 0.45);
+  ink(g, shape([x - 3.8, y - 9.4], [x, y - 6.8], [x + 3.8, y - 9.4], [x + 3.8, y - 7.8], [x, y - 5.2], [x - 3.8, y - 7.8]), scarfOf(level, form), 0.4);
   line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 1.6); line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 0.7, GOLD);
-  line(g, [[x, y - 8], [x, y - 14]], 1, '#fff6dc'); ink(g, shape([x - 1.8, y - 12.6], [x, y - 15.4], [x + 1.8, y - 12.6]), '#fff6dc', 0.2, darker(color, 0.5)); // an arrow
+  line(g, [[x, y - 9], [x, y - 14]], 1, '#fff6dc'); ink(g, shape([x - 1.8, y - 12.6], [x, y - 15.4], [x + 1.8, y - 12.6]), '#fff6dc', 0.2, darker(color, 0.5)); // an arrow
 }
-/** An archer of the town, standing on 0,0 and looking right: a steel helmet with a long tail, a quilted coat in the color of his level and a bow taller than he is. */
+/** An archer of the town, standing on 0,0 and looking right: a steel helmet with a long tail, a quilted coat in the color of the kingdom, a scarf in the color of his level and a bow taller than he is. */
 export function archer(g, level, form) {
-  const color = cloakOf(level, form);
+  const [color, scarf] = [cloak(), scarfOf(level, form)];
   const arm = (points, c) => { line(g, points, 2.2); line(g, points, 1.4, c); };
   for (const x of [-1, 0.9]) ink(g, shape([x - 0.65, -2], [x + 0.65, -2], [x + 0.6, -0.5], [x + 1.1, 0], [x - 0.65, 0]), '#3d4658', 0.4);
   ink(g, shape([-2.6, -3.6], [-1.6, -3.9], [-2.8, 0.2], [-4, -0.2]), '#8a5a34', 0.4); // the quiver at his belt
@@ -939,9 +943,9 @@ export function archer(g, level, form) {
   if (form === 'torch') ink(g, shape([x + 1, y + 0.9], [x + 0.3, y - 0.4, x + 1.4, y - 1.6], [x + 1.8, y - 0.9], [x + 3.6, y - 0.2], [x + 2.3, y + 1.1, x + 1, y + 0.9]), '#ffb02e', 0.4, '#a8320f');
   else ink(g, shape([x + 1.1, y - 0.65], [x + 2.6, y], [x + 1.1, y + 0.65]), '#dfe6f0', 0.35);
   ink(g, shape([-1.2, -5.4], [-1.3, -8], [1.7, -8], [1.7, -6], [0.6, -5]), '#ffd9ae', 0.42);
-  ink(g, shape([-1.6, -5.2], [-0.8, -6.2], [1.6, -5.8], [1.7, -4.8], [0, -4.3]), color, 0.4); // a scarf
+  ink(g, shape([-1.6, -5.2], [-0.8, -6.2], [1.6, -5.8], [1.7, -4.8], [0, -4.3]), scarf, 0.4);
   cel(g, shape([-1.4, -10], [0.2, -11], [1.7, -9.8], [2.5, -7.7], [0.7, -7.5], [-0.8, -7.4], [-1.8, -6.4], [-4.4, -5.9], [-2.4, -7.6]), '#dfe6f0', 0.5, 0.42);
-  line(g, [[-0.7, -10.5], [-1.5, -8]], 0.7, color);
+  line(g, [[-0.7, -10.5], [-1.5, -8]], 0.7, scarf);
   g.fillStyle = INK; g.fill(ellipse(1.2, -6.85, 0.3, 0.42));
   arm([[-1.1, -5], [-2.9, -4.7], [-0.5, y]], color);
   ink(g, ellipse(-0.4, y, 0.55), '#ffd9ae', 0.3);
@@ -1159,7 +1163,7 @@ export const BUILDINGS = {
     }
     ink(g, shape([-1.7, 6.2], [0, -0.4], [1.7, 6.2]), '#4a1c1c', 0.4);
     ink(g, ellipse(0, -10.2, 2.9, 1.3), GOLD, 0.4);
-    flag(g, 0, -10.4, 7, level === 5 ? '#4a78d0' : '#2f9f93');
+    flag(g, 0, -10.4, 7, level === 5 ? worn('#4a78d0') : '#2f9f93');
     awning(g, -7.8, 10, 6.6, '#2f9f93');
     awning(g, 7.8, 10, 6.6, '#4a78d0');
   },
@@ -1482,7 +1486,7 @@ export const BUILDINGS = {
   },
   wing(g, level) { // two necks out of one vault, crossed
     yard(g, '#a8907a');
-    const cloth = level === 5 ? GOLD : '#4b8cf2';
+    const cloth = level === 5 ? GOLD : worn('#4b8cf2');
     cel(g, shape([-11.4, 7], [-11.6, -3, -7, -8], [0, -13, 7, -8], [11.6, -3, 11.4, 7], [0, 10, -11.4, 7]), '#7a7f9a', 2);
     ink(g, shape([-9.4, 7.6], [-9.4, -5, 0, -6.4], [9.4, -5, 9.4, 7.6]), '#26161a', 0.6);
     ink(g, shape([-9.6, 8.8], [0, 4.6, 9.6, 8.8], [0, 11, -9.6, 8.8]), '#e8c56a', 0.45);
@@ -1526,7 +1530,7 @@ export const BUILDINGS = {
     cel(g, shape([-10.6, 4.4], [10.6, 4.4], [11.4, 7.4], [-11.4, 7.4]), '#b9793c', 0.7);
     for (const s of [-1, 1]) line(g, [[s * 9.6, 7.4], [s * 9.6, 10.6]], 1.5, DARKWOOD);
     for (const [x, w] of [[-7.6, 0], [-3.6, 1], [0.6, 0], [4.4, 1], [8, 0]]) w ? cel(g, ellipse(x, 4.6, 2, 1.4), '#c8752e', 0.6) : mug(g, x, 5.6, 0.42);
-    if (level === 5) for (const s of [-1, 1]) flag(g, s * 9.4, -8, 8, '#4b8cf2');
+    if (level === 5) for (const s of [-1, 1]) flag(g, s * 9.4, -8, 8, worn('#4b8cf2'));
   },
   heroes(g, level) { // a round table under three banners, a sword stands in the middle
     yard(g, '#a99cb4');
@@ -1600,6 +1604,18 @@ function skull(g, x, y, k, horn) {
   for (const s of [-1, 1]) ink(g, ellipse(x + s * 1.5 * k, y + 0.2 * k, 0.9 * k, 1 * k), '#3a1618', 0);
 }
 
+/** The tower at the end of a town wall, painted into the map. */
+export function cornerWall(g, x, y) {
+  shadow(g, x + 2, y + 3, 14);
+  drum(g, x, y + 2.6, 10, 2, '#a3937e');
+  drum(g, x, y + 1, 8.6, 14, '#c9ab7c', { top: 7.8, stones: 10 });
+  door(g, x, y + 4.6, 3.6, 5);
+}
+/** Its roof and flag: also drawn over the map, in the color of the kingdom. */
+export function cornerRoof(g, x, y, roof = worn('#4a78b8'), cloth = worn('#4b8cf2')) {
+  cone(g, x, y - 13, 10, 11, roof);
+  flag(g, x, y - 23, 6, cloth);
+}
 /** The soul crystal in the middle of the town. */
 export function core(g) {
   shadow(g, 1.6, 6.6, 18, 8);
@@ -1607,6 +1623,7 @@ export function core(g) {
   drum(g, 0, 2.6, 11.8, 3, '#8d7fa0', { stones: 7 });
   drum(g, 0, 0, 7.6, 3, '#6e5f88', { deck: '#c98aff' });
   for (const s of [-1, 1]) { drum(g, s * 12.6, 5.4, 2.1, 7, '#a99cb4'); flame(g, s * 12.6, -1.4, 0.9); }
+  cel(g, shape([-3.4, 5.6], [3.4, 5.6], [3.4, 12.2], [0, 14.4], [-3.4, 12.2]), worn('#4b8cf2'), 0.8); line(g, [[-4.1, 5.6], [4.1, 5.6]], 1.5); line(g, [[-4.1, 5.6], [4.1, 5.6]], 0.7, GOLD); // the cloth of the kingdom
   glow(g, 0, -10, 17, '190,90,255', 0.75);
   for (const [x, h, a] of [[-4.6, 11, -0.42], [4.6, 11, 0.42]]) crystal(g, x, -1.4, 4.4, h, '#a552ee', a);
   crystal(g, 0, -1, 9, 23, '#b566fa');

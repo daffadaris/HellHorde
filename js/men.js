@@ -1,4 +1,5 @@
 // Your own side: the soldiers of the Barracks and the dead a Bone tower raises. Drawn like the horde in creatures.js, but upright.
+import { worn } from './kingdom.js';
 import { ellipse, shape } from './paint.js';
 
 const [SHADE, MAIN, ACCENT, DARK] = [0, 1, 2, 3];
@@ -11,6 +12,15 @@ export const MEN_COLORS = {
   dog: ['#6e4428', '#b8783e', '#f6ead0'], warhound: ['#3a4152', '#7c879c', '#ffc93c'], beastman: ['#7a4a2a', '#4b8cf2', '#f0d9a8'], piglet: ['#c9567e', '#ff9ec0', '#ffe3ee'],
   brawler: ['#7a4426', '#e0913c', '#fbe6c4'], slayer: ['#3a2140', '#7b3f86', '#f3eee6'], maiden: ['#b07a2c', '#fbf6ea', '#ffc93c'], drunkard: ['#7a3f22', '#f4b98c', '#efe3c8'], ghost: ['#3f9dbd', '#a6e8f7', '#ffffff'], knight: ['#243f8f', '#4b8cf2', '#fbf3df'],
 };
+
+// Which of those colors are the cloth of the town. The risen and the hired wear their own.
+const CLOTH = { footman: [SHADE, MAIN], shield: [SHADE, MAIN], hunter: [SHADE, MAIN], crossbow: [MAIN], beastman: [MAIN], knight: [SHADE, MAIN] };
+const BLUES = structuredClone(MEN_COLORS);
+/** Puts the army into the color of the kingdom. What is painted already stays as it is. */
+export function dressMen() {
+  for (const [type, cloth] of Object.entries(CLOTH)) for (const i of cloth) MEN_COLORS[type][i] = worn(BLUES[type][i]);
+}
+dressMen();
 
 /** How they look alive and dead, like BODY and DEAD in creatures.js, which lends its brushes. */
 export const paintMen = ({ strip, fang, leg, moved }) => {

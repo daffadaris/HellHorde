@@ -1,4 +1,5 @@
 // What the spells leave on the field: the hedge of a Thorn wall, the pool of a Black hole; what fills a whole circle is in vfx.js. And what shows on a devil that is slowed, burned by acid, gilded, brittle, marked, stunned or cursed.
+import { worn } from './kingdom.js';
 import { INK, bend, cel, ellipse, hash, ink, line, shape, strand } from './paint.js';
 
 const ring = (n, at) => shape(...Array.from({ length: n }, (_, i) => at((i / n) * 6.283, i)));
@@ -117,7 +118,7 @@ export function risen(g) {
 }
 /** What he leaves: his lance, stuck in the ground. 26 tall. */
 export function lance(g) {
-  ink(g, shape([1.4, -25], [6, -26.4, 9.6, -23.4], [8, -22], [10, -19.6], [6, -20.6, 1.9, -18.6]), '#3f74d6', 0.5); // a torn pennon
+  ink(g, shape([1.4, -25], [6, -26.4, 9.6, -23.4], [8, -22], [10, -19.6], [6, -20.6, 1.9, -18.6]), worn('#3f74d6'), 0.5); // a torn pennon
   ink(g, strand([[-0.6, 1], [0.6, -12], [1.9, -27]], 1.9, 1.2), '#f3e6c8', 0.5);
   ink(g, shape([0.8, -26.6], [2.2, -31.4], [3.2, -26.4]), '#ffc93c', 0.45);
   ink(g, shape([-1.8, -8.4], [1.8, -8], [1, -5.2], [-0.8, -5.4]), '#ffc93c', 0.45); // the guard for his hand
