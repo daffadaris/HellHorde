@@ -1,6 +1,6 @@
 // Fire, blasts and what they leave on the ground, drawn like the rest: a dark line, flat tones, big shapes.
 // A blast is a short strip of pictures, as in a cartoon: a white star, a ball of fire, then smoke that breaks apart. They are painted for a radius of 20.
-import { INK, bend, cel, crystal, darker, ellipse, hash, ink, lighter, line, rock, shape, strand } from './paint.js';
+import { cel, crystal, darker, ellipse, hash, ink, lighter, line, rock, shape, strand } from './paint.js';
 
 export const BOOM_FRAMES = 12;
 // How long each picture stays, in shares: the opening flits by, the end takes its time. What is over in a blink keeps an even beat, or its first pictures would be skipped.

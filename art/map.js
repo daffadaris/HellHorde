@@ -2,7 +2,7 @@
 // The ground is made of outlined shapes: the edges of the land are traced from functions of a point, then drawn in flat colors.
 // What stands on it is drawn with the brushes of js/paint.js.
 import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
-import { AREA, hash, noise, fbm, rnd, rgb, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, flag, rock } from '../js/paint.js';
+import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
 import { cornerRoof, cornerWall, spot } from '../js/works.js';
 import { round, trace as traced } from './trace.js';

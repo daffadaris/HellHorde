@@ -18,7 +18,7 @@ export const STANCE = {
   hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], furnace: [0.1, 1.8], archfiend: [0.2, 1.9],
 };
 export const PLAIN = [0, 1.25]; // everyone else
-const GROUND = 0.6; // how far above the lower edge of its frame it stands
+const GROUND = 0.6; // how far above the lower edge of its frame it stands, in body radii
 // Shade, main color, accent.
 export const COLORS = {
   imp: ['#b01c22', '#ff4a34', '#ffe9b0'], hound: ['#8f3a12', '#f58a1c', '#fff3c4'], mite: ['#6e7f94', '#eef5f8', '#c82838'],

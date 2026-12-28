@@ -1,5 +1,5 @@
 // The causeways of the harbor map: a bar of sand at low tide, posts in shallow water at high tide. Drawn by the game, because the tide moves.
-import { hash, ellipse, shape, rect, ink, cel, line, drum } from './paint.js';
+import { hash, ellipse, shape, ink, line, drum } from './paint.js';
 
 /** `wet` runs from 0, lying dry, to 1, covered. The ground under the middle is at 0,0, and it runs up and down the map. */
 export function causeway(g, { long, wide }, wet, time) {

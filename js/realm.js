@@ -1,6 +1,6 @@
 // Where everything lies on the big map: the tiles of the land, the road with its places, the rivers and the countries, all made by art/world.js.
 // In units; LAND is always on the screen and the picture goes on EDGE past it.
-import { hash, shape } from './paint.js';
+import { shape } from './paint.js';
 import { TILES, middle, rims, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 
@@ -16,7 +16,6 @@ const curve = (pts) => { // through all the points, ten steps from each to the n
   });
   return [...out, pts.at(-1)];
 };
-export const wobble = (pts, k, salt = 0) => pts.map(([x, y], i) => [x + (hash(i, salt) - 0.5) * k, y + (hash(salt, i) - 0.5) * k]);
 /** Moves a line sideways by `by(i)`, to the right of the way it runs. */
 export const beside = (pts, by) => pts.map(([x, y], i) => {
   const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]];

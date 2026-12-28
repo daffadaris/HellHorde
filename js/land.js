@@ -7,7 +7,6 @@ import { TILES, around, corner, middle, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 import { LANDMARKS, cottage } from './landmarks.js';
 
-const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const band = (pts, grow = 0) => shape(...beside(pts, (i) => pts[i][2] + grow), ...beside(pts, (i) => -pts[i][2] - grow).reverse()); // a line with a width at every point
 
 // ---------- colors ----------

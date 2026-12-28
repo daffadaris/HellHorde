@@ -1,5 +1,5 @@
 // The small things that stand about on the big map: what lives there, and what hell left behind.
-import { FLAT, hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, rock } from './paint.js';
+import { hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, door, rock } from './paint.js';
 import { flame, spire } from './scenery.js';
 
 // ---------- the living land ----------
@@ -207,9 +207,6 @@ export function crater(g, x, y, w, h, burnt) { // the fire mountain; asleep it h
   const rim = Array.from({ length: 15 }, (_, i) => { const a = (i / 15) * Math.PI * 2; return [x + Math.cos(a) * w * (0.3 + hash(i, 78) * 0.05), y - h + Math.sin(a) * w * 0.1 - hash(78, i) * 6 * (Math.sin(a) < 0.3)]; });
   ink(g, shape(...rim), burnt ? darker(stone, 0.55) : '#fdfaf0', 1, '#2b1a24');
   ink(g, ellipse(x, y - h + 1, w * 0.23, w * 0.06), burnt ? '#ffb02e' : '#5bbdd2', 0.7, burnt ? '#c5361a' : '#2b1a24');
-}
-export function crags(g, x, y, k, color) { // broken rock at the foot of the mountains
-  for (const [dx, dy, r] of [[-6, -1, 3.4], [5, -1.6, 4], [0, 1, 2.8]]) rock(g, x + dx * k, y + dy * k, r * k, color, r * k * 1.7);
 }
 export function tower(g, x, y, burnt) { // a watchtower on the hills
   if (burnt) return spire(g, x, y, 24);
