@@ -1,262 +1,29 @@
-// The horde, seen from the side and a little from above: three flat colors each in a dark outline.
-// Drawn in body radii, looking right, with the feet on 0,0 and the head towards -y. The sheet holds a mirrored copy for those who walk left.
-//
-// Rules behind the shapes, kept short so new creatures can follow them:
-// - No round heads on round bodies. Everyone leans into the march, the head grows out of the bent back, edges are jagged, legs have knees.
-// - One oversized feature per role, readable as a black blob: fork and horns, jaws, pincers, a hump on fists, a streaming cloak, goat horns and wings.
-// - Mains differ in lightness, not only in hue, for color-blind players.
-import { ENEMIES, MEN } from './data.js';
+// Sheets of everyone who moves: each pose of each creature and soldier is painted once, and drawn as a picture from then on.
+// Who they are is drawn in js/mobs.js, js/bosses.js and js/army.js: in game units, looking right, the feet on 0,0 and the head towards -y.
+import { MEN } from './data.js';
 import { ARMY } from './army.js';
 import { BOSSES } from './bosses.js';
-import { FIEND_COLORS, FIEND_REACH, paintFiends } from './fiends.js';
-import { INK, ellipse, shape } from './paint.js';
+import { MOBS } from './mobs.js';
+import { INK, ellipse } from './paint.js';
 
-export const FRAMES = { walk: 0, windup: 4, blow: 5, hurt: 6, special: 6, dead: 7, after: 8 }; // bosses never flinch: that frame shows their trick. Only Bellymaw has the last one
-const COUNT = 8;
-const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1 }; // half a frame, in body radii
+export const FRAMES = { walk: 0, windup: 4, blow: 5, hurt: 6, special: 6, dead: 7, after: 8, swim: 8 }; // bosses never flinch: that frame shows their trick. Only Bellymaw has `after`, and only the Salamander `swim`: up, down, and as it is hit
+const COUNT = 8; // frames of most
 /** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii; then how high its health bar hangs, if not as high as others'. */
 export const STANCE = {
-  hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], 
+  hound: [0, 2.1], mite: [0, 1.7], brute: [0.2, 1.9], shaman: [0, 1.25, 5.4], brood: [-0.5, 2.8], digger: [0, 2.1], caller: [0, 1.4], scorpion: [0, 2.1], salamander: [-0.2, 2.4],
   maw: [0, 1.8, 3.5], widow: [0, 2, 3.5], warlord: [0, 1.5, 4], tusker: [0.2, 1.6, 3.8], headsman: [0, 1.3], gatehound: [0.2, 1.6, 4.4],
 };
 export const PLAIN = [0, 1.25]; // everyone else
-const GROUND = 0.6; // how far above the lower edge of its frame it stands, in body radii
-// Shade, main color, accent.
+// Shade, main color, accent: for icons, crumbs and the arrows of the coming wave.
 export const COLORS = {
-  imp: ['#b01c22', '#ff4a34', '#ffe9b0'], hound: ['#8f3a12', '#f58a1c', '#fff3c4'], mite: ['#6e7f94', '#eef5f8', '#c82838'],
-  brute: ['#6f3fb4', '#a868f0', '#fbeeff'], raider: ['#0f5f60', '#2cc7b8', '#ffd55a'], 
+  imp: ['#a02420', '#f0402e', '#ffe9b0'], hound: ['#6e3626', '#ff9a30', '#fff0c4'], mite: ['#7a2438', '#dc3a58', '#f6d48a'],
+  brute: ['#4a3a3a', '#c27a80', '#fdeec6'], raider: ['#7a4c3a', '#ffd23c', '#ffe9b0'], bomber: ['#6e4632', '#b98a68', '#ffb43c'],
+  shaman: ['#8a2440', '#c63458', '#fdeec6'], winged: ['#8a2048', '#e0508a', '#ffe1b8'], brood: ['#8c4240', '#f6cf88', '#dc3a58'],
+  digger: ['#6a5650', '#ae948a', '#ff9f8c'], caller: ['#4e3c42', '#8a6e74', '#ffc65a'], risen: ['#b09c66', '#fdeec6', '#ff9a34'],
+  scorpion: ['#7a2e1e', '#d8643a', '#ffd98a'], salamander: ['#6a343a', '#ffb52c', '#fff3b0'],
   maw: ['#5c321a', '#b8692f', '#f0cf9c'], widow: ['#43302c', '#8a2c40', '#ffa63c'], warlord: ['#5c1c1c', '#c23a32', '#f0dcc0'],
   tusker: ['#40282a', '#9a5a48', '#f0dcb4'], headsman: ['#2f201c', '#74503f', '#ffc23a'], gatehound: ['#463029', '#9a7260', '#ff9a34'],
 };
-const [SHADE, MAIN, ACCENT, DARK] = [0, 1, 2, 3];
-
-// A strip through [x, y, half width] points with hard corners: arms, tails, shafts.
-function strip(...points) {
-  const sides = [[], []];
-  points.forEach(([x, y, w], i) => {
-    const [px, py] = points[Math.max(0, i - 1)];
-    const [qx, qy] = points[Math.min(points.length - 1, i + 1)];
-    const d = Math.hypot(qx - px, qy - py) || 1;
-    sides[0].push([x - ((qy - py) / d) * w, y + ((qx - px) / d) * w]);
-    sides[1].unshift([x + ((qy - py) / d) * w, y - ((qx - px) / d) * w]);
-  });
-  return shape(...sides[0], ...sides[1]);
-}
-// An arm: a strip with a round shoulder.
-function arm(...points) {
-  const [[x, y, w], [qx, qy]] = points;
-  const d = Math.hypot(qx - x, qy - y) || 1;
-  const [u, v] = [(qx - x) / d, (qy - y) / d];
-  const p = strip(...points);
-  p.moveTo(x - v * w, y + u * w);
-  p.quadraticCurveTo(x - v * w - u * w * 1.3, y + u * w - v * w * 1.3, x - u * w, y - v * w);
-  p.quadraticCurveTo(x + v * w - u * w * 1.3, y - u * w - v * w * 1.3, x + v * w, y - u * w);
-  p.closePath();
-  return p;
-}
-// The hind leg of a goat: a round thigh, knee to the front, hock to the back, down on a hoof. `to` is how far ahead of the hip it steps.
-function leg(x, hip, to, w = 1) {
-  const [knee, hock, hoof] = [x + to * 0.6 + 0.2 * w, x + to * 0.8 - 0.2 * w, x + to];
-  return shape([x - 0.45 * w, hip], [x - 0.42 * w, hip - 0.55 * w, x, hip - 0.5 * w], [x + 0.5 * w, hip - 0.45 * w, x + 0.46 * w, hip], [knee + 0.42 * w, hip * 0.72, knee + 0.2 * w, hip * 0.46], [hock + 0.19 * w, hip * 0.28], [hoof + 0.46 * w, 0], [hoof - 0.2 * w, 0], [hock - 0.19 * w, hip * 0.28], [knee - 0.75 * w, hip * 0.6, x - 0.45 * w, hip]);
-}
-// Something held in a hand at `hx`, `hy` and pointing along `a`: `d` along it, `n` to its right.
-const held = (hx, hy, a) => (d, n) => [hx + Math.cos(a) * d - Math.sin(a) * n, hy + Math.sin(a) * d + Math.cos(a) * n];
-const placed = (parts, m) => parts.map(([path, ...rest]) => { const p = new Path2D(); p.addPath(path, m); return [p, ...rest]; });
-const moved = (parts, dx, dy) => placed(parts, new DOMMatrix([1, 0, 0, 1, dx, dy]));
-const turned = (parts, degrees, x, y) => placed(parts, new DOMMatrix().translate(x, y).rotate(degrees).translate(-x, -y));
-const spot = (x, y, r, color = ACCENT) => [ellipse(x, y, r, r * 1.1), color, 0];
-
-// Weapons and hands are placed along what they hold, see `held`. `far` is where the prongs or the blade begin.
-const fork = (at, far) => [
-  [strip([...at(far - 2.5, 0), 0.09], [...at(far, 0), 0.09]), ACCENT],
-  [shape(at(far - 0.1, -0.12), [...at(far - 0.1, -0.7), ...at(far + 1, -0.72)], at(far + 0.35, -0.3), at(far + 1.2, 0), at(far + 0.35, 0.3), at(far + 1, 0.72), [...at(far - 0.1, 0.7), ...at(far - 0.1, 0.12)]), ACCENT],
-];
-// Half a pair of pincers, opened by `a`; `s` is the side it bulges to.
-function pincer(x, y, a, s) {
-  const at = held(x, y, a);
-  return [shape(at(-0.15, s * 0.28), [...at(1, s * 1.05), ...at(1.85, -s * 0.1)], [...at(0.95, s * 0.25), ...at(-0.05, -s * 0.24)]), ACCENT];
-}
-
-// Each part is [path, color, outline, a number below 1 for a finer line inside]; later parts lie in front. `step` swings the legs, `lift` bobs the body, `reach` throws the arm forward,
-// `raised` is true while it winds up for a blow.
-const BODY = {
-  // A crouching little devil: a wedge of a face on a bent back, big horns, and a fork carried out in front.
-  imp({ step, lift, reach, raised }) {
-    const y = -1.3 - lift;
-    const [hx, hy, a] = raised ? [-1.45, y - 1.3, -1.78] : reach > 0.5 ? [1.45, y + 0.1, 0.12] : [1.2, y + 0.28, -0.16];
-    const at = held(hx, hy, a);
-    const far = raised ? 1.6 : reach > 0.5 ? 1.05 : 1.1;
-    const hand = [arm([0, y - 0.6, 0.24], [raised ? -0.95 : 0.5, y + (raised ? -0.25 : 0.12), 0.21], [hx, hy, 0.23]), MAIN];
-    const tail = raised ? 0.75 : 0; // out of the way of the arm
-    return [
-      [shape([-0.4, y + 0.2], [-1.5, y + 0.5 + tail, -1.45, y - 0.45 + tail], [-1.8, y - 0.4 + tail], [-1.35, y - 1.15 + tail], [-1, y - 0.4 + tail], [-1.22, y - 0.42 + tail], [-1.15, y + 0.05 + tail, -0.4, y - 0.15]), SHADE],
-      [leg(0.15, y + 0.15, -step * 0.6, 0.72), SHADE],
-      [leg(-0.2, y + 0.15, step * 0.6, 0.8), MAIN],
-      [shape([-0.5, y + 0.3], [-1.1, y - 0.4, -0.55, y - 1.05], [0, y - 1.4, 0.45, y - 1], [0.8, y - 0.35, 0.3, y + 0.3]), MAIN],
-      [shape([0.1, y - 1.3], [-0.6, y - 1.35, -1, y - 1.95], [-0.4, y - 1.95, 0, y - 1.85]), SHADE],
-      [shape([-0.2, y - 1.8], [-1.15, y - 2.35, -0.65, y - 3.2], [-0.35, y - 2.5, 0.35, y - 2.15]), ACCENT],
-      [shape([0.45, y - 2.1], [0.75, y - 2.85, 1.55, y - 3.1], [1.5, y - 2.4, 1.1, y - 1.85]), ACCENT],
-      [shape([-0.45, y - 1.6], [-0.3, y - 2.2, 0.3, y - 2.2], [1.25, y - 1.95], [1.35, y - 1.5], [2.05, y - 0.95], [1.5, y - 0.45, 0.95, y - 0.55], [0.2, y - 0.75], [-0.1, y - 1.1, -0.45, y - 1.6]), MAIN],
-      [shape([0.55, y - 1.02], [1.1, y - 0.85, 1.72, y - 1.02], [1.2, y - 0.45, 0.55, y - 1.02]), DARK, 0],
-      [shape([1.05, y - 0.94], [1.42, y - 0.97], [1.22, y - 0.7]), ACCENT, 0],
-      [shape([0.52, y - 1.75], [1.12, y - 1.5], [1.1, y - 1.16, 0.78, y - 1.2], [0.48, y - 1.3, 0.52, y - 1.75]), ACCENT, 0], spot(0.9, y - 1.4, 0.12, DARK),
-      ...fork(at, far), hand,
-    ];
-  },
-  // Deep chest, no waist, and jaws that open to the ears. Its mane is fire.
-  hound({ step, lift, reach }) {
-    const y = -1.4 - lift;
-    const b = Math.max(0, reach) * 0.5; // it throws itself into the bite, the paws stay where they are
-    const j = reach > 0 ? reach * 0.6 : reach * 0.4;
-    const gape = 0.3 - reach * 0.42; // wide before the bite, shut on it
-    const s = step * 1.05;
-    return [
-      ...moved([[shape([-1.3, y - 0.45], [-2, y - 0.4, -2.35, y - 1.25], [-2, y - 0.1, -1.3, y - 0.1]), SHADE]], b, 0),
-      [leg(-0.85 + b, y + 0.3, 0.1 + s - b, 0.85), SHADE],
-      [strip([0.75 + b, y + 0.1, 0.27], [0.75 + b - s * 0.4, y * 0.42, 0.19], [0.75 - s, -0.14, 0.16], [1.1 - s, -0.08, 0.12]), SHADE],
-      ...moved([[shape([-1.65, y + 0.1], [-1.65, y - 0.6, -0.9, y - 0.55], [-0.2, y - 0.45, 0.35, y - 0.95], [1.3, y - 0.8, 1.2, y + 0.1], [1, y + 0.75, 0.55, y + 0.6], [0.1, y + 0.1, -0.35, y + 0.05], [-0.7, y + 0.5, -1.1, y + 0.5]), MAIN]], b, 0),
-      [leg(-1.15 + b, y + 0.3, 0.1 - s - b, 1), MAIN],
-      [strip([0.5 + b, y + 0.1, 0.32], [0.5 + b + s * 0.4, y * 0.42, 0.21], [0.55 + s, -0.14, 0.17], [0.95 + s, -0.08, 0.12]), MAIN],
-      ...moved([
-      [shape([1.2, y - 0.2], [0.6, y + 0.5, 0.3, y - 0.15], [-0.1, y - 0.1, -0.45, y - 0.45], [-0.2, y - 0.6, -0.1, y - 0.8], [-0.6, y - 0.8, -1, y - 1.3], [-0.4, y - 1.2, 0, y - 1.35], [-0.3, y - 1.7, -0.3, y - 2.2], [0.1, y - 1.75, 0.5, y - 1.7], [0.6, y - 2, 0.85, y - 2.35], [1, y - 1.8, 1.4, y - 1.4]), ACCENT],
-      [shape([1 + j, y - 0.8], [2.4 + j, y - 0.6], [2.2 + j, y + gape], [1.1 + j, y + 0.1]), DARK],
-      [shape([0.85 + j, y - 0.5], [1.2 + j, y - 0.1 + gape * 0.6, 2.35 + j, y - 0.12 + gape], [2.35 + j, y + 0.14 + gape, 1.9 + j, y + 0.16 + gape], [1 + j, y + 0.1 + gape * 0.7, 0.75 + j, y - 0.1]), MAIN],
-      [shape([1.75 + j, y - 0.08 + gape * 0.85], [1.95 + j, y - 0.42 + gape], [2.1 + j, y - 0.08 + gape]), ACCENT, 0],
-      [shape([0.7 + j, y - 0.4], [0.7 + j, y - 1.1], [0.35 + j, y - 1.45, 0.45 + j, y - 1.95], [0.95 + j, y - 1.75, 1.2 + j, y - 1.4], [1.8 + j, y - 1.3, 2.5 + j, y - 1.05], [2.9 + j, y - 0.85, 2.65 + j, y - 0.5], [1.9 + j, y - 0.42, 1.4 + j, y - 0.5], [1.1 + j, y - 0.2, 0.7 + j, y - 0.4]), MAIN],
-      [shape([1.7 + j, y - 0.5], [2.6 + j, y - 0.52], [2.42 + j, y - 0.12], [2.22 + j, y - 0.45], [1.98 + j, y - 0.2]), ACCENT, 0],
-      [shape([1.15 + j, y - 1.1], [1.75 + j, y - 0.88], [1.35 + j, y - 0.82]), ACCENT, 0], spot(2.6 + j, y - 0.88, 0.13, DARK),
-      ], b, 0),
-    ];
-  },
-  // A tick from hell: a low ridged shell of bone with one red band, on three thick legs, and pincers nearly as long as its body.
-  mite({ step, lift, reach }) {
-    const y = -1.25 - lift * 0.5;
-    const open = 0.32 - reach * 0.4; // gaping before the bite, shut on it
-    const x = 1.05 + reach * 0.12;
-    return [
-      ...[-1.1, -0.1, 0.9].map((v, i) => [strip([v, y + 0.15, 0.32], [v * 1.35, y * 0.5, 0.29], [v * 1.35 + (i % 2 ? -0.45 : 0.45) * step + 0.1, -0.05, 0.19]), SHADE]),
-      pincer(x, y - 0.22, -open, -1),
-      [shape([-2, y + 0.3], [-1.75, y - 0.35, -1.15, y - 0.6], [-1.2, y - 1.15], [-0.6, y - 0.88], [-0.3, y - 0.95, -0.1, y - 0.96], [0.05, y - 1.4], [0.45, y - 0.85], [1.2, y - 0.6, 1.3, y], [1.2, y + 0.45, 0.6, y + 0.45], [-0.8, y + 0.55, -2, y + 0.3]), MAIN],
-      [shape([-0.72, y - 0.84], [-0.1, y - 0.94], [0.2, y - 0.2, -0.05, y + 0.47], [-0.7, y + 0.46], [-0.4, y - 0.2, -0.72, y - 0.84]), ACCENT, 0],
-      spot(0.6, y - 0.34, 0.2, DARK), spot(0.95, y - 0.2, 0.15, DARK),
-      pincer(x, y + 0.3, open, 1),
-    ];
-  },
-  // A hunchback that walks on its fists. The hump is the highest thing on it, the jaw the widest; slabs of armor grow from its back.
-  brute({ step, lift, reach, raised }) {
-    const y = -1.35 - lift * 0.5;
-    const [fx, fy] = raised ? [0.55, y - 3.5] : [0.4 + step * 0.35 + Math.max(0, reach), -0.5];
-    const [ex, ey] = raised ? [-0.75, y - 2.15] : [(fx - 0.2) * 0.5 - 0.25, y - 0.15];
-    const f = 0.65 + Math.max(0, reach) * 0.75 - step * 0.3; // the far fist comes down ahead of the near one
-    const slab = (...p) => [shape(...p.map(([a, b]) => [a, y + b])), ACCENT];
-    return [
-      [strip([0.9, y - 1, 0.4], [1.6 + f * 0.6, y - 0.35, 0.36], [1.85 + f, -0.75, 0.34]), SHADE],
-      [shape([1.45 + f, -0.85], [2.3 + f, -0.85], [2.55 + f, -0.4, 2.4 + f, 0], [1.35 + f, 0]), SHADE],
-      [leg(-0.6, y + 0.3, -step * 0.3, 1.05), SHADE],
-      slab([-1.2, -0.7], [-2.15, -1.35], [-0.8, -1.6]), slab([-0.95, -1.35], [-1.3, -2.65], [0, -2]),
-      [shape([-1.4, y + 0.35], [-1.85, y - 0.7, -1, y - 1.55], [-0.1, y - 2.4, 0.9, y - 1.75], [1.5, y - 1.2, 1.3, y - 0.7], [1, y + 0.1, 0.5, y + 0.3], [-0.5, y + 0.7, -1.4, y + 0.35]), MAIN],
-      slab([-0.25, -1.85], [0.2, -2.8], [0.95, -1.75], [0.35, -1.5]),
-      [leg(-1.05, y + 0.35, step * 0.3, 1.15), MAIN],
-      [shape([-0.7, y + 0.45], [-1.45, y + 0.2], [-1.4, y - 0.15], [-0.4, y + 0.15, 0.55, y - 0.05], [0.65, y + 0.15], [0.05, y + 0.75]), DARK],
-      [arm([-0.05, y - 0.95, 0.52], [ex, ey, 0.42], [fx, fy, 0.38]), MAIN],
-      [shape([fx - 0.5, fy - 0.35], [fx + 0.4, fy - 0.4], [fx + 0.8, fy, fx + 0.55, fy + 0.5], [fx - 0.5, fy + 0.5], [fx - 0.75, fy + 0.1, fx - 0.5, fy - 0.35]), MAIN],
-      [shape(...[[-0.55, -0.5], [0.4, -0.55], [0.48, -0.25], [-0.6, -0.18]].map(([a, b]) => [fx + a, fy + (raised ? -b : b)])), ACCENT],
-      ...moved([
-      [shape([0.75, y - 0.6], [0.6, y - 1.5, 0.85, y - 1.95], [1.5, y - 2, 1.95, y - 1.5], [2.25, y - 1.1, 2.1, y - 0.6]), MAIN],
-      [shape([0.7, y - 0.85], [1.4, y - 0.6, 2.35, y - 0.85], [2.55, y - 0.2, 1.8, y + 0.1], [1.1, y + 0.15, 0.7, y - 0.85]), SHADE],
-      [shape([1.05, y - 0.6], [1, y - 1.05, 1.22, y - 1.35], [1.3, y - 0.95, 1.5, y - 0.6]), ACCENT], [shape([1.8, y - 0.62], [1.95, y - 1.05, 2.3, y - 1.35], [2.4, y - 0.9, 2.2, y - 0.6]), ACCENT],
-      [shape([1.3, y - 1.35], [1.95, y - 1.18], [1.65, y - 1]), ACCENT, 0], [strip([1.1, y - 1.6, 0.1], [2.02, y - 1.27, 0.12]), DARK, 0], // small eyes under one heavy brow
-      ], 0.3, -0.4),
-    ];
-  },
-  // A gaunt thief in a hurry: a pointed hood that droops down its back, a short torn cloak, a hooked nose, and fire held out ahead.
-  raider({ step, lift, reach, raised }) {
-    const y = -1.4 - lift;
-    const [tx, ty] = raised ? [2.6, y - 1] : [2.6 + reach * 0.15, y - 0.3 + reach * 0.15];
-    const f = lift * 0.8 + step * 0.12; // the cloak flutters
-    return [
-      [leg(0.05, y + 0.2, -step * 0.85, 0.85), SHADE],
-      [shape([0.3, y - 1.1], [-0.8, y - 1.05, -1, y - 0.3], [-1.15, y + 0.2, -1.7, y + 0.5 - f], [-0.7, y + 0.6, 0.1, y + 0.2]), SHADE],
-      [leg(-0.25, y + 0.2, step * 0.85, 0.95), MAIN],
-      ...turned([
-      [shape([-0.5, y + 0.3], [-0.6, y - 0.75, 0.15, y - 1.05], [0.95, y - 1, 0.75, y - 0.3], [0.65, y + 0.1, 0.35, y + 0.35]), MAIN],
-      [shape([-0.52, y + 0.02], [0.1, y + 0.15, 0.68, y - 0.05], [0.55, y + 0.24], [0, y + 0.42, -0.52, y + 0.3]), DARK, 0],
-      [strip([0.2, y - 0.9, 0.2], [0.5, y - 1.7, 0.2]), MAIN], // the neck
-      [strip([tx - 0.25, ty + 0.75, 0.12], [tx + 0.1, ty - 0.45, 0.14]), SHADE],
-      [shape([tx - 0.2, ty - 0.35], [tx - 0.65, ty - 0.9, tx - 0.2, ty - 1.4], [tx + 0.05, ty - 1.8, tx - 0.25, ty - 2.3], [tx + 0.65, ty - 1.9, tx + 0.5, ty - 1.2], [tx + 0.65, ty - 1.3, tx + 0.7, ty - 1.55], [tx + 1, ty - 0.75, tx + 0.4, ty - 0.35]), ACCENT],
-      ...moved([
-      [shape([0.95, y - 1.5], [1.7, y - 1.25, 1.62, y - 0.7], [1.3, y - 0.95, 0.9, y - 0.95]), MAIN],
-      [shape([1.35, y - 2], [0.4, y - 2.35, -0.35, y - 2.95], [-1.5, y - 2.3, -1.75, y - 0.55], [-1.25, y - 1.3, -0.55, y - 1.45], [-0.3, y - 0.8, 0.3, y - 0.6], [0.8, y - 0.6, 0.95, y - 0.85], [0.75, y - 1.4, 1.35, y - 2]), MAIN],
-      [shape([1.12, y - 1.85], [0.4, y - 1.6, 0.6, y - 1], [0.8, y - 0.75, 1.05, y - 1.05], [1.4, y - 1.4, 1.12, y - 1.85]), DARK, 0],
-      spot(0.78, y - 1.36, 0.12), spot(1.12, y - 1.4, 0.11),
-      ], 0.05, -0.72),
-      [arm([0.1, y - 0.5, 0.25], [raised ? 1.4 : 0.95, y + (raised ? -0.15 : 0.1), 0.2], [tx, ty, 0.22]), MAIN],
-      ], reach > 0.5 ? 12 : 0, 0, y + 0.3),
-    ];
-  },
-};
-
-// How they lie when they are dead: sprawled where they fell, limbs and weapons apart, so the kinds still differ.
-const fang = (x, y, w, h, lean = 0) => shape([x - w, y], [x - w * 0.6 + lean * 0.4, y - h * 0.6, x + lean, y - h], [x + w * 0.8, y - h * 0.5, x + w, y]);
-const DEAD = {
-  imp: () => [
-    ...fork(held(1.45, -0.34, -0.13), 0.8),
-    [strip([-0.9, -0.5, 0.24], [-1.65, -1.05, 0.18], [-2.15, -0.35, 0.13]), SHADE],
-    [shape([-1.25, 0], [-1.4, -0.85, -0.5, -0.85], [0.4, -0.85, 0.5, 0]), MAIN],
-    [strip([-0.95, -0.28, 0.27], [-1.8, -0.36, 0.2], [-2.7, -0.13, 0.13]), MAIN],
-    [fang(0.55, -0.85, 0.26, 1.05, -0.75), ACCENT],
-    [shape([0.3, -0.2], [0.2, -1.2, 0.95, -1.2], [1.45, -1.05], [2.1, -0.4], [1.5, -0.1, 0.3, -0.2]), MAIN], [fang(1.15, -1.05, 0.26, 0.95, 0.4), ACCENT], [strip([1, -0.72, 0.08], [1.45, -0.5, 0.08]), DARK, 0],
-    [arm([-0.35, -0.55, 0.22], [-0.45, -0.12, 0.18], [0.25, -0.1, 0.17]), MAIN],
-  ],
-  hound: () => [
-    [strip([-1.2, -0.6, 0.3], [-2, -1.05, 0.19], [-2.7, -1, 0.12]), SHADE], [strip([0.35, -0.7, 0.24], [0.6, -1.45, 0.16], [1.15, -1.7, 0.11]), SHADE], // stiff legs
-    [shape([-1.7, 0], [-1.75, -0.85, -0.8, -0.75], [0.2, -0.65, 0.7, -0.85], [1.3, -0.6, 1.2, 0]), MAIN],
-    [strip([-1.2, -0.3, 0.32], [-2.1, -0.4, 0.2], [-3, -0.13, 0.13]), MAIN],
-    [shape([0.3, 0], [0, -0.45], [0.4, -0.5], [0.35, -1.1], [0.85, -0.85], [1.1, -1.35], [1.5, -0.8], [1.6, 0]), ACCENT],
-    [shape([1.4, -0.2], [2.5, -0.5], [2.75, -0.02], [1.5, 0]), DARK],
-    [shape([1.15, -0.35], [1, -0.95, 1.1, -1.35], [1.5, -1.2, 1.7, -1], [2.5, -0.95, 3, -0.7], [3.1, -0.4, 2.8, -0.35], [1.9, -0.3, 1.15, -0.35]), MAIN], [strip([1.65, -0.8, 0.08], [2.05, -0.66, 0.08]), DARK, 0],
-    [strip([0.5, -0.25, 0.24], [0.85, -0.12, 0.16], [1.5, -0.1, 0.12]), MAIN],
-  ],
-  mite: () => [ // on its back, legs curled, pincers fallen open
-    ...[-0.95, -0.1, 0.75].map((x) => [strip([x, -0.6, 0.27], [x * 1.4 - 0.1, -1.35, 0.23], [x * 0.7 + 0.25, -1.75, 0.12]), SHADE]),
-    pincer(1.1, -0.45, -0.7, -1),
-    [shape([-1.8, -0.75], [-1.5, 0.05, -0.2, 0], [1.3, 0.05, 1.4, -0.65], [0, -0.45, -1.8, -0.75]), MAIN],
-    [shape([-0.75, -0.6], [-0.05, -0.55], [0, -0.03], [-0.5, -0.06]), ACCENT, 0],
-    pincer(1.1, -0.32, -0.2, 1),
-  ],
-  brute: () => [
-    [strip([0.8, -0.8, 0.4], [1.9, -0.5, 0.34], [2.7, -0.35, 0.32]), SHADE], [shape([2.55, 0], [2.5, -0.75, 3, -0.75], [3.6, -0.7, 3.55, 0]), SHADE],
-    [strip([-1.2, -0.75, 0.42], [-2.1, -1.1, 0.34], [-2.85, -0.75, 0.24]), SHADE],
-    [fang(-1.05, -0.95, 0.42, 1.05, -0.6), ACCENT], [fang(-0.15, -1.2, 0.45, 1.1, -0.35), ACCENT],
-    [shape([-1.7, 0], [-1.8, -1.1, -0.7, -1.25], [0.5, -1.6, 1, -0.9], [1.1, 0, 0.9, 0]), MAIN],
-    [strip([-1.2, -0.4, 0.42], [-2.2, -0.45, 0.35], [-3, -0.26, 0.26]), MAIN],
-    [shape([0.95, -0.4], [0.8, -1.4, 1.35, -1.45], [2.1, -1.35, 2.3, -0.5]), MAIN], [shape([0.85, -0.5], [1.6, -0.35, 2.45, -0.5], [2.5, 0, 1.9, 0], [1, 0, 0.85, -0.5]), SHADE],
-    [fang(1.3, -0.38, 0.17, 0.6), ACCENT], [fang(2, -0.38, 0.17, 0.6), ACCENT], [strip([1.35, -1.08, 0.09], [2, -0.92, 0.09]), DARK, 0],
-    [arm([-0.35, -0.85, 0.42], [-0.75, -0.3, 0.34], [0, -0.3, 0.3]), MAIN], [shape([-0.1, 0], [-0.15, -0.6, 0.25, -0.62], [0.75, -0.55, 0.7, 0]), MAIN],
-  ],
-  raider: () => [
-    [strip([1.9, -0.13, 0.13], [2.8, -0.16, 0.13]), SHADE], [shape([2.7, 0], [2.6, -0.5, 2.85, -0.95], [3.4, -0.6, 3.3, 0]), ACCENT], // the torch burns on
-    [strip([-0.7, -0.4, 0.24], [-1.5, -0.85, 0.18], [-2.2, -0.4, 0.13]), SHADE],
-    [arm([0.2, -0.35, 0.2], [1.2, -0.16, 0.17], [2, -0.14, 0.18]), MAIN],
-    [shape([-1.1, 0], [-1.2, -0.6, -0.4, -0.65], [0.4, -0.75, 0.6, 0]), MAIN],
-    [strip([-0.8, -0.24, 0.26], [-1.8, -0.3, 0.19], [-2.7, -0.12, 0.13]), MAIN],
-    [shape([0.4, -0.75], [-0.5, -0.95, -0.95, -0.3], [-0.3, -0.35, 0.3, -0.1]), SHADE],
-    [shape([1.3, -0.7], [1.95, -0.65, 1.95, -0.25], [1.6, -0.35, 1.2, -0.3]), MAIN],
-    [shape([1.45, -1], [0.9, -1.5, 0.3, -1.4], [-0.3, -1.4, -0.75, -1.15], [-0.1, -1.05, 0.3, -0.5], [0.5, -0.1, 1.05, -0.2], [1.1, -0.6, 1.45, -1]), MAIN],
-    [shape([1.25, -0.92], [0.7, -0.85, 0.75, -0.45], [0.9, -0.3, 1.1, -0.4]), DARK, 0],
-  ],
-};
-
-// The enemies with tricks of their own are drawn the same way.
-const fiends = paintFiends({ strip, arm, leg, fang, held, placed, moved, turned, spot });
-Object.assign(BODY, fiends.body);
-Object.assign(DEAD, fiends.dead);
-Object.assign(COLORS, FIEND_COLORS);
-Object.assign(REACH, FIEND_REACH);
-
-// The dead are darker, whoever was just hit flashes lighter.
-const shift = (color, k, to) => `rgb(${[1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(color.slice(i, i + 2), 16) * k + to))).join()})`;
-
 const POSES = [
   ...[[0, 0.16], [0.8, 0], [0, 0.16], [-0.8, 0]].map(([step, lift]) => ({ step, lift, reach: 0 })),
   { step: -0.5, lift: 0.05, reach: -0.7, raised: true },
@@ -264,43 +31,30 @@ const POSES = [
   { step: 0.4, lift: 0.3, reach: -0.4 },
 ];
 
-// Bosses and champions are painted like your side, see js/bosses.js: half a frame, the room below the feet and half the width of the shadow, in game units.
+// Half a frame, the room below the feet, half the width of the shadow and how far ahead of the feet its middle lies, in game units.
 const BIG = { maw: [40, 8, 21], widow: [42, 8, 25], warlord: [42, 8, 17], tusker: [31, 6, 14], headsman: [36, 6, 10], gatehound: [36, 6, 13] };
-const STATES = { [FRAMES.windup]: 'back', [FRAMES.blow]: 'blow', [FRAMES.special]: 'special', [FRAMES.dead]: 'dead', [FRAMES.after]: 'after' };
+const SMALL = {
+  imp: [13, 3, 3.6], hound: [16, 3, 6.4], mite: [9, 3, 4], brute: [18, 3, 10.4], raider: [18, 3, 5], bomber: [15, 3, 4.8], shaman: [21, 4, 5.8], winged: [15, 3, 4.6],
+  brood: [23.5, 3, 15, -3], digger: [19, 4, 7.6], caller: [18, 4, 5.4], risen: [11, 3, 3.4], scorpion: [23, 4, 10], salamander: [20.5, 5, 8.6],
+};
+const STATES = { [FRAMES.windup]: 'back', [FRAMES.blow]: 'blow', [FRAMES.dead]: 'dead' };
+const TRICKS = { ...STATES, [FRAMES.special]: 'special', [FRAMES.after]: 'after' };
+const SHADOW = 'rgba(30,14,20,.36)';
 function drawBig(g, type, frame) {
   const wide = BIG[type][2];
-  g.fillStyle = 'rgba(30,14,20,.36)'; g.fill(ellipse(0, -1.4, wide, wide * 0.24));
-  BOSSES[type](g, { ...POSES[frame], state: STATES[frame] ?? 'rest' });
+  g.fillStyle = SHADOW; g.fill(ellipse(0, -1.4, wide, wide * 0.24));
+  BOSSES[type](g, { ...POSES[frame], state: TRICKS[frame] ?? 'rest' });
 }
-
-function draw(g, type, frame) {
-  const dead = frame === FRAMES.dead;
-  const [dim, light] = dead ? [0.62, 0] : frame === FRAMES.hurt ? [1, 110] : [1, 0];
-  g.fillStyle = 'rgba(30,14,20,.36)';
-  const [mid, wide] = dead ? [0, 1.9] : STANCE[type] ?? PLAIN;
-  g.fill(ellipse(mid, -0.04, wide, 0.36));
-  g.lineJoin = 'round';
-  g.strokeStyle = INK;
-  const { size } = ENEMIES[type];
-  const pen = (1.12 * (size / 2.3) ** 0.4) / size; // big ones get a thicker line than small ones, but not by as much as they are bigger
-  const parts = dead ? DEAD[type]() : BODY[type](POSES[frame]);
-  g.lineWidth = pen;
-  for (const [path, , line = 1] of parts) if (line) g.stroke(path); // one bold line around the whole, thin ones inside
-  g.lineWidth = pen * 0.6;
-  const paint = (color) => (color === DARK ? INK : shift(COLORS[type][color], dim, light));
-  parts.forEach(([path, color, line = 1], i) => {
-    g.lineWidth = pen * 0.6 * line;
-    if (line) g.stroke(path);
-    g.fillStyle = paint(color);
-    g.fill(path);
-    if (color !== MAIN || !line) return;
-    g.save(); // whatever lies in front leaves a dark edge on it, so every limb stands out from the body
-    g.clip(path);
-    g.lineWidth = pen * 2.1;
-    g.strokeStyle = paint(SHADE);
-    for (const [front, c, bold = 1] of parts.slice(i + 1)) if (bold && c !== ACCENT) g.stroke(front);
-    g.restore();
-  });
+/** Over a finished figure: the dead are darker, whoever was just hit flashes lighter. */
+function tint(g, dead) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = dead ? 'rgba(40,20,30,.28)' : 'rgba(255,250,240,.5)'; g.fillRect(-60, -60, 120, 80); g.globalCompositeOperation = 'source-over'; }
+const SWIM = [{ step: -1 }, { step: 1 }, { step: 0 }];
+function drawSmall(g, type, frame) {
+  const swims = frame >= FRAMES.swim;
+  MOBS[type](g, swims ? { ...SWIM[frame - FRAMES.swim], state: 'swim' } : { ...POSES[frame], state: STATES[frame] ?? 'rest' });
+  if (frame === FRAMES.dead || frame === FRAMES.hurt || frame === FRAMES.swim + 2) tint(g, frame === FRAMES.dead);
+  if (swims) return; // no shadow on lava
+  const [, , wide, mid = 0] = SMALL[type];
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = SHADOW; g.fill(ellipse(mid, -0.1, wide, Math.min(wide * 0.26, 2.6)));
 }
 
 // Your own side is painted, see js/army.js. How far each reaches from the middle of its frame, in game units, and half the width of its shadow.
@@ -314,10 +68,8 @@ function drawMan(g, type, frame) {
   const dead = frame === FRAMES.dead;
   const wide = MEN_REACH[who][1] * (dead ? 1.35 : 1);
   ARMY[who](g, dead ? { dead } : POSES[frame], level);
-  if (dead || frame === FRAMES.hurt) { // the dead are darker, whoever was just hit flashes lighter
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = dead ? 'rgba(40,20,30,.28)' : 'rgba(255,250,240,.5)'; g.fillRect(-60, -60, 120, 80);
-  }
-  g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(30,14,20,.36)'; g.fill(ellipse(0, -0.1, wide, Math.min(wide * 0.3, 2.6)));
+  if (dead || frame === FRAMES.hurt) tint(g, dead);
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = SHADOW; g.fill(ellipse(0, -0.1, wide, Math.min(wide * 0.3, 2.6)));
 }
 
 /** One frame of a sheet, `n` across and `row` down, as a flat dark shape, cut like a stencil: its lines are left open, or a small one would be a blot. The shadow at its feet is left out. */
@@ -338,28 +90,40 @@ export function silhouette({ sheet, cell }, n, row) {
   return dark;
 }
 
-/** One picture with every frame of every creature, at `k` pixels per game unit. `at[type]` is where its row starts; the one below it looks left.
- * `foot` is how far down in its frame it stands. */
-export function paintCreatures(k, types = [...Object.keys(BODY), ...Object.keys(BIG), ...Object.keys(SQUAD)]) {
-  return Object.fromEntries(types.map((type) => {
-    const man = SQUAD[type]?.[0];
-    const frames = type === 'maw' ? COUNT + 1 : COUNT;
-    const [half, below] = man ? [MEN_REACH[man][0], MEN_REACH[man][2] ?? MEN_GROUND] : BIG[type] ?? [];
-    const size = (ENEMIES[type] ?? MEN[man]).size * k;
-    const cell = Math.ceil(half ? half * 2 * k : size * REACH[type] * 2);
-    const own = half ? k : size; // the horde is drawn in body radii, bosses and your side in game units
-    const foot = cell - (half ? below * k : size * GROUND);
-    const sheet = Object.assign(document.createElement('canvas'), { width: cell * frames, height: cell * 2 }); // one each: a sheet for all is larger than some phones allow
-    const g = sheet.getContext('2d');
-    for (let i = 0; i < frames; i++) {
-      for (const left of [false, true]) {
-        g.save();
-        g.beginPath(); g.rect(i * cell, left ? cell : 0, cell, cell); g.clip();
-        g.setTransform(left ? -own : own, 0, 0, own, (i + 0.5) * cell, (left ? cell : 0) + foot);
-        if (man) drawMan(g, type, i); else if (BIG[type]) drawBig(g, type, i); else draw(g, type, i);
-        g.restore();
-      }
-    }
-    return [type, { sheet, cell, foot }];
-  }));
+const FRAMES_OF = { maw: COUNT + 1, salamander: COUNT + SWIM.length };
+function paintSheet(k, type) {
+  const man = SQUAD[type]?.[0];
+  const frames = FRAMES_OF[type] ?? COUNT;
+  const [half, below] = man ? [MEN_REACH[man][0], MEN_REACH[man][2] ?? MEN_GROUND] : BIG[type] ?? SMALL[type];
+  const draw = man ? drawMan : BIG[type] ? drawBig : drawSmall;
+  const cell = Math.ceil(half * 2 * k);
+  const foot = cell - below * k;
+  const sheet = Object.assign(document.createElement('canvas'), { width: cell * frames, height: cell * 2 }); // one each: a sheet for all is larger than some phones allow
+  const g = sheet.getContext('2d');
+  for (let i = 0; i < frames; i++) {
+    g.save();
+    g.beginPath(); g.rect(i * cell, 0, cell, cell); g.clip();
+    g.setTransform(k, 0, 0, k, (i + 0.5) * cell, foot);
+    draw(g, type, i);
+    g.restore();
+    g.save();
+    g.setTransform(-1, 0, 0, 1, (i + 1) * cell, cell); // those who look left are the same picture, turned over
+    g.drawImage(sheet, i * cell, 0, cell, cell, 0, 0, cell, cell);
+    g.restore();
+  }
+  return { sheet, cell, foot };
+}
+
+/** A picture with every frame of each creature, at `k` pixels per game unit: `{ sheet, cell, foot }` by type. The row below looks left, `foot` is how far down in its frame it stands.
+ * Each is painted when it is first asked for, as many never show up in a battle. */
+export function paintCreatures(k, types = [...Object.keys(SMALL), ...Object.keys(BIG), ...Object.keys(SQUAD)]) {
+  const sheets = {};
+  for (const type of types) {
+    Object.defineProperty(sheets, type, { enumerable: true, configurable: true, get() {
+      const value = paintSheet(k, type);
+      Object.defineProperty(sheets, type, { value, enumerable: true });
+      return value;
+    } });
+  }
+  return sheets;
 }

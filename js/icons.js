@@ -49,12 +49,14 @@ const HEADS = {
     pair(shape([-0.2, 4.4], [5, 3.6], [9.8, 1.6], [9, 7], [5, 9.8], [-0.2, 9.8]), SHADE),
     pair(shape([2.6, 7.4], [4.2, 1.2], [7, 6.4]), ACCENT),
   ],
-  // A pointed hood in rags: two eyes and a long hooked nose.
+  // A jackal in a ragged yellow hood, its ears through the cloth.
   raider: [
-    pair(shape([-0.2, -10], [4.8, -6.8], [7.2, 0], [10.4, 7.4], [6.6, 6.8], [5.6, 9.8], [2.6, 7.6], [-0.2, 9.8]), MAIN),
-    pair(shape([-0.2, -6], [4.6, -3], [5, 2.6], [-0.2, 7.4]), SHADE),
-    pair(shape([1.3, 1.2], [4.8, -1.8], [4.3, 1.4]), ACCENT),
-    pair(shape([-0.2, -1.4], [1.1, -0.8], [1.9, 3.6], [-0.2, 7.2]), MAIN),
+    pair(shape([2, -4], [6.2, -10.4], [7.6, -2.6]), SHADE),
+    pair(shape([-0.2, -6.6], [5, -6.8, 7.4, -2], [8.6, 3, 9.8, 6.2], [6.8, 5.4], [5.8, 9], [3.4, 6.6], [-0.2, 7]), MAIN),
+    pair(shape([-0.2, -3.6], [3.6, -3.8, 5.2, 0], [4.6, 3, 2.6, 4.6], [2, 9.2, -0.2, 9.4]), SHADE),
+    pair(shape([1.1, 0.7], [4.4, -1.6], [4.2, 1.2, 2, 1.5]), ACCENT),
+    pair(ellipse(0, 6.2, 1.9, 1.4), INK),
+    pair(shape([0.8, 7.8], [2.2, 7.4], [1.6, 9.8]), ACCENT),
   ],
   maw: [ // a mouth from ear to ear, eyes and horns on top of it
     pair(shape([2.6, -6], [5.4, -8, 5.6, -12.4], [9.6, -7.4, 6.4, -4]), ACCENT),
@@ -116,12 +118,13 @@ const HEADS = {
     pair(shape([-0.2, -4.4], [4.2, -4.8, 4.4, -0.6], [3.8, 4, 1.6, 5], [-0.2, 10]), MAIN),
     pair(shape([0.8, -0.2], [3.8, -2.2], [3.2, 1.2, 1.4, 1.2]), ACCENT), pair(shape([-0.2, 4.4], [2, 4], [-0.2, 9]), SHADE),
   ],
-  brood: [ // a heap of torn eggs above, fangs below
-    [shape([4, -1], [3.4, -7, 7.4, -7], [11, -6.6, 10, -1]), MAIN], [shape([-9.6, 0], [-11.4, -7, -7, -9], [-1, -10.4, 1, -4], [1, 2, -9.6, 0]), MAIN], [shape([-1.6, -3], [-1.8, -9.6, 2.6, -10], [7, -9.6, 5.8, -2]), MAIN],
-    [shape([-8.4, -7.2], [-6.4, -5.6], [-5.8, -7.4], [-3.8, -5.4], [-2.4, -7.8], [-4.4, -12], [-7.4, -11]), ACCENT], [shape([1.6, -8.6], [3.4, -6.4], [2.6, -4.4], [1.4, -6.2]), SHADE],
-    pair(shape([-0.2, -2.8], [1.6, -4.6], [2.8, -2.6], [5.2, -2.6, 5.4, 1.2], [5, 5, -0.2, 5.4]), MAIN),
-    pair(shape([1, 0.2], [4.4, -1.4], [3.8, 1.8, 1.8, 1.6]), ACCENT), pair(ellipse(1.6, 3, 0.8), ACCENT),
-    pair(shape([1.2, 4.2], [4.6, 3.4], [6, 8, 1.4, 10.2], [3, 7.4, 1.2, 4.2]), ACCENT),
+  // The head of an ant between long feelers, and behind it the belly with two of her young.
+  brood: [
+    pair(shape([-0.2, -9.6], [6.4, -9.8, 7.2, -4.6], [10.4, -3.4, 9.6, 1.8], [6, 4, -0.2, 3]), MAIN),
+    pair(ellipse(5.6, -5, 1.9, 1.5), ACCENT),
+    pair(shape([1.8, 5.2], [6.4, 4.2, 5.8, 10], [4.4, 7.4, 1.2, 8]), MAIN),
+    pair(shape([-0.2, -3.8], [4.8, -3.8, 5.4, 0.8], [5, 5.8, -0.2, 6.6]), SHADE),
+    pair(shape([1, 2], [4.2, -0.4], [4, 2.8, 1.8, 2.9]), '#ffd23c'),
   ],
   digger: [ // a nose of fleshy feelers between two shovels, small horns
     ...[[4.6, -3.4, 5.4, -9.4], [7, -3.6, 9.2, -8.6], [8.6, -1.4, 11.4, -4.6]].map(([x, y, a, b]) => pair(shape([x - 1.3, y + 1.6], [a, b], [x + 1.3, y + 1.2]), SHADE)),
@@ -131,12 +134,15 @@ const HEADS = {
     pair(shape([1.4, -2], [4.4, -3.6], [4, -0.8, 2, -0.8]), SHADE),
     pair(shape([-0.2, 2], [1.2, -0.4], [1.8, 2.4], [5.2, 1.6], [3, 4.4], [5.4, 7.4], [2, 6.4], [1.4, 10], [-0.2, 7]), ACCENT), [ellipse(0, 4.4, 1.1), SHADE],
   ],
-  caller: [ // a bill longer than its face, dead ribs behind it, a pouch of souls below
-    pair(shape([2.6, -4], [6.4, -5.4, 7, -10.4], [10.8, -5.6, 7.6, -0.6], [4.4, 1]), ACCENT),
-    pair(shape([-0.2, 2], [6.8, 1, 6, 6.6], [4.6, 10.4, -0.2, 10.2]), ACCENT),
-    pair(shape([-0.2, -8.6], [6, -8.8, 6.4, -3], [6.2, 0.6, 3, 2], [2.2, 7, -0.2, 9.6]), MAIN),
-    pair(shape([0.8, -3.6], [5.8, -6], [5.6, -1.6, 2.4, -1.4]), SHADE), pair(shape([1.9, -3.2], [4.9, -4.6], [4.4, -2.4]), ACCENT),
-    pair(shape([-0.2, -0.4], [0.5, -0.4], [0.4, 7.6], [-0.2, 8.6]), SHADE), pair(ellipse(1.5, 1, 0.55), SHADE),
+  // A vulture under the skull of a devil, with a great hooked beak and a pale ruff.
+  caller: [
+    pair(shape([-0.2, 3], [4.6, 2.6], [8.8, 4], [7, 6], [8, 9], [4.4, 8.2], [2.4, 10], [-0.2, 8.8]), '#fdeec6'),
+    pair(shape([3.4, -5.4], [7.4, -5.6, 7.2, -10.2], [11, -5, 5.4, -1.8]), '#fdeec6'),
+    pair(shape([-0.2, -4], [5.4, -4, 5.4, 0.6], [5, 5, -0.2, 5.4]), '#ea846c'),
+    pair(shape([-0.2, -8.4], [5.8, -8.2, 6, -2.6], [4.2, -1.4], [3, -2.8], [1.4, -1.2], [-0.2, -2.4]), '#fdeec6'),
+    pair(ellipse(2.4, -5.2, 1.1, 1.3), INK),
+    pair(shape([1.7, 0.8], [4.8, -0.8], [4.4, 1.9, 2.4, 2]), '#ffd23c'),
+    pair(shape([-0.2, 0.4], [2.2, 1.2, 2.2, 4.6], [1.6, 8, -0.2, 9.8]), ACCENT),
   ],
   scorpion: [ // claws up on both sides, over the head the bone claw with its glowing rock
     [shape([-1.6, -2], [-3.4, -4], [-1.6, -5.6], [1.8, -5.6], [3.6, -3.8], [1.6, -2]), SHADE], [shape([-3, -6.6], [-2.6, -9.8], [-0.4, -11.6], [2.4, -10.4], [3, -6.6], [0, -5]), SHADE], [shape([-2.2, -8.4], [0, -8.8], [0.6, -11], [1, -8.4], [2.6, -7], [0, -7.4]), ACCENT],

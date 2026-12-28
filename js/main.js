@@ -1,5 +1,5 @@
 import {
-  MAP, ANNEX, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
+  MAP, ANNEX, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, castOf, waveGroups,
 } from './data.js';
 import { MAPS } from './maps.js';
 import {
@@ -174,6 +174,7 @@ const base = (g, dx = 0, dy = 0) => {
 };
 
 const fineness = () => Math.max(1, Math.min(eye.z, (4 * quality) / k));
+let warming;
 let stencils = {}; // dark shapes of the horde, each painted when the first of them needs it
 function paintAnew() {
   crisp = fineness();
@@ -181,6 +182,13 @@ function paintAnew() {
   crowded.forget();
   horde = paintCreatures(grain = k * crisp);
   stencils = {};
+  clearTimeout(warming);
+  warm(castOf(MAP.id));
+}
+/** Paints those of this battle one after another before they are needed, so none makes the picture stop when it walks in. */
+function warm([type, ...others]) {
+  if (!type) return;
+  warming = setTimeout(() => { void horde[type].sheet; warm(others); }, 60);
 }
 let settled;
 /** Moves the eye. Once it rests, what has become too coarse is painted finer; it stays so, as painting takes a moment. */
@@ -506,9 +514,9 @@ const onEvent = {
   },
   raise(e) {
     sound('raise');
-    rings.push({ x: e.x, y: e.y, r: ENEMIES.caller.reach, t: 0, life: 0.5, color: '125,245,194' });
+    rings.push({ x: e.x, y: e.y, r: ENEMIES.caller.reach, t: 0, life: 0.5, color: '255,214,120' });
     for (const at of e.at) {
-      strikeLine(e.x, e.y - 9, at.x, at.y - 2, '125,245,194', 0.9, 0.3);
+      strikeLine(e.x, e.y - 9, at.x, at.y - 2, '255,214,120', 0.9, 0.3);
       for (let i = 0; i < 3; i++) puff('ghost', at.x + between(-2, 2), at.y - between(0, 4), between(2, 3.4), 0.6, { vx: 0, vy: -14, alpha: 0.75 });
     }
   },
@@ -878,7 +886,7 @@ function drawThrown() {
     ctx.translate(o.x + o.dx * far, o.y + o.dy * far - middle);
     if (o.fell) ctx.rotate((o.dx < 0 ? -1 : 1) * (0.28 + p * 0.9)); // head over heels, away from the blow
     ctx.globalAlpha = Math.min(1, (1 - p) * 2);
-    ctx.drawImage((stencils[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], ENEMIES[o.type]?.king ? FRAMES.walk : FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
+    ctx.drawImage((stencils[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], ENEMIES[o.type] ? FRAMES.walk : FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
     ctx.restore();
   }
 }
@@ -1295,11 +1303,12 @@ function drawEnemy(e) {
   }
   const ahead = Math.cos(e.aim);
   if (Math.abs(ahead) > 0.2) e.facesLeft = ahead < 0; // keeps facing one way while it walks straight up or down
-  if (heals) put(sprite(`heals${size}`, size * 2.2 + 1, (g) => { g.fillStyle = 'rgba(140,240,90,.28)'; g.strokeStyle = '#a5f06a'; g.lineWidth = 0.7; const ring = ellipse(0, 0, size * 2.2, size); g.fill(ring); g.stroke(ring); }), x, y); // easy to find in the crowd
+  if (heals) put(sprite(`heals${size}`, size * 2.2 + 1, (g) => { g.fillStyle = 'rgba(255,120,160,.28)'; g.strokeStyle = '#ff8fb0'; g.lineWidth = 0.7; const ring = ellipse(0, 0, size * 2.2, size); g.fill(ring); g.stroke(ring); }), x, y); // easy to find in the crowd
   if (e.wet) { // a Salamander swims: only what is above its belly shows
-    const cut = Math.round(foot - size * grain);
-    put(sprite(`wet${size}`, size * 1.9 + 1, (g) => ink(g, ellipse(0, 0, size * 1.9, size * 0.6), '#ffc93c', 0.5, '#c5361a')), x, y - 1);
-    ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cut, x - cell / grain / 2, y - 1 - cut / grain, cell / grain, cut / grain);
+    const cut = Math.round(foot);
+    const frame = FRAMES.swim + (e.hurt > 0 ? 2 : calm.matches || e.frozen > 0 ? 0 : Math.floor(stride(e) / 2) % 2);
+    put(sprite('wet', 15, (g) => ink(g, ellipse(0, 0, 13.4, 3), '#e4521c', 0.8, '#b52f16')), x, y);
+    ctx.drawImage(sheet, frame * cell, e.facesLeft ? cell : 0, cell, cut, x - cell / grain / 2, y - cut / grain, cell / grain, cut / grain);
   } else ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cell, x - cell / grain / 2, y - foot / grain, cell / grain, cell / grain);
   // Wide bodies get wide marks. The middle of a wide body is not over its feet.
   const [mid, wide, tall = 4.4] = STANCE[e.type] ?? PLAIN;

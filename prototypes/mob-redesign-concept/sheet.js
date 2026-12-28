@@ -1,11 +1,11 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Every ordinary devil close up, then all at one scale beside a tower, a soldier and a boss, then a crowd at game size on the real map: as it is now, and redrawn.
+// Every ordinary devil close up, then all at one scale beside a tower, a soldier and a boss, then a crowd at game size on the real map, from the pictures the game paints.
 import { newTower } from '../../js/forts.js';
 import { ARMY } from '../../js/army.js';
 import { BOSSES } from '../../js/bosses.js';
 import { paintCreatures } from '../../js/creatures.js';
 import { ellipse } from '../../js/paint.js';
-import { MOBS } from './mobs.js';
+import { MOBS } from '../../js/mobs.js';
 
 await document.fonts.load('20px Bangers');
 const DPR = 1.5;
@@ -48,21 +48,15 @@ LIST.forEach(([type, name, wide, k], n) => POSES.forEach(([pose, p], i) => {
 }
 { // the crowd: what the player sees
   const map = new Image(); map.src = '../../assets/map-1.webp'; await map.decode().catch(() => {});
-  const y0 = ROW * 8 + 330; const wide = W / 2 - 30; const high = 680; const k = 3; // about a phone or a laptop with the map at its normal size
-  const old = paintCreatures(k * DPR, LIST.map(([t]) => t));
+  const y0 = ROW * 8 + 330; const wide = W - 40; const high = 680; const k = 3; // about a phone or a laptop with the map at its normal size
+  const sheets = paintCreatures(k * DPR, LIST.map(([t]) => t));
   let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const weights = ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'mite', 'mite', 'mite', 'hound', 'hound', 'raider', 'bomber', 'winged', 'risen', 'risen', 'shaman', 'digger', 'caller', 'salamander', 'brood', 'brute', 'scorpion'];
-  const crowd = Array.from({ length: 74 }, (_, i) => { const u = rnd(); return { type: i < 23 ? weights[i] : weights[Math.floor(rnd() * 14)], x: 24 + u * (wide / k - 48), y: 34 + rnd() * (high / k - 46), f: Math.floor(rnd() * 4), left: rnd() < 0.2 }; }).sort((a, b) => a.y - b.y);
-  const steps = [[0, 0.16], [0.8, 0], [0, 0.16], [-0.8, 0]];
-  for (const fresh of [false, true]) {
-    const x0 = fresh ? W / 2 + 10 : 20;
-    g.save(); g.beginPath(); g.rect(x0, y0, wide, high); g.clip();
-    g.fillStyle = '#8f8a86'; g.fillRect(x0, y0, wide, high); if (map.width) { const cut = map.width * 0.24; g.drawImage(map, map.width * 0.18, map.height * 0.4, cut, (cut * high) / wide, x0, y0, wide, high); }
-    for (const m of crowd) at(x0 + m.x * k, y0 + m.y * k, k, (h) => {
-      if (m.left) h.scale(-1, 1);
-      if (fresh) { shade(h, LIST.find(([t]) => t === m.type)[2]); MOBS[m.type](h, { step: steps[m.f][0], lift: steps[m.f][1] }); } else { const o = old[m.type]; const q = o.cell / k / DPR; h.drawImage(o.sheet, m.f * o.cell, 0, o.cell, o.cell, -q / 2, -o.foot / k / DPR, q, q); }
-    });
-    g.restore(); text(fresh ? 'New, at game size' : 'Now, at game size', x0 + wide / 2, y0 + high + 34, 22);
-  }
+  const crowd = Array.from({ length: 110 }, (_, i) => { const u = rnd(); return { type: i < 23 ? weights[i] : weights[Math.floor(rnd() * 14)], x: 24 + u * (wide / k - 48), y: 34 + rnd() * (high / k - 46), f: Math.floor(rnd() * 4), left: rnd() < 0.2 }; }).sort((a, b) => a.y - b.y);
+  const x0 = 20;
+  g.save(); g.beginPath(); g.rect(x0, y0, wide, high); g.clip();
+  g.fillStyle = '#8f8a86'; g.fillRect(x0, y0, wide, high); if (map.width) { const cut = map.width * 0.48; g.drawImage(map, map.width * 0.18, map.height * 0.4, cut, (cut * high) / wide, x0, y0, wide, high); }
+  for (const m of crowd) at(x0 + m.x * k, y0 + m.y * k, k, (h) => { const { sheet, cell, foot } = sheets[m.type]; const q = cell / k / DPR; h.drawImage(sheet, m.f * cell, m.left ? cell : 0, cell, cell, -q / 2, -foot / k / DPR, q, q); });
+  g.restore(); text('At game size', x0 + wide / 2, y0 + high + 34, 22);
 }
 document.body.dataset.done = '1';

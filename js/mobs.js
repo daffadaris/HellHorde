@@ -1,9 +1,8 @@
-// PROTOTYPE - NOT FOR PRODUCTION
-// The ordinary devils of the horde, in the paint of the bosses. Game units, feet on 0,0, looking right, heads towards -y.
+// The ordinary devils of the horde, in the paint of the bosses. Game units, feet on 0,0, looking right, heads towards -y. js/creatures.js paints every pose of them once.
 // A pose: `step` -1..1 and `lift` 0..1 while walking, `state` 'rest', 'back', 'blow', 'hurt', 'dead' or, only for the Salamander, 'swim'.
 // Few big shapes each, or a crowd of them turns into noise; none wears a color of the kingdom (blue, teal, violet, green, white).
-import { part, oval, limb, limbOf, bent, curve, soft, rivet, BRASS } from '../../js/craft.js';
-import { INK, darker, lighter, ellipse, shape, ink, line, glow } from '../../js/paint.js';
+import { part, oval, limb, limbOf, bent, curve, soft, BRASS } from './craft.js';
+import { INK, darker, lighter, ellipse, shape, ink, line, glow } from './paint.js';
 
 // Less shade than on the bosses: the ground of hell is dark, and they are small.
 const N = { w: 0.42, edge: 0.34, dark: 0.24, light: 0.36 }; // the outline of small ones
