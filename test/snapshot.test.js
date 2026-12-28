@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP, createGame, startWave, step } from '../js/sim.js';
+import { MAPS } from '../js/maps.js';
+import { backup, erase, nowKey, readProgress, restore, saveProgress, store } from '../js/progress.js';
 import { freeze, thaw } from '../js/snapshot.js';
 import { BOTS, SOME_KIT, SOME_TECH, caster } from './bots.js';
 
@@ -19,6 +21,33 @@ test('a battle picked up in the middle of a wave goes on exactly as it would hav
     looked++;
   }
   assert.ok(looked > 2, `only ${looked} looks`);
+});
+
+test('moments of battles make room for the stars, and go with their profile but not into its file', () => {
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => kept.get(key) ?? null,
+    removeItem: (key) => { kept.delete(key); },
+    setItem(key, text) { if ([...kept].reduce((sum, [k, t]) => sum + (k === key ? 0 : t.length), text.length) > 5000) throw new Error('full'); kept.set(key, text); },
+  };
+  try {
+    const [first, second] = MAPS.map((m) => nowKey(m.id));
+    const progress = JSON.stringify(readProgress(null));
+    store(first, 'x'.repeat(4990));
+    saveProgress(readProgress(null));
+    assert.deepEqual([...kept], [['hellhorde-progress', progress]]);
+    store(first, 'x'.repeat(3000));
+    store(second, 'y'.repeat(3000)); // the newest battle stays
+    assert.deepEqual([kept.has(first), kept.has(second)], [false, true]);
+    assert.throws(() => store(second, 'y'.repeat(6000)));
+    store(second, 'y');
+    const file = backup(1);
+    assert.ok(!file.includes(second));
+    assert.ok(restore(1, file) && !kept.has(second));
+    store(second, 'y');
+    erase(1);
+    assert.equal(kept.size, 0);
+  } finally { delete globalThis.localStorage; }
 });
 
 test('what JSON has no word for comes back too', () => {

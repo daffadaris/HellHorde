@@ -9,7 +9,7 @@ import {
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
 import { freeze, thaw } from './snapshot.js';
-import { GUIDE_KEY, PROFILES, backup, earned, erase, left, loadProgress, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, techOf } from './progress.js';
+import { GUIDE_KEY, PROFILES, backup, earned, erase, left, loadProgress, nowKey, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, store, techOf } from './progress.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
@@ -52,10 +52,13 @@ let shaken = 0; // seconds, for the swing
 
 // Saved between waves only, so a run resumes at the start of the wave it was in.
 const SAVE_KEY = runKey(MAP.id);
+const NOW_KEY = nowKey(MAP.id); // left in the middle of a wave: always newer than the other, or gone
 function save() {
+  if (game.phase === 'fight') return;
   try {
-    if (game.phase === 'build') localStorage.setItem(SAVE_KEY, JSON.stringify(game));
-    else if (game.phase !== 'fight') localStorage.removeItem(SAVE_KEY);
+    if (game.phase === 'build') store(SAVE_KEY, JSON.stringify(game));
+    else localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(NOW_KEY);
   } catch { /* storage blocked or full: the run just isn't kept */ }
 }
 const OLD_TOWN = ['mine', 'treasury', 'forge', 'market', 'mason', 'infirmary'];
@@ -2615,41 +2618,45 @@ function musicButton() {
 
 // Every battle map is a page of its own, so another one is a fresh start of the page that goes straight into the battle.
 const GO_KEY = 'hellhorde-go';
-const NOW_KEY = 'hellhorde-now'; // the battle on the screen, for when the page is refreshed
 let battling = false; // not on the big map
 function enter(id, how) {
   if (id === MAP.id) return begin(how);
   try { sessionStorage.setItem(GO_KEY, how); } catch { /* the big map comes up first */ }
   location.search = `?map=${id}`;
 }
-function begin(how) { // 'new', 'hard', or 'saved' to go on with the saved run
+function begin(how) { // 'new', 'hard', 'now' to go on where it was left, or 'saved' for the start of that wave
   land.close();
-  const run = how === 'saved' && loadSave();
+  const now = how === 'now' && loadNow();
+  const run = now || ((how === 'now' || how === 'saved') && loadSave());
   if (!run) return newRun(how === 'hard');
+  if (!now) forgetNow();
   game = run;
   freshField();
   uncover();
+  if (now) pause();
 }
-// A refresh goes on where the battle was. A new visit starts on the big map, and there the saved run counts.
+// A closed page or a phone that puts the game away keeps the battle as it is. After a refresh it is back at once, on a new visit its flag has it.
+function keepNow() {
+  if (!battling || game.phase !== 'fight') return;
+  try { store(NOW_KEY, freeze(game)); } catch { /* storage blocked or full: the start of the wave has to do */ }
+}
+function loadNow() {
+  try {
+    const run = thaw(localStorage.getItem(NOW_KEY));
+    return run.built.length === SLOTS.length && run.walls.length === SECTIONS.length ? { ...createGame(), ...run } : null; // fills in what an older version did not have
+  } catch { return null; }
+}
+function forgetNow() {
+  try { localStorage.removeItem(NOW_KEY); sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked: there is none */ }
+}
 addEventListener('pagehide', () => {
+  keepNow();
+  if (!battling) return; // on the way to another battle
   try {
-    sessionStorage.removeItem(NOW_KEY);
-    if (battling && (game.phase === 'build' || game.phase === 'fight')) sessionStorage.setItem(NOW_KEY, freeze({ map: MAP.id, profile, game }));
-  } catch { /* storage blocked or full: the big map comes up first */ }
+    if (game.phase === 'build' || game.phase === 'fight') sessionStorage.setItem(GO_KEY, 'now');
+    else sessionStorage.removeItem(GO_KEY);
+  } catch { /* storage blocked: the big map comes up first */ }
 });
-function pickUp() {
-  try {
-    const now = thaw(sessionStorage.getItem(NOW_KEY));
-    sessionStorage.removeItem(NOW_KEY);
-    if (now.map !== MAP.id || now.profile !== profile || now.game.built.length !== SLOTS.length) return false;
-    game = { ...createGame(), ...now.game }; // fills in what an older version did not have
-  } catch { return false; }
-  land.close();
-  freshField();
-  uncover();
-  if (game.phase === 'fight') pause();
-  return true;
-}
 // The picture and the words for a node of the tech tree.
 function nodePicture(n, size) {
   if (n.kind) return kindIcon(n.kind, n.form ? FORM_LEVEL : 1, n.form, size);
@@ -2659,7 +2666,7 @@ function nodePicture(n, size) {
 const nodeText = (n) => `${GOOD_AT[n.form ?? n.kind]}. ${stats(n.kind, n.form ? FORM_LEVEL : 1, n.form, { tech: progress.tech })}`;
 const land = campaign({
   el, icon, progress, nodePicture, nodeText,
-  resume: (id) => enter(id, 'saved'),
+  resume: (id) => enter(id, 'now'),
   fight(id, { hard, run }) {
     const start = () => enter(id, hard ? 'hard' : 'new');
     if (!run) return start();
@@ -2670,6 +2677,7 @@ const land = campaign({
 });
 function bigMap(what) {
   covered = true;
+  if (battling) forgetNow(); // who quits comes back to the start of the wave, as the pause screen says
   battling = false;
   select(null);
   $('cover').hidden = true;
@@ -2957,7 +2965,7 @@ $('repair').onclick = () => {
   updateHud();
 };
 $('skip').onclick = () => { endGuide(); view.focus(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); keepNow(); } });
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('resize', resize);
 
@@ -3003,7 +3011,7 @@ resize();
 let how = null;
 try { how = sessionStorage.getItem(GO_KEY); sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
 if (how) begin(how);
-else if (!pickUp()) {
+else {
   bigMap(peek(profile) ? undefined : MAPS[0].id); // somebody new only has to tap Fight
   const logo = $('logo');
   logo.hidden = false;

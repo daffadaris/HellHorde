@@ -6,15 +6,17 @@ import { head, sign } from './icons.js';
 import { paintLand } from './land.js';
 import { life } from './life.js';
 import { EDGE, LAND, spotAt } from './realm.js';
-import { canLearn, earned, isOpen, left, pack, rankIn, runKey, saveProgress } from './progress.js';
+import { canLearn, earned, isOpen, left, nowKey, pack, rankIn, runKey, saveProgress } from './progress.js';
 import { KIT, NODES } from './tech.js';
 import { techTree } from './tree.js';
 import { sound } from './sound.js';
+import { thaw } from './snapshot.js';
 
 const root = document.getElementById('land');
 const NEXT = ['Win to earn the first star.', 'Two stars: the core never falls below half.', 'Three stars: the core is never hit and at most two buildings fall.', 'Hard trial: tougher devils, and the core can\'t be repaired.', 'Every star is won.'];
 
 function savedRun(id) {
+  try { return thaw(localStorage.getItem(nowKey(id))); } catch { /* it was not left in the middle of a wave */ }
   try {
     const run = JSON.parse(localStorage.getItem(runKey(id)));
     return run?.phase === 'build' && (run.wave > 1 || run.built.some(Boolean)) ? run : null;

@@ -6,6 +6,7 @@ const KEY = 'hellhorde-progress';
 const WON = 'hellhorde-won'; // the furthest map won, from before there were stars
 const GUIDED = 'hellhorde-guided';
 const runOf = (id) => `hellhorde-run-4-${id}`;
+const nowOf = (id) => `${runOf(id)}-now`;
 
 /** The profiles of a device. The first keeps the names from before there were any, so older saves are simply profile 1. */
 export const PROFILES = [1, 2, 3];
@@ -15,6 +16,7 @@ export let profile = 1;
 try { profile = PROFILES.find((n) => n === Number(localStorage.getItem(PROFILE_KEY))) ?? 1; } catch { /* storage blocked: there is only one */ }
 const keyIn = (n, key) => (n === 1 ? key : `${key}@${n}`);
 export const runKey = (id) => keyIn(profile, runOf(id)); // where a battle under way is saved
+export const nowKey = (id) => keyIn(profile, nowOf(id)); // the same battle in the middle of a wave, see js/snapshot.js
 export const GUIDE_KEY = keyIn(profile, GUIDED); // whether the guide of the first wave is over
 const whole = (n) => Math.max(0, Math.floor(Number(n)) || 0);
 
@@ -104,13 +106,21 @@ const progressIn = (n) => readProgress(localStorage.getItem(keyIn(n, KEY)), Numb
 export function loadProgress() {
   try { return progressIn(profile); } catch { return readProgress(null); } // storage blocked: nothing is kept
 }
+/** Keeps `text`. The moments of battles take up to a megabyte each, so when there is no room left they go first. */
+export function store(key, text) {
+  try { localStorage.setItem(key, text); } catch {
+    PROFILES.forEach(dropMoments);
+    localStorage.setItem(key, text);
+  }
+}
+const dropMoments = (n) => { for (const { id } of MAPS) localStorage.removeItem(keyIn(n, nowOf(id))); };
 export function saveProgress(p) {
-  try { localStorage.setItem(keyIn(profile, KEY), JSON.stringify(p)); } catch { /* lasts until the page closes */ }
+  try { store(keyIn(profile, KEY), JSON.stringify(p)); } catch { /* lasts until the page closes */ }
 }
 
 // ---------- profiles ----------
 
-const keys = () => [KEY, WON, GUIDED, ...MAPS.map((m) => runOf(m.id))]; // all that belongs to a profile
+const keys = () => [KEY, WON, GUIDED, ...MAPS.map((m) => runOf(m.id))]; // all that belongs to a profile, but for the moments of battles: too large for a file
 const saved = (n) => Object.fromEntries(keys().map((key) => [key, localStorage.getItem(keyIn(n, key))]).filter(([, text]) => text !== null));
 function replace(n, saves) {
   for (const key of keys()) localStorage.removeItem(keyIn(n, key));
@@ -124,7 +134,7 @@ export function peek(n) {
 export function playAs(n) {
   try { localStorage.setItem(PROFILE_KEY, n); return true; } catch { return false; }
 }
-export const erase = (n) => replace(n, {});
+export const erase = (n) => { replace(n, {}); dropMoments(n); };
 /** Profile `n` as the text of a file. */
 export const backup = (n) => JSON.stringify({ hellhorde: 1, saves: saved(n) });
 /** Puts a backup in place of profile `n`. False, with nothing changed, when it is not one or does not fit. */
@@ -136,6 +146,7 @@ export function restore(n, text) {
     for (const [, value] of known) JSON.parse(value);
     const before = saved(n);
     try { replace(n, Object.fromEntries(known)); } catch (full) { replace(n, before); throw full; }
+    dropMoments(n);
     return true;
   } catch { return false; }
 }
