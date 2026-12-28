@@ -69,10 +69,13 @@ export const SLOTS = [ // saved runs refer to these by number, so new spots of a
   ...place('plot', points(MAP.plots)),
   ...place('claim', points(MAP.claims)),
   ...MAP.relics.map(([kind, x, y]) => ({ place: kind, x, y })), // each takes only the work of its own name
+  ...MAP.annex.map(([x, y], i) => ({ place: 'plot', x, y, annex: i + 1 })), // open from this rank of Bigger town on
 ];
 /** Whether the lava has taken a spot by some wave. */
 export const sunk = (slot, wave) => SLOTS[slot]?.sinks <= wave;
-export const slotsOf = (kind) => SLOTS.flatMap((s, i) => (s.place === kind ? [i] : []));
+/** The spots every player has. */
+export const slotsOf = (kind) => SLOTS.flatMap((s, i) => (s.place === kind && !s.annex ? [i] : []));
+export const ANNEX = SLOTS.flatMap((s, i) => (s.annex ? [i] : []));
 export const GUIDE_SPOTS = { first: slotsOf('tower')[1], second: slotsOf('tower')[3], mine: slotsOf('plot')[0], gate: slotsOf('wall')[MAP.gates[0]] };
 
 // ---------- what you can build ----------

@@ -28,9 +28,9 @@ const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / 
 const wreck = (game) => { for (const w of game.walls) w.hp = 0; };
 
 test('the plan of the town is sound: nothing sits on a road block', () => {
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
   }
 });
 
@@ -147,7 +147,7 @@ test('money: no debts, no profit from selling, prices follow the forge', () => {
   assert.ok(build(game, TOWER, 'bolt'));
   assert.equal(game.gold, 0);
   assert.ok(!upgrade(game, TOWER) && !build(game, TOWER, 'frost') && !upgradeWall(game, 0));
-  assert.ok(sellValue(game.built[TOWER]) < 60);
+  assert.ok(sellValue(game, game.built[TOWER]) < 60);
   assert.ok(sell(game, TOWER) && !game.built[TOWER]);
   game.gold = 1000;
   const [tower, archers, tar] = ['cannon', 'archers', 'tar'].map((k) => price(game, k));
@@ -649,10 +649,25 @@ test('a finished wave leaves nothing of the dead in the saved run', () => {
 });
 
 test('every gate, road, build spot and the core lie inside the view that is always on the screen', () => {
-  for (const { id, view, painted, portals, roads, corners, towers, outposts, traps, plots, claims, core } of MAPS) {
-    for (const [x, y] of [...portals, ...roads.flat(), ...corners, ...towers, ...outposts, ...traps, ...plots, ...claims, [core.x, core.y]]) {
+  for (const { id, view, painted, portals, roads, corners, towers, outposts, traps, plots, annex, claims, core } of MAPS) {
+    for (const [x, y] of [...portals, ...roads.flat(), ...corners, ...towers, ...outposts, ...traps, ...plots, ...annex, ...claims, [core.x, core.y]]) {
       assert.ok(x > view.x0 + 10 && x < view.x1 - 10 && y > view.y0 + 10 && y < view.y1 - 10, `map ${id}: ${x}, ${y}`);
     }
     assert.ok(painted.x0 <= view.x0 && painted.x1 >= view.x1, `map ${id}: the picture is narrower than the view`);
   }
+});
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();
+
+test('two big devils who meet head-on where the road forks get past each other', () => {
+  const game = createGame(1);
+  startWave(game);
+  while (game.enemies.length < 2) step(game);
+  game.queue = [];
+  game.enemies = game.enemies.slice(0, 2);
+  const brute = { takes: {}, ...ENEMIES.brute };
+  for (const [i, x, y, bridge] of [[0, 96.08, 251.71, 1], [1, 95.82, 244.09, 2]]) Object.assign(game.enemies[i], { type: 'brute', def: brute, x, y, px: x, py: y, bridge, over: false, hp: 1e9, maxHp: 1e9 });
+  for (let t = 0; t < 20 / STEP; t++) step(game);
+  for (const e of game.enemies) assert.ok(Math.hypot(e.x - 96, e.y - 248) > 60, `still at ${e.x}, ${e.y}`);
 });

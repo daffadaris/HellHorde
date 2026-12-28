@@ -21,9 +21,9 @@ const at = (wave) => Object.assign(createGame(1), { wave });
 
 test('the plan is sound: spots are free, outposts out of reach, the town between the wall and the sea', () => {
   assert.equal(MAP.id, 3);
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
     if (place === 'plot') assert.ok(outside(x, y) < -10, `plot ${x},${y} is not in the town`);
     if (place === 'claim') assert.ok(outside(x, y) > 20 && overRift(x, y), `camp ${x},${y} is not between the wall and the water`);
     assert.equal(y > cliffs(x)[1], place === 'ship', `${place} ${x},${y} is on the wrong side of the shore`);
@@ -133,3 +133,6 @@ test('the corsairs reach every gate of the town, but nothing in the air', () => 
     assert.ok(walker.hp < 1e9 && flyer.hp === 1e9, `gate at ${s.x},${s.y}`);
   }
 });
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();

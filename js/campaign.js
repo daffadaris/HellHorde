@@ -7,7 +7,7 @@ import { head, sign } from './icons.js';
 import { paintLand } from './land.js';
 import { life } from './life.js';
 import { EDGE, LAND, spotAt } from './realm.js';
-import { canLearn, earned, isOpen, left, nowKey, pack, rankIn, runKey, saveProgress } from './progress.js';
+import { canLearn, earned, isOpen, kitMax, left, nowKey, pack, rankIn, runKey, saveProgress } from './progress.js';
 import { KIT, NODES } from './tech.js';
 import { techTree } from './tree.js';
 import { sound } from './sound.js';
@@ -107,12 +107,13 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
 
   // Nothing to choose while everything known fits in.
   const known = (part) => KIT[part].all.filter((id) => rankIn(progress, id));
-  const crowded = () => Object.keys(KIT).some((part) => known(part).length > KIT[part].max);
+  const crowded = () => Object.keys(KIT).some((part) => known(part).length > kitMax(progress, part));
   function kitPage() {
     const done = () => { packing = false; choose(chosen); };
     return el('section', { className: 'panel wide', ariaLabel: 'Choose spells and towers' },
       el('header', {}, 'Prepare for battle', el('button', { ariaLabel: 'Close', onclick: done }, signs('cross', 20))),
-      ...Object.entries(KIT).filter(([, { all, max }]) => all.length > max).flatMap(([part, { name, max }]) => {
+      ...Object.entries(KIT).filter(([part, { all }]) => all.length > kitMax(progress, part)).flatMap(([part, { name }]) => {
+        const max = kitMax(progress, part);
         const along = progress.kit[part];
         return [el('h3', { ariaLive: 'polite' }, name, el('b', { textContent: `${along.length} of ${max}` })),
           el('div', { className: 'choices' }, ...known(part).map((id) => {

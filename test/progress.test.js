@@ -1,11 +1,11 @@
 // Stars, souls, the tech tree they pay for, and how that reaches a battle.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE, HARD, KINDS, LAST_WAVE, MANA, POWERS, SLOTS, SPARED, START_GOLD, WALL, slotsOf } from '../js/data.js';
+import { CORE, HARD, KINDS, LAST_WAVE, MANA, POWERS, REFUND, SLOTS, SPARED, START_GOLD, WALL, slotsOf } from '../js/data.js';
 import { MAPS } from '../js/maps.js';
-import { STEP, armsOf, build, cast, clearOut, coreMax, createGame, enemyHp, harvest, repairCost, starsOf, startWave, step, upgrade } from '../js/sim.js';
-import { BOARDS, KIT, NODES, SCREEN, SOULS, TABS, allOpen, isKnown, powerOf } from '../js/tech.js';
-import { PROFILES, backup, canLearn, crown, earned, erase, forget, isOpen, isReady, learn, left, missing, nextCost, pack, peek, prizes, rankIn, readProgress, record, restore, runKey, saveProgress, techOf, glance, savedAt } from '../js/progress.js';
+import { STEP, armsOf, build, cast, clearOut, coreMax, createGame, enemyHp, harvest, income, manaMax, price, repairCost, sell, sellValue, starsOf, startWave, step, upgrade } from '../js/sim.js';
+import { BOARDS, GAIN, KIT, NODES, SCREEN, SOULS, TABS, allOpen, isKnown, powerOf } from '../js/tech.js';
+import { PROFILES, backup, canLearn, crown, earned, erase, forget, isOpen, isReady, kitMax, learn, left, missing, nextCost, pack, peek, prizes, rankIn, readProgress, record, restore, runKey, saveProgress, techOf, glance, savedAt } from '../js/progress.js';
 
 const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
 const TOWER = slotsOf('tower')[2];
@@ -182,6 +182,65 @@ test('what is researched reaches the battle', () => {
   best.coreHp = 50;
   assert.equal(repairCost(best, 'core'), 0); // no mending the core in a trial
   assert.equal(LAST_WAVE, 20);
+});
+
+test('mana, taxes, sales, the first tower and souls: what the smaller nodes give', () => {
+  const plain = createGame(1, { tech: allOpen() });
+  const best = createGame(1, { tech: allOpen({ pool: 4, vials: 4, dew: 4, taxes: 5, salvage: 4, gather: 4, founding: 1 }) });
+  assert.deepEqual([plain.mana, best.mana, manaMax(best)], [MANA.start, MANA.start + 4 * (GAIN.pool + GAIN.vials), MANA.max + 4 * GAIN.pool]);
+  assert.ok(best.mana <= manaMax(best));
+  assert.equal(income(best).wave - income(plain).wave, 5 * GAIN.taxes);
+
+  const [first, second] = slotsOf('tower');
+  assert.equal(price(best, 'cannon'), 0);
+  assert.ok(price(best, 'mine') > 0); // only a tower is free
+  assert.ok(build(best, first, 'cannon'));
+  assert.equal(best.gold, START_GOLD);
+  assert.deepEqual([sellValue(best, best.built[first]), price(best, 'cannon')], [0, price(plain, 'cannon')]); // no gold out of a gift
+  sell(best, first);
+  assert.ok(price(best, 'cannon') > 0); // and it comes once
+  build(best, second, 'cannon');
+  assert.equal(sellValue(best, best.built[second]), Math.floor(best.built[second].spent * (REFUND + 4 * GAIN.salvage)));
+
+  for (const g of [plain, best]) { g.built = g.built.map(() => null); Object.assign(g, { gold: 0, mana: 10 }); startWave(g); g.queue = []; step(g); assert.equal(g.phase, 'build'); }
+  assert.ok(Math.abs(best.mana - plain.mana - 4 * GAIN.dew) < 0.01);
+  for (const g of [plain, best]) Object.assign(g, { kills: 1000, paid: 0, phase: 'lost' });
+  assert.equal(harvest(best), Math.round(harvest(plain) * (1 + 4 * GAIN.gather)));
+});
+
+test('Supply wagons take every kind of tower along, and forgetting them takes the room away', () => {
+  const p = { ...readProgress(null), souls: 1e5, stars: { ...readProgress(null).stars, 3: 1 } };
+  learn(p, 'beam');
+  const kinds = KIT.towers.all.filter((id) => rankIn(p, id));
+  assert.equal(kinds.length, KIT.towers.all.length);
+  while (p.kit.towers.length < KIT.towers.max) pack(p, kinds.find((id) => !p.kit.towers.includes(id)));
+  const extra = kinds.find((id) => !p.kit.towers.includes(id));
+  assert.equal(pack(p, extra), false);
+  assert.ok(learn(p, 'wagons') && p.kit.towers.includes(extra)); // there is nothing left to choose, so it comes by itself
+  assert.deepEqual([kitMax(p, 'towers'), kitMax(p, 'buildings'), kitMax(p, 'powers')], [KIT.towers.max + 1, KIT.buildings.max, KIT.powers.max]);
+  assert.equal(readProgress(JSON.stringify(p)).kit.towers.length, KIT.towers.max + 1);
+  forget(p);
+  assert.ok(p.kit.towers.length <= KIT.towers.max);
+});
+
+test('no two big nodes of a tab lie on each other, nor on the root in the middle', () => {
+  for (const tab of Object.keys(TABS)) {
+    const [w, h] = BOARDS[tab] ?? SCREEN;
+    const spots = [['root', w / 2, h / 2], ...Object.values(NODES).filter((n) => n.tab === tab && n.at).map((n) => [n.id, ...n.at])];
+    spots.forEach(([a, x, y], i) => { for (const [b, x2, y2] of spots.slice(0, i)) assert.ok(Math.hypot(x - x2, y - y2) > 60, `${a} lies on ${b}`); });
+  }
+});
+
+test('no rank makes room for more kinds than there are', () => {
+  for (const { max, more, all } of Object.values(KIT)) if (more) assert.ok(max + NODES[more].costs.length <= all.length);
+});
+
+test('Bigger town needs Supply wagons and the third battle', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  assert.deepEqual(missing(p, 'annex'), ['wagons', 3]);
+  p.stars[3] = 1;
+  assert.ok(learn(p, 'wagons') && learn(p, 'annex') && learn(p, 'annex') && !learn(p, 'annex'));
+  assert.equal(techOf(p).annex, 2);
 });
 
 test('souls are paid once for every kill, lost or won, and more in a trial', () => {

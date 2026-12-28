@@ -1,12 +1,15 @@
 // The tech tree: what the souls of slain devils open and improve for every battle from then on.
 // A battle keeps the tree it began with in `game.tech`: ranks by node id. Without one (tests, old saves) all is open and nothing improved.
-import { KINDS, POWERS } from './data.js';
+import { KINDS, POWERS, REFUND } from './data.js';
 
 export const TABS = { powers: 'Spells', towers: 'Towers', soldiers: 'Units', town: 'Town', walls: 'Walls', base: 'Base' };
 /** How large the page of a tab is. The smallest phone shows 580 by 318 of it at a time, the rest is dragged into view. */
-export const BOARDS = { powers: [600, 500], towers: [580, 500], soldiers: [580, 420], town: [580, 500] };
+export const BOARDS = { powers: [600, 500], towers: [580, 500], soldiers: [580, 420], town: [580, 500], base: [700, 420] };
 export const SCREEN = [580, 318];
 export const SOULS = { perKill: 0.1, won: 100, star: 50, trial: 1.5 }; // `trial` multiplies what the dead of a hard trial are worth
+
+/** What one rank of a node adds: `pool` to the most mana and to the start, `vials` mana at the start, `dew` mana after each wave, `taxes` gold after each wave, `salvage` to the share a sale pays back, `gather` to the souls of the dead. */
+export const GAIN = { pool: 15, vials: 10, dew: 5, taxes: 5, salvage: 0.05, gather: 0.05 };
 
 /** By id. Kinds, forms and powers are nodes of the same name. `needs` is the node before it, `also` a second one, `wins` the battle that must be won first, `gift` the battle whose win gives it for nothing. `costs` has one price per rank, `at` is the place of a group in its tab in the units of BOARDS and the side its small nodes fan out to (-1 up, 1 down), `of` the group a small node belongs to. */
 export const NODES = {};
@@ -67,12 +70,14 @@ spell([230, 100, -1], 'smite', {}, { thunder: { name: 'Thunderclap', power: 'smi
   conductor: both('Conductor', 'smite', 'freeze', [160, 250, 1], 'Smite jumps to every frozen devil on the field, wherever it stands, with 60% of its damage') });
 spell([370, 100, -1], 'meteor', {}, { crater: { name: 'Burning crater', power: 'meteor', costs: [250], text: () => 'The crater burns for 4 more seconds' } });
 group('powers', [510, 400, 1], 'wells', { name: 'Deep wells', sign: 'drop', costs: climb(60), text: (n) => `Mana comes back ${n * 10}% faster` },
-  { pool: { name: 'Soul pool', sign: 'core', costs: climb(60, 4), text: (n) => `Holds ${n * 15} more mana` } });
+  { pool: { name: 'Soul pool', sign: 'core', costs: climb(60, 4), text: (n) => `Holds ${n * GAIN.pool} more mana, and it is there from the start` },
+    vials: { name: 'Full vials', sign: 'chest', costs: climb(50, 4), text: (n) => `Start with ${n * GAIN.vials} more mana` },
+    dew: { name: 'Night dew', sign: 'time', costs: climb(60, 4), text: (n) => `Every wave you clear brings ${n * GAIN.dew} mana` } });
 spell([90, 100, -1], 'freeze', { cost: 120, needs: 'smite' }, { brittle: { name: 'Brittle ice', power: 'freeze', costs: [250], text: () => 'While frozen they take 35% more damage from everything' } });
 spell([370, 400, 1], 'blessing', { cost: 350, needs: 'wells' }, { rebuild: { name: 'Miracle', power: 'blessing', costs: [400], text: () => 'Fallen walls rise again too, at 40% health' } });
 spell([510, 100, -1], 'dragon', { gift: 2, needs: 'meteor' }, { homeward: { name: 'Way home', power: 'dragon', costs: [300], text: () => 'The dragon turns round and burns the line a second time' } });
 spell([230, 400, 1], 'knights', { gift: 4, needs: 'blessing' }, { lances: { name: 'Long lances', power: 'knights', costs: [250], text: () => 'Their charge hits more than twice as hard' },
-  oath: both('Last oath', 'knights', 'blessing', [300, 250, 1], 'When their time is up, knights still standing turn into light. It mends walls, buildings and soldiers around them') });
+  oath: both('Last oath', 'knights', 'blessing', [300, 340, 1], 'When their time is up, knights still standing turn into light. It mends walls, buildings and soldiers around them') });
 
 work('towers', [150, 100, -1], 'bolt');
 work('towers', [290, 100, -1], 'cannon');
@@ -104,16 +109,23 @@ group('walls', [140, 222, 1], 'mortar', { name: 'Good mortar', sign: 'hammer', c
   watch: { name: 'Night watch', sign: 'arms', costs: climb(40, 4), text: (n) => `The lone guards on walls without archers hit ${n * 50}% harder` },
 });
 
-group('base', [180, 100, -1], 'heart', { name: 'Strong heart', sign: 'core', costs: climb(60), text: (n) => `The core has ${n * 10} more health` }, {
+group('base', [240, 110, -1], 'heart', { name: 'Strong heart', sign: 'core', costs: climb(60), text: (n) => `The core has ${n * 10} more health` }, {
   zeal: { name: 'Wrath', power: 'smite', costs: climb(50), text: (n) => `The core strikes intruders ${n * 25}% harder` },
   sight: { name: 'Far sight', sign: 'reach', costs: climb(60, 3), text: (n) => `The core reaches ${n * 12} further and strikes ${n} more at once` },
 });
-group('base', [90, 226, 1], 'stand', { name: 'Last stand', sign: 'drill', needs: 'heart', costs: [700], text: () => 'Once a battle, when the core would fall, it wipes out everything around it and lives on with a quarter of its health' });
-group('base', [400, 100, -1], 'chest', { name: 'War chest', sign: 'chest', costs: climb(60), text: (n) => `Start with ${n * 30} more gold` }, {
+group('base', [110, 200, 1], 'stand', { name: 'Last stand', sign: 'drill', needs: 'heart', costs: [700], text: () => 'Once a battle, when the core would fall, it wipes out everything around it and lives on with a quarter of its health' });
+group('base', [460, 110, -1], 'chest', { name: 'War chest', sign: 'chest', costs: climb(60), text: (n) => `Start with ${n * 30} more gold` }, {
   horn: { name: 'Loud horn', sign: 'horn', costs: climb(50, 4), text: (n) => `Calling a wave early pays ${n * 25}% more` },
   mend: { name: 'Spare parts', sign: 'hammer', costs: climb(50, 4), text: (n) => `Repairs cost ${n * 12}% less` },
 });
-group('base', [490, 226, 1], 'quarry', { name: 'Old quarry', sign: 'wall', needs: 'chest', costs: [900], text: () => 'Every battle begins with stone walls' });
+group('base', [590, 200, 1], 'quarry', { name: 'Old quarry', sign: 'wall', needs: 'chest', costs: [900], text: () => 'Every battle begins with stone walls' });
+group('base', [460, 310, 1], 'taxes', { name: 'War taxes', sign: 'coin', costs: climb(60), text: (n) => `Every wave you clear pays ${n * GAIN.taxes} more gold` }, {
+  salvage: { name: 'Fair price', sign: 'hammer', costs: climb(50, 4), text: (n) => `Selling pays back ${percent(REFUND + n * GAIN.salvage)} instead of ${percent(REFUND)}` },
+});
+group('base', [600, 330, 1], 'founding', { name: 'Founding stone', sign: 'star', needs: 'taxes', costs: [700], text: () => 'The first tower you build in a battle is free' });
+group('base', [240, 310, 1], 'wagons', { name: 'Supply wagons', sign: 'tower', costs: [400], text: () => `Take all ${KIT.towers.all.length} kinds of tower into battle instead of ${KIT.towers.max}` });
+group('base', [350, 340, 1], 'annex', { name: 'Bigger town', sign: 'wall', needs: 'wagons', wins: 3, costs: [900, 1800], text: (n) => (n > 1 ? 'Two more building plots in every battle' : 'One more building plot in every battle') });
+group('base', [110, 330, 1], 'gather', { name: 'Soul nets', sign: 'soul', costs: climb(80, 4), text: (n) => `Slain devils leave ${percent(n * GAIN.gather)} more souls` });
 
 // ---------- what a battle asks ----------
 
@@ -121,10 +133,10 @@ export const rank = (game, id) => game.tech?.[id] ?? 0;
 /** Whether a kind, form or power can be used. Ruins and helpers belong to their map and need no research. */
 export const isKnown = (game, id) => !game.tech || !NODES[id] || Boolean(NODES[id].open) || rank(game, id) > 0;
 
-/** What a battle takes along, `max` of each kind: a spell, tower or building that stays at home can't be used in it. */
+/** What a battle takes along, `max` of each kind and one more for every rank of the node `more`: a spell, tower or building that stays at home can't be used in it. */
 export const KIT = {
   powers: { name: 'Spells', max: 2, all: Object.keys(POWERS) },
-  towers: { name: 'Towers', max: 5, all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'tower') },
+  towers: { name: 'Towers', max: 5, more: 'wagons', all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'tower') },
   buildings: { name: 'Buildings', max: 6, all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'plot') },
 };
 export const kitPart = (id) => Object.keys(KIT).find((part) => KIT[part].all.includes(id));

@@ -1,10 +1,10 @@
 // Simple players for the balance checks. They build between waves and call down powers during them.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { SLOTS, sunk, KINDS, FORM_LEVEL, gear, ENEMIES, PORTALS, gatesAt, BRIDGES, POWERS, LAST_WAVE, slotsOf, waveGroups } from '../js/data.js';
-import { STEP, starsOf, enemyHp, createGame, step, startWave, build, upgrade, upgradeWall, wallPrice, repairAll, price, previewRoute, cast } from '../js/sim.js';
+import { SLOTS, ANNEX, sunk, KINDS, FORM_LEVEL, gear, ENEMIES, PORTALS, gatesAt, BRIDGES, POWERS, LAST_WAVE, slotsOf, waveGroups } from '../js/data.js';
+import { STEP, starsOf, enemyHp, createGame, step, startWave, build, upgrade, upgradeWall, wallPrice, repairAll, price, previewRoute, cast, isShut } from '../js/sim.js';
 import { allOpen, canUse, isKnown } from '../js/tech.js';
 
-const PLOTS = slotsOf('plot');
+const PLOTS = [...slotsOf('plot'), ...ANNEX];
 const CLAIMS = slotsOf('claim');
 const PLAN = ['mine', 'mine', 'mason', 'mine', 'forge', 'mine'];
 const ARMS = ['bolt', 'cannon', 'frost', 'beam', 'barracks', 'archers', 'tar', 'spikes'];
@@ -85,7 +85,7 @@ function buyArms(game, kinds, avoid) {
       const level = b?.level ?? 0;
       return formsOf(game, kind, b ?? undefined, avoid).flatMap((form) => {
         const cost = price(game, kind, level, form);
-        return cost === null || cost > game.gold ? [] : [{ slot, kind, form, b, value: worth(game, way, slot, kind, level, form) / cost }];
+        return cost === null || cost > game.gold ? [] : [{ slot, kind, form, b, value: worth(game, way, slot, kind, level, form) / Math.max(1, cost) }];
       });
     });
   }).sort((p, q) => q.value - p.value)[0];
@@ -97,7 +97,7 @@ function buyEcon(game, plan, avoid, claims = []) {
   const guarded = (i) => game.built.some((b, j) => b && SLOTS[j].place === 'tower' && Math.hypot(SLOTS[j].x - SLOTS[i].x, SLOTS[j].y - SLOTS[i].y) < 72);
   const camp = claims.map((n) => CLAIMS[n]).filter((i) => guarded(i) && (game.built[i]?.level ?? 0) < Math.min(FORM_LEVEL + 1, game.wave / 3)).sort((a, b) => (game.built[a]?.level ?? 0) - (game.built[b]?.level ?? 0))[0];
   if (camp !== undefined && (game.built[camp] ? upgrade(game, camp, formsOf(game, 'camp', game.built[camp], avoid)[0]) : build(game, camp, 'camp'))) return true;
-  const empty = PLOTS.findIndex((p, i) => isKnown(game, plan[i]) && plan[i] && !game.built[p]);
+  const empty = PLOTS.findIndex((p, i) => isKnown(game, plan[i]) && plan[i] && !isShut(game, p) && !game.built[p]);
   if (empty >= 0) return build(game, PLOTS[empty], plan[empty]);
   const lowest = PLOTS.filter((p) => game.built[p]?.level < FORM_LEVEL + 1 && formsOf(game, game.built[p].kind, game.built[p], avoid).length).sort((a, b) => game.built[a].level - game.built[b].level)[0];
   return lowest !== undefined && upgrade(game, lowest, formsOf(game, game.built[lowest].kind, game.built[lowest], avoid)[0]);

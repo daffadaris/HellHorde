@@ -22,9 +22,9 @@ const [griffin, sluice] = ['griffin', 'sluice'].map((kind) => slotsOf(kind)[0]);
 
 test('the plan is sound: free spots, a closed wall, and enough ground the lava never takes', () => {
   assert.equal(MAP.id, 6);
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
     if (place === 'plot') assert.ok(outside(x, y) < -10, `plot ${x},${y} is not in the fort`);
     if (place === 'claim') assert.ok(outside(x, y) > 10 && overRift(x, y), `camp ${x},${y} is not on open land`);
     assert.ok(y > cliffs(x)[0] && y < cliffs(x)[1] && x > AREA.x0 && x < AREA.x1, `${place} ${x},${y} is off the field`);
@@ -162,3 +162,6 @@ test('the Devil slinger throws nobody into the lava who swims in it', () => {
   };
   assert.deepEqual([throws('salamander'), throws('imp')], [false, true]);
 });
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();

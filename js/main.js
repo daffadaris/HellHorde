@@ -1,9 +1,9 @@
 import {
-  MAP, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
+  MAP, ANNEX, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
 } from './data.js';
 import { MAPS } from './maps.js';
 import {
-  STEP, createGame, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
+  STEP, createGame, isGift, isShut, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
   enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed,
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
@@ -131,7 +131,7 @@ const load = async (src) => {
   const img = Object.assign(new Image(), { src });
   try { await img.decode(); return img; } catch { return null; } // the game stays playable on bare ground
 };
-const [mapArt, glowArt] = await Promise.all([`assets/map-${MAP.id}.webp`, `assets/glow-${MAP.id}.webp`].map(load));
+const [mapArt, glowArt, annexArt] = await Promise.all([`assets/map-${MAP.id}.webp`, `assets/glow-${MAP.id}.webp`, `assets/annex-${MAP.id}.webp`].map(load));
 
 const [AREA_W, AREA_H] = [AREA.x1 - AREA.x0, AREA.y1 - AREA.y0];
 const FINE = 2; // pixels per game unit
@@ -252,12 +252,21 @@ function greetBosses() {
   sound('roar');
   rumble(3);
 }
+// The plots of Bigger town, over the houses that stood there: side by side in one picture, each `PATCH` units wide.
+const PATCH = 100;
+function drawAnnex() {
+  for (const i of ANNEX) {
+    if (isShut(game, i)) continue;
+    const { x, y, annex } = SLOTS[i];
+    if (annexArt) { const n = annexArt.height; ctx.drawImage(annexArt, (annex - 1) * n, 0, n, n, x - PATCH / 2, y - PATCH / 2, PATCH, PATCH); } else put(sprite('freeplot', 16, (g) => spot(g, 'plot')), x, y);
+  }
+}
 /** The last blow, then the light, then `then`. */
 function celebrate(then) {
   select(null);
   const light = () => {
     sound('dawn'); sound('cheer');
-    people = HOUSES.flatMap(([x, y]) => [[x - 4, y + 7], [x + 4, y + 8.5]]).filter(([x, y]) => SLOTS.every((s) => Math.hypot(s.x - x, s.y - y) > 13))
+    people = HOUSES.flatMap(([x, y]) => [[x - 4, y + 7], [x + 4, y + 8.5]]).filter(([x, y]) => SLOTS.every((s, i) => isShut(game, i) || Math.hypot(s.x - x, s.y - y) > 13))
       .map(([x, y], i) => ({ x: x + between(-2, 2), y, i, kind: (i * 5) % KINDS_OF_PEOPLE })).sort((a, b) => a.y - b.y);
     moment = { kind: 'dawn', at: CORES[0], t: 0, life: calm.matches ? 2.6 : SPREAD + 4, then() { dawn = 1; then(); } };
   };
@@ -311,6 +320,7 @@ function drawDawn() {
     ctx.clip(edge);
   }
   ctx.drawImage(healedArt, AREA.x0, AREA.y0, AREA_W, AREA_H);
+  drawAnnex();
   if (!calm.matches && dawn < 1) {
     ctx.restore();
     for (const [width, color] of [[16, 'rgba(255,226,122,.3)'], [7, 'rgba(255,240,170,.65)'], [2.4, '#fffbe6']]) { ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(edge); }
@@ -1643,6 +1653,7 @@ function draw(dt) {
   const lay = (picture) => { if (picture) ctx.drawImage(picture, AREA.x0, AREA.y0, AREA_W, AREA_H); };
   if (!mapArt) { ctx.fillStyle = '#5d555c'; ctx.fillRect(AREA.x0, AREA.y0, AREA_W, AREA_H); }
   lay(mapArt);
+  drawAnnex();
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.4 + (calm.matches ? 0 : Math.sin(clock * 1.7) * 0.22 + Math.sin(clock * 4.1) * 0.06);
   lay(glowArt);
@@ -2069,7 +2080,7 @@ function updateMenu() {
   if (selected !== 'core' && !b) {
     for (const [kind, def] of Object.entries(KINDS)) {
       if (def.place !== spot.place || !canUse(game, kind)) continue;
-      options.push({ kind, name: def.offer ?? def.name, info: GOOD_AT[kind], more: stats(kind, 1), cost: price(game, kind), works: { kind, level: 1 }, picture: () => kindIcon(kind, 1), act: () => build(game, selected, kind) });
+      options.push({ kind, name: def.offer ?? def.name, info: GOOD_AT[kind], more: stats(kind, 1), cost: price(game, kind), free: isGift(game, kind), works: { kind, level: 1 }, picture: () => kindIcon(kind, 1), act: () => build(game, selected, kind) });
     }
   } else if (b) {
     const own = titleOf(b);
@@ -2087,17 +2098,17 @@ function updateMenu() {
   const what = spot.place === 'wall' ? `wall${spot.section}` : selected;
   const fix = game.phase === 'build' && repairCost(game, what);
   if (fix) options.push({ name: 'Repair', info: 'Back to full health', cost: fix, picture: () => signIcon('hammer', 34), act: () => repair(game, what) });
-  if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
+  if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(game, b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
 
   shownOptions = options;
   const wanted = hint()?.option;
   const many = options.length > 3;
-  const amount = (o) => (o.cost < 0 ? `+${-o.cost}` : `${o.cost}`);
+  const amount = (o) => (o.free ? 'Free' : o.cost < 0 ? `+${-o.cost}` : `${o.cost}`);
   // Numbers that tick during a fight are changed in place: a rebuilt menu would swallow the tap on it.
-  const shown = JSON.stringify([selected, title, levels, Boolean(note), wanted, options.map((o) => [o.name, o.info, usable(o)])]);
+  const shown = JSON.stringify([selected, title, levels, Boolean(note), wanted, options.map((o) => [o.name, o.info, usable(o), o.free])]);
   if (shown === menuShown) {
     if (note && menu.querySelector('p').textContent !== note) menu.querySelector('p').textContent = note;
-    const priced = options.filter((o) => o.cost);
+    const priced = options.filter((o) => o.cost || o.free);
     menu.querySelectorAll('.price b').forEach((b, i) => { if (b.textContent !== amount(priced[i])) b.textContent = amount(priced[i]); });
     showTip(options);
     return;
@@ -2111,11 +2122,11 @@ function updateMenu() {
   menu.replaceChildren(
     el('header', {}, title, ...(levels ? [pips(...levels)] : []), closeButton()),
     ...(note ? [el('p', { textContent: note })] : []),
-    ...options.map((o) => el('button', { className: `option${o.kind && o.kind === wanted ? ' glow' : ''}${o.choice ? ' choice' : ''}${o.cost < 0 ? ' sells' : ''}`, ariaDisabled: `${!usable(o)}`, ariaLabel: `${o.name}. ${o.more ?? o.info}. ${o.cost ? `${amount(o)} gold` : ''}`,
+    ...options.map((o) => el('button', { className: `option${o.kind && o.kind === wanted ? ' glow' : ''}${o.choice ? ' choice' : ''}${o.cost < 0 ? ' sells' : ''}`, ariaDisabled: `${!usable(o)}`, ariaLabel: `${o.name}. ${o.more ?? o.info}. ${o.free ? 'Free' : o.cost ? `${amount(o)} gold` : ''}`,
       onclick: () => tapOption(o, usable(o)), onmouseenter: () => { if (!touched) point(o.name); }, onmouseleave: () => { if (!touched) point(null); }, onfocus: () => { if (!touched) point(o.name); }, onblur: () => { if (!touched) point(null); } },
       o.picture(),
       ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]),
-      ...(o.cost ? [el('span', { className: 'price' }, signIcon('coin', 17), el('b', { textContent: amount(o) }))] : []))),
+      ...(o.cost || o.free ? [el('span', { className: 'price' }, signIcon('coin', 17), el('b', { textContent: amount(o) }))] : []))),
   );
   if (refocus) focusMenu();
   showTip(options);
@@ -2127,7 +2138,7 @@ function point(name) {
   showTip(shownOptions);
 }
 function tapOption(option, usable) {
-  if (touched && option.cost && picked !== option.name) {
+  if (touched && (option.cost || option.free) && picked !== option.name) {
     picked = usable ? option.name : null;
     return point(option.name);
   }
@@ -2313,6 +2324,7 @@ function keepNow() {
 function loadNow() {
   try {
     const run = thaw(localStorage.getItem(NOW_KEY));
+    while (run.built.length < SLOTS.length) run.built.push(null); // from before there was a Bigger town
     if (clearOut(run)) return null; // the start of the wave will do
     return run.built.length === SLOTS.length && run.walls.length === SECTIONS.length ? { ...createGame(), ...run } : null; // fills in what an older version did not have
   } catch { return null; }
@@ -2647,7 +2659,7 @@ view.addEventListener('pointerdown', (event) => {
 view.addEventListener('click', (event) => {
   if (covered || struck || moving) return;
   const { x, y } = spotAt(event);
-  const near = SLOTS.map((s, i) => ({ i, d: sunk(i, game.wave) ? Infinity : Math.hypot(s.x - x, s.y - y) }))
+  const near = SLOTS.map((s, i) => ({ i, d: isShut(game, i) ? Infinity : Math.hypot(s.x - x, s.y - y) }))
     .concat(CORES.map((at) => ({ i: 'core', at, d: Math.hypot(at.x - x, at.y - y) - 6 })))
     .sort((a, b) => a.d - b.d)[0];
   const again = near.i === selected && (near.at ?? heart) === heart;
@@ -2728,7 +2740,7 @@ addEventListener('keydown', (event) => {
     return;
   }
   if (move?.[0]) {
-    const order = [...[...SLOTS.keys()].filter((i) => !sunk(i, game.wave)), 'core'];
+    const order = [...[...SLOTS.keys()].filter((i) => !isShut(game, i)), 'core'];
     const from = selected === null ? (move[0] > 0 ? -1 : 0) : order.indexOf(selected);
     const to = order[(from + move[0] + order.length) % order.length];
     show(to === 'core' ? heart : SLOTS[to]);

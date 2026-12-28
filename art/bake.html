@@ -1,17 +1,48 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Bake the map</title>
-<!-- Paints a map from js/maps.js, ?map=<id> for another one than the first, &healed for the land after the victory. Run after changing roads, bridges, slots or houses, then save both pictures into assets/. -->
+<!-- Paints a map from js/maps.js, ?map=<id> for another one than the first, &healed for the land after the victory, &annex for the plots of Bigger town as they look with the houses gone. Run after changing roads, bridges, slots or houses, then save both pictures into assets/. -->
 <body style="background:#222;color:#eee;font:16px sans-serif">
 <p>Painting, this takes a few seconds.</p>
 <script type="module">
-  import { MAP } from '../js/data.js';
+  import { MAP, SLOTS } from '../js/data.js';
   import { paintMap } from './map.js';
+  const asked = new URLSearchParams(location.search);
+  if (asked.has('annex')) await annex();
+  else {
   const { map, glow } = paintMap();
   const half = Object.assign(document.createElement('canvas'), { width: glow.width / 2, height: glow.height / 2 });
   half.getContext('2d').drawImage(glow, 0, 0, half.width, half.height);
-  if (new URLSearchParams(location.search).has('healed')) window.pictures = { [`healed-${MAP.id}.webp`]: map.toDataURL('image/webp', 0.72) };
+  if (asked.has('clear')) window.map = map;
+  else if (asked.has('healed')) window.pictures = { [`healed-${MAP.id}.webp`]: map.toDataURL('image/webp', 0.72) };
   else window.pictures = { [`map-${MAP.id}.webp`]: map.toDataURL('image/webp', 0.86), [`glow-${MAP.id}.webp`]: half.toDataURL('image/webp', 0.7) };
+  }
+  // Paints the map without and with each plot, and keeps what differs, `PATCH` units around each (js/main.js), side by side.
+  async function annex() {
+    const [PATCH, SHARP] = [100, 3];
+    const { AREA } = await import('../js/paint.js');
+    const paint = (n) => new Promise((done) => { // a page of its own, for the same row of chances
+      const frame = Object.assign(document.createElement('iframe'), { src: `?map=${MAP.id}&clear=${n}`, hidden: true });
+      const look = setInterval(() => { if (frame.contentWindow?.map) { clearInterval(look); done(frame.contentWindow.map); } }, 200);
+      document.body.append(frame);
+    });
+    const size = PATCH * SHARP;
+    const sheet = Object.assign(document.createElement('canvas'), { width: size * 2, height: size });
+    const plain = await paint(0);
+    for (const s of SLOTS.filter((o) => o.annex)) {
+      const at = [Math.round((s.x - PATCH / 2 - AREA.x0) * SHARP), Math.round((s.y - PATCH / 2 - AREA.y0) * SHARP), size, size];
+      const [a, b] = [plain, await paint(s.annex)].map((c) => c.getContext('2d').getImageData(...at));
+      const near = new Float32Array(size * size); // 1 where the pictures differ, soft around it
+      for (let i = 0; i < near.length; i++) {
+        if (Math.abs(a.data[i * 4] - b.data[i * 4]) + Math.abs(a.data[i * 4 + 1] - b.data[i * 4 + 1]) + Math.abs(a.data[i * 4 + 2] - b.data[i * 4 + 2]) < 9) continue;
+        const [x, y] = [i % size, Math.floor(i / size)];
+        for (let v = -4; v <= 4; v++) for (let u = -4; u <= 4; u++) if (x + u >= 0 && x + u < size && y + v >= 0 && y + v < size) near[(y + v) * size + x + u] = Math.max(near[(y + v) * size + x + u], Math.min(1, (5 - Math.hypot(u, v)) / 3));
+      }
+      near.forEach((k, i) => { b.data[i * 4 + 3] = k * 255; });
+      sheet.getContext('2d').putImageData(b, (s.annex - 1) * size, 0);
+    }
+    window.pictures = { [`annex-${MAP.id}.webp`]: sheet.toDataURL('image/webp', 0.86) };
+  }
   document.querySelector('p').textContent = 'Done. Save these into assets/: ';
-  for (const [download, href] of Object.entries(window.pictures)) document.querySelector('p').append(Object.assign(document.createElement('a'), { download, href, textContent: download, style: 'color:#fb4;margin:0 8px' }));
+  for (const [download, href] of Object.entries(window.pictures ?? {})) document.querySelector('p').append(Object.assign(document.createElement('a'), { download, href, textContent: download, style: 'color:#fb4;margin:0 8px' }));
 </script>
