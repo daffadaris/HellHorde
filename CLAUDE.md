@@ -7,7 +7,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 - **Engine**: Web, plain HTML and canvas. No framework and no runtime dependencies
 - **Language**: JavaScript (ES modules)
-- **Version Control**: none yet. Do not run `git init` or commit unless the user asks
+- **Version Control**: Git, branch `main`, public at https://github.com/daffadaris/HellHorde. Do not commit or push unless the user asks
 - **Build System**: none. `npm start` serves the folder on port 8080, `npm test` runs the tests
 - **Asset Pipeline**: `art/map.js` paints the battle maps, which are saved as WebP in `assets/`
 - **Folders**: code in `js/`, tests in `test/`, not the `src/` and `tests/` used as examples in the studio docs
