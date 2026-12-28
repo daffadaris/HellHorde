@@ -2985,3 +2985,4 @@ else {
   for (const end of ['animationend', 'pointerdown', 'keydown']) addEventListener(end, () => { logo.hidden = true; }, { once: true });
 }
 requestAnimationFrame(frame);
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // for playing offline; the Android app has its files already and no sw.js

@@ -3,10 +3,10 @@ import { castOf } from './data.js';
 import { FRAMES, paintCreatures } from './creatures.js';
 import { ellipse, glow, hash, ink, line, shape } from './paint.js';
 import { boat, sails } from './props.js';
-import { BOATS, MILLS, SMALLER, seats } from './land.js';
+import { BOATS, MILLS, SMALLER, isLocked, seats } from './land.js';
 import { LANDMARKS } from './landmarks.js';
 import { R, around, corner, middle } from './tiles.js';
-import { SPOTS, dry, inside, isLand, land, near, rivers, road, shares, spotAt, way } from './realm.js';
+import { FAR, SPOTS, dry, farTiles, inside, isLand, land, near, outlines, rivers, road, shares, spotAt, way } from './realm.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HEALING = 1.9; // seconds until the last tile of a country begins to turn green
@@ -74,15 +74,16 @@ export function life(canvas, size) {
       return { x, y, picture: c };
     });
     // Runs of river, each all lava or all water.
+    const locked = isLocked(battles);
     const flows = rivers.flatMap((r) => r.reduce((runs, [x, y, w]) => {
-      if (w < 3.4 || !inside(land, x, y)) return runs;
+      if (w < 3.4 || !inside(land, x, y) || (locked && inside(outlines[FAR], x, y))) return runs;
       const live = alive(x, y);
       if (runs.at(-1)?.live !== live) runs.push({ live, pts: [] });
       runs.at(-1).pts.push([x, y]);
       return runs;
     }, []));
     scene = { battles, army, sheets: army && paintCreatures(k * SIZE, types), boats, flows, mills: MILLS.filter(([x, y]) => alive(x, y)), birds: battles[0].won,
-      fires: LANDMARKS.filter((m) => m.spot >= MOUTH.spot && !battles.find((b) => b.spot === m.spot)?.won) };
+      fires: LANDMARKS.filter((m) => m.spot >= MOUTH.spot && !(locked && m === FIRE) && !battles.find((b) => b.spot === m.spot)?.won) };
   }
 
   function creature({ type, beat }, x, y, left, step, k) {
@@ -204,6 +205,7 @@ export function life(canvas, size) {
       const own = new Set(lands[n].tiles);
       const wet = lands[n].tiles.flatMap((t) => around(t).flatMap((q) => (q < 0 ? [] : [q, ...around(q)]))).filter((t) => t >= 0 && !isLand(t) && !own.has(t) && own.add(t)); // the water beside it, with what stands there and the bridges
       lands[-1] = { tiles: wet };
+      if (scene.battles[n].spot === MOUTH.spot) lands[n + 1] = { tiles: farTiles }; // the black lifts
       const turns = [...order(-1, spotAt(scene.battles[n].spot), 0, HEALING, false), ...order(n, spotAt(scene.battles[n].spot), 0, HEALING, true), ...order(n + 1, spotAt(scene.battles[n].spot), HEALING + 0.2, 0.5, false)].sort((p, q) => p.at - q.at);
       healing = { before, turns, done, t: 0 };
       g.setTransform(1, 0, 0, 1, 0, 0);
