@@ -3,7 +3,7 @@ import {
   MAP, FIELD, sunk, gatesAt, BONES, cliffs, along, onBridge, TIDAL, highTide, gapTo, RIFT, BRIDGES, ROCKS, PITS, RAVINES, OUTPOSTS, CLIMB, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, SECTIONS, SLOTS, KINDS, HEROES, FORM_LEVEL, LURE, gear, nextDoor, WALL, GUARD, POWERS, MANA, POWER_GROWTH, ENEMIES, MEN,
   LAST_WAVE, START_GOLD, REFUND, HP_GROWTH, LATE_GROWTH, EARLY_BONUS, HARD, SPARED, waveBonus, waveGroups, curve, highGround, outside,
 } from './data.js';
-import { SOULS, canUse, improved, isKnown, powerOf, rank } from './tech.js';
+import { GAIN, SOULS, canUse, improved, isKnown, powerOf, rank } from './tech.js';
 
 // The same fields in the same order for every type keeps the horde's code fast.
 const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, { hp, speed, atk, bounty, size, takes = {}, raids = false, hunts = false, king = false, flies = 0, heals = 0, blast = 0, reach = 0, brood = 0, scorch = null, digs = false, raises = 0, hurls = 0, every = 1, swims = false, rouses = 0 }]) => [type, { hp, speed, atk, bounty, size, takes, raids, hunts, king, flies, heals, blast, reach, brood, scorch, digs, raises, hurls, every, swims, rouses }]));
@@ -13,8 +13,8 @@ export const STEP = 1 / 30; // drawing smooths the moves in between
 export function createGame(seed = 1, { tech = null, hard = false, kit = null } = {}) {
   const level = rank({ tech }, 'quarry') ? 2 : 1;
   return {
-    tech, hard, kit, low: coreMax({ tech }), lost: 0, paid: 0, stood: false, // the core's worst moment and the town buildings that fell, for the stars
-    rng: seed >>> 0, time: 0, phase: 'build', wave: 1, gold: START_GOLD + rank({ tech }, 'chest') * 30, coreHp: coreMax({ tech }), kills: 0, zapIn: 0, mana: MANA.start,
+    tech, hard, kit, low: coreMax({ tech }), lost: 0, paid: 0, stood: false, founded: false, // the core's worst moment and the town buildings that fell, for the stars
+    rng: seed >>> 0, time: 0, phase: 'build', wave: 1, gold: START_GOLD + rank({ tech }, 'chest') * 30, coreHp: coreMax({ tech }), kills: 0, zapIn: 0, mana: MANA.start + rank({ tech }, 'pool') * GAIN.pool + rank({ tech }, 'vials') * GAIN.vials,
     built: SLOTS.map(() => null), walls: SECTIONS.map(() => ({ level, hp: wallMax({ tech }, level) })),
     enemies: [], shots: [], fires: [], whirls: [], strikes: [], furies: [], hedges: [], brush: null, // `brush` has the number of a hedge for every cell it covers
     queue: [], events: [], payout: null, edge: 1, care: { cures: 0, swift: 0, valor: 0 }, loot: 1, thorns: 0, tithes: [], troops: [], graves: [], hatched: [], bodies: [], rocks: [],
@@ -41,7 +41,7 @@ export function armsOf(game, b) {
 }
 export const coreMax = (game) => CORE.hp + rank(game, 'heart') * 10;
 export const wallMax = (game, level) => Math.round(WALL.hp[level - 1] * (1 + rank(game, 'mortar') * 0.08));
-export const manaMax = (game) => MANA.max + rank(game, 'pool') * 15;
+export const manaMax = (game) => MANA.max + rank(game, 'pool') * GAIN.pool;
 
 function random(game) { // mulberry32
   let t = (game.rng = (game.rng + 0x6d2b79f5) >>> 0);
@@ -292,10 +292,14 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 export const discount = (game) => Math.max(0, ...boons(game, 'discount')); // only the best forge counts
 
+/** Whether the next tower costs nothing: the first one of a battle, with the Founding stone. */
+export const isGift = (game, kind) => KINDS[kind].place === 'tower' && !game.founded && rank(game, 'founding') > 0;
+
 /** Price of building `kind` new, or of the next level of what stands on `slot`. Null when maxed. */
 export function price(game, kind, level = 0, form = undefined) {
   const g = gear({ kind, level: level + 1, form });
   if (!g) return null;
+  if (!level && isGift(game, kind)) return 0;
   const own = KINDS[kind].place === kind ? 1 - rank(game, 'hire') * 0.08 : 1; // ruins and helpers
   return Math.round((g.range && !g.hp ? g.cost * (1 - discount(game)) : g.cost) * own);
 }
@@ -312,6 +316,7 @@ export function build(game, slot, kind) {
   if (game.built[slot] || SLOTS[slot]?.place !== KINDS[kind]?.place || !canUse(game, kind) || sunk(slot, game.wave)) return false;
   const cost = price(game, kind);
   if (!pay(game, cost)) return false;
+  if (KINDS[kind].place === 'tower') game.founded = true;
   game.built[slot] = { kind, level: 1, spent: cost, hp: KINDS[kind].steps[0].hp, cooldown: 0, aim: Math.PI, full: 0, on: [], fed: 0, souls: 0 };
   muster(game, slot);
   redraw(game);
@@ -335,14 +340,14 @@ export function upgrade(game, slot, form) {
   return true;
 }
 
-export function sellValue(b) {
-  return Math.floor(b.spent * REFUND * (b.hp ? b.hp / maxHp(b) : 1));
+export function sellValue(game, b) {
+  return Math.floor(b.spent * (REFUND + rank(game, 'salvage') * GAIN.salvage) * (b.hp ? b.hp / maxHp(b) : 1));
 }
 
 export function sell(game, slot) {
   const b = game.built[slot];
   if (!b || !playing(game)) return false;
-  game.gold += sellValue(b);
+  game.gold += sellValue(game, b);
   game.built[slot] = null;
   game.troops = game.troops.filter((t) => t.slot !== slot);
   redraw(game);
@@ -695,7 +700,7 @@ export function repairAll(game) {
 
 /** What the player would be paid if the wave ended now. */
 export function income(game) {
-  const result = { wave: waveBonus(game.wave), town: 0, interest: 0 };
+  const result = { wave: waveBonus(game.wave) + rank(game, 'taxes') * GAIN.taxes, town: 0, interest: 0 };
   const all = buildings(game);
   for (const { i, g, health } of all) {
     const lift = 1 + Math.max(0, ...all.map((o) => (nextDoor(i, o.i) ? (o.g.share ?? 0) * o.health : 0))); // only the best Market next door counts
@@ -720,7 +725,7 @@ export function earlyBonus(game) {
 
 /** The souls earned since this was last asked: for the dead, and for a win. */
 export function harvest(game) {
-  const all = Math.floor((game.kills + game.reaped) * SOULS.perKill * (game.hard ? SOULS.trial : 1)) + (game.phase === 'won' ? SOULS.won : 0);
+  const all = Math.floor((game.kills + game.reaped) * SOULS.perKill * (game.hard ? SOULS.trial : 1) * (1 + rank(game, 'gather') * GAIN.gather)) + (game.phase === 'won' ? SOULS.won : 0);
   const fresh = Math.max(0, all - game.paid);
   game.paid = all;
   return fresh;
@@ -731,6 +736,7 @@ function settleWave(game, early = 0) {
   game.payout.early = early;
   game.payout.total += early;
   game.gold += game.payout.total;
+  game.mana = Math.min(manaMax(game), game.mana + rank(game, 'dew') * GAIN.dew);
   game.clean = true; // a new bet
 }
 

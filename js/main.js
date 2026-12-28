@@ -3,7 +3,7 @@ import {
 } from './data.js';
 import { MAPS } from './maps.js';
 import {
-  STEP, createGame, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
+  STEP, createGame, isGift, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
   enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, fenceTo, invite, manaCost, aimed,
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
@@ -2473,7 +2473,7 @@ function updateMenu() {
   if (selected !== 'core' && !b) {
     for (const [kind, def] of Object.entries(KINDS)) {
       if (def.place !== spot.place || !canUse(game, kind)) continue;
-      options.push({ kind, name: def.offer ?? def.name, info: GOOD_AT[kind], more: stats(kind, 1), cost: price(game, kind), works: { kind, level: 1 }, picture: () => kindIcon(kind, 1), act: () => build(game, selected, kind) });
+      options.push({ kind, name: def.offer ?? def.name, info: GOOD_AT[kind], more: stats(kind, 1), cost: price(game, kind), free: isGift(game, kind), works: { kind, level: 1 }, picture: () => kindIcon(kind, 1), act: () => build(game, selected, kind) });
     }
   } else if (b) {
     const own = titleOf(b);
@@ -2491,17 +2491,17 @@ function updateMenu() {
   const what = spot.place === 'wall' ? `wall${spot.section}` : selected;
   const fix = game.phase === 'build' && repairCost(game, what);
   if (fix) options.push({ name: 'Repair', info: 'Back to full health', cost: fix, picture: () => signIcon('hammer', 34), act: () => repair(game, what) });
-  if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
+  if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(game, b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
 
   shownOptions = options;
   const wanted = hint()?.option;
   const many = options.length > 3;
-  const amount = (o) => (o.cost < 0 ? `+${-o.cost}` : `${o.cost}`);
+  const amount = (o) => (o.free ? 'Free' : o.cost < 0 ? `+${-o.cost}` : `${o.cost}`);
   // Numbers that tick during a fight are changed in place: a rebuilt menu would swallow the tap on it.
-  const shown = JSON.stringify([selected, title, levels, Boolean(note), wanted, options.map((o) => [o.name, o.info, usable(o)])]);
+  const shown = JSON.stringify([selected, title, levels, Boolean(note), wanted, options.map((o) => [o.name, o.info, usable(o), o.free])]);
   if (shown === menuShown) {
     if (note && menu.querySelector('p').textContent !== note) menu.querySelector('p').textContent = note;
-    const priced = options.filter((o) => o.cost);
+    const priced = options.filter((o) => o.cost || o.free);
     menu.querySelectorAll('.price b').forEach((b, i) => { if (b.textContent !== amount(priced[i])) b.textContent = amount(priced[i]); });
     showTip(options);
     return;
@@ -2515,11 +2515,11 @@ function updateMenu() {
   menu.replaceChildren(
     el('header', {}, title, ...(levels ? [pips(...levels)] : []), closeButton()),
     ...(note ? [el('p', { textContent: note })] : []),
-    ...options.map((o) => el('button', { className: `option${o.kind && o.kind === wanted ? ' glow' : ''}${o.choice ? ' choice' : ''}${o.cost < 0 ? ' sells' : ''}`, ariaDisabled: `${!usable(o)}`, ariaLabel: `${o.name}. ${o.more ?? o.info}. ${o.cost ? `${amount(o)} gold` : ''}`,
+    ...options.map((o) => el('button', { className: `option${o.kind && o.kind === wanted ? ' glow' : ''}${o.choice ? ' choice' : ''}${o.cost < 0 ? ' sells' : ''}`, ariaDisabled: `${!usable(o)}`, ariaLabel: `${o.name}. ${o.more ?? o.info}. ${o.free ? 'Free' : o.cost ? `${amount(o)} gold` : ''}`,
       onclick: () => tapOption(o, usable(o)), onmouseenter: () => { if (!touched) point(o.name); }, onmouseleave: () => { if (!touched) point(null); }, onfocus: () => { if (!touched) point(o.name); }, onblur: () => { if (!touched) point(null); } },
       o.picture(),
       ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]),
-      ...(o.cost ? [el('span', { className: 'price' }, signIcon('coin', 17), el('b', { textContent: amount(o) }))] : []))),
+      ...(o.cost || o.free ? [el('span', { className: 'price' }, signIcon('coin', 17), el('b', { textContent: amount(o) }))] : []))),
   );
   if (refocus) focusMenu();
   showTip(options);
@@ -2531,7 +2531,7 @@ function point(name) {
   showTip(shownOptions);
 }
 function tapOption(option, usable) {
-  if (touched && option.cost && picked !== option.name) {
+  if (touched && (option.cost || option.free) && picked !== option.name) {
     picked = usable ? option.name : null;
     return point(option.name);
   }

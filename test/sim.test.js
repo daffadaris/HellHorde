@@ -147,7 +147,7 @@ test('money: no debts, no profit from selling, prices follow the forge', () => {
   assert.ok(build(game, TOWER, 'bolt'));
   assert.equal(game.gold, 0);
   assert.ok(!upgrade(game, TOWER) && !build(game, TOWER, 'frost') && !upgradeWall(game, 0));
-  assert.ok(sellValue(game.built[TOWER]) < 60);
+  assert.ok(sellValue(game, game.built[TOWER]) < 60);
   assert.ok(sell(game, TOWER) && !game.built[TOWER]);
   game.gold = 1000;
   const [tower, archers, tar] = ['cannon', 'archers', 'tar'].map((k) => price(game, k));

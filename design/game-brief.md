@@ -56,7 +56,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 - Before a wave: see its road, build, upgrade, repair, save gold for the interest.
 - During it: cast two chosen spells, move soldiers, call the next wave early for a bonus.
 - After it: the town pays. After the battle: souls open new towers, buildings, forms and spells in the tech tree.
-- On the big map: pick the next battle and prepare for it with 2 spells, 5 towers and 6 buildings.
+- On the big map: pick the next battle and prepare for it with 2 spells, 5 towers and 6 buildings (7 and 8 with the tech tree).
 
 ## Goal & fail state
 - Win a battle: survive wave 20. Lose it: the core falls to 0. Battles 1 to 6 open one after another.
@@ -69,6 +69,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 - [x] 12 spells, two per battle
 - [x] Combined forms and upgrades that need two parents and do something neither did
 - [x] Tech tree paid with souls; some nodes need or come with a won battle
+- [x] Economy in the tech tree *(you chose, 2026-12-28)*. Spells tab: Soul pool adds 15 mana a rank to the most and to the start, Full vials 10 at the start, Night dew 5 after each cleared wave. Base tab: War taxes adds 5 gold a rank after each cleared wave, Fair price pays back 5% more of a sale (60% up to 80%), Soul nets brings 5% more souls a rank, Founding stone makes the first tower of a battle free (selling it pays nothing), Supply wagons and Town guilds take up to 2 more kinds of tower and of building into battle. The numbers are in `GAIN` in `js/tech.js`.
 - [x] Big map with 22 places that heals as you win. Its land is generated (`node art/world.js <seed>` writes `js/world.js`): one big continent, two smaller lands and islands; the road hops between them, with four of its places on islands (6, 7, 10, 11); the whole map is made of small flat six-sided tiles, like in RimWorld, each of one kind (open, wood, hills, mountain, farm, or one small scene that fills it, the way Civilization VI does it), and a win heals the land tile by tile; open sea all around, drifting ice in the north only; small landmarks. The country past battle 6 is solid black in its true shape until battle 6 is won, then the black lifts tile by tile *(you chose, 2026-12-28)*
 - [x] Three profiles per device, each with its own stars, souls, tech tree, running battles and first-battle guide. A profile can be saved to a file and loaded from one, here or on another device. Sound and music are set for the whole device. *(you chose, 2026-12-28)*
 - [x] The website can be installed as an app and plays offline once it has loaded fully the first time (about 18 MB). `sw.js` lists the files it keeps, so a new file in `js/` or `assets/` goes in there too. *(you chose, 2026-12-28)*

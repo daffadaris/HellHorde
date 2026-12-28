@@ -94,7 +94,7 @@ function buyArms(game, kinds, avoid) {
       const level = b?.level ?? 0;
       return formsOf(game, kind, b ?? undefined, avoid).flatMap((form) => {
         const cost = price(game, kind, level, form);
-        return cost === null || cost > game.gold ? [] : [{ slot, kind, form, b, value: worth(game, way, slot, kind, level, form) / cost }];
+        return cost === null || cost > game.gold ? [] : [{ slot, kind, form, b, value: worth(game, way, slot, kind, level, form) / Math.max(1, cost) }];
       });
     });
   }).sort((p, q) => q.value - p.value)[0];

@@ -33,14 +33,14 @@ export function readProgress(text, won = 0) {
   p.souls = old.souls === undefined ? earned(p) * GIFT : Math.min(1e9, whole(old.souls));
   for (const [id, { costs }] of Object.entries(NODES)) { const n = Math.min(costs.length, whole(old.tech?.[id])); if (n) p.tech[id] = n; }
   if (left(p) < 0 || Object.keys(p.tech).some((id) => !isReady(p, id))) p.tech = {};
-  for (const part of Object.keys(KIT)) if (Array.isArray(old.kit?.[part])) p.kit[part] = [...new Set(old.kit[part])].filter((id) => KIT[part].all.includes(id) && rankIn(p, id)).slice(0, KIT[part].max);
+  for (const part of Object.keys(KIT)) if (Array.isArray(old.kit?.[part])) p.kit[part] = [...new Set(old.kit[part])].filter((id) => KIT[part].all.includes(id) && rankIn(p, id)).slice(0, kitMax(p, part));
   if (!p.kit.towers.length) fillKit(p);
   else if (!Array.isArray(old.kit.buildings)) fillKit(p, ['buildings']); // from before they were chosen
   return p;
 }
 // Takes along what is known, as far as there is room.
 function fillKit(p, parts = Object.keys(KIT)) {
-  for (const [part, { all, max }] of parts.map((name) => [name, KIT[name]])) p.kit[part] = [...new Set([...p.kit[part], ...all])].filter((id) => rankIn(p, id)).slice(0, max);
+  for (const [part, { all }] of parts.map((name) => [name, KIT[name]])) p.kit[part] = [...new Set([...p.kit[part], ...all])].filter((id) => rankIn(p, id)).slice(0, kitMax(p, part));
 }
 const GIFT = 400; // souls for every star won before there was a tech tree: about what those battles would have paid
 
@@ -63,6 +63,8 @@ export function record(p, id, stars, hard) {
 /** Souls not spent yet. */
 export const left = (p) => p.souls - Object.entries(p.tech).reduce((sum, [id, n]) => sum + NODES[id].costs.slice(0, n).reduce((a, b) => a + b, 0), 0);
 export const rankIn = (p, id) => (NODES[id].open || p.stars[NODES[id].gift] > 0 ? 1 : p.tech[id] ?? 0);
+/** How many of a part of the kit go along: the tech tree can raise it. */
+export const kitMax = (p, part) => KIT[part].max + (KIT[part].more ? rankIn(p, KIT[part].more) : 0);
 /** What still keeps a node shut: the ids of nodes, and the number of a battle. */
 export function missing(p, id) {
   const { needs, also, wins, gift } = NODES[id];
@@ -85,7 +87,7 @@ export function learn(p, id) {
 }
 function comeAlong(p, id) { // a new one does while there is room
   const part = kitPart(id);
-  if (part && p.kit[part].length < KIT[part].max && !p.kit[part].includes(id)) p.kit[part].push(id);
+  if (part && p.kit[part].length < kitMax(p, part) && !p.kit[part].includes(id)) p.kit[part].push(id);
 }
 export const forget = (p) => { p.tech = {}; fillKit(p); };
 
@@ -98,7 +100,7 @@ export function pack(p, id) {
     p.kit[part] = along.filter((o) => o !== id);
     return true;
   }
-  if (!rankIn(p, id) || along.length >= KIT[part].max) return false;
+  if (!rankIn(p, id) || along.length >= kitMax(p, part)) return false;
   along.push(id);
   return true;
 }
