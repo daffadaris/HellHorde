@@ -3,14 +3,14 @@
 // Date: 2026-12-28
 // Same units and brushes as js/works.js: the ground under the tower's middle is 0,0 and things stand up towards -y. Weapons face right.
 import { INK, FLAT, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, door, hole, rock } from '../../js/paint.js';
-import { deckHeight } from '../../js/works.js';
 
 const [WOOD, DARKWOOD, IRON, GOLD, CREAM, SKIN, BLUE] = ['#a86f3c', '#7a4a2a', '#7d8496', '#ffc233', '#f3e6c8', '#ffd0a0', '#4b8cf2'];
 const FOOT = 2.6;
-const RAISE = 3.8; // the drums are this much higher than today's, so that they fit the people on them
+// Low and broad: with its weapon a tower is about 1.3 times as high as it is wide.
+const HIGH = { bolt: [9.5, 10.5, 11.5], cannon: [8.8, 9.6, 10.4], hook: [9.5, 10.4, 11.2], blade: [9, 9.8, 10.6], beam: [9.5, 10.5, 11.5] };
 /** How high the deck lies, from the foot of the drum. */
-export const drumHeight = (kind, level) => deckHeight(kind, level) + FOOT + RAISE;
-const SIZE = { bolt: [9.6, 8.4], cannon: [10.4, 8.6], hook: [9.8, 8.6], blade: [9.8, 8.8], beam: [9.8, 8.8] };
+export const drumHeight = (kind, level) => HIGH[kind][level - 1];
+const SIZE = { bolt: [9.4, 8.4], cannon: [9.8, 8.6], hook: [9.6, 8.6], blade: [9.6, 8.8], beam: [9.6, 8.6] };
 
 // ---------- bodies ----------
 
@@ -56,7 +56,6 @@ function plates(g, t, color, gold) { // steel, riveted
   for (const [a, b, d] of [[-0.97, -0.56, 0], [0.56, 0.97, 0.34], [-0.56, 0.56, 0.12]]) {
     const m = (a + b) / 2;
     ink(g, shape(on(t, a, 0.06), on(t, a, 0.96), [...on(t, m, 1), ...on(t, b, 0.96)], on(t, b, 0.06), [...on(t, m, -0.02), ...on(t, a, 0.06)]), darker(color, d), 0.45);
-    if (!m) ink(g, shape(on(t, -0.4, 0.16), on(t, -0.12, 0.84), on(t, 0.04, 0.84), on(t, -0.24, 0.16)), lighter(color, 0.45), 0);
     for (const v of [0.16, 0.76]) for (const u of [a + 0.07, b - 0.07]) { const [x, y] = on(t, u, v); ink(g, ellipse(x, y, 0.45), gold, 0.2); }
   }
 }
@@ -74,9 +73,9 @@ const teeth = (g, t, color, cap, front) => { // a parapet: the back half goes be
 
 const BODY = {
   bolt: [
-    (g, t) => { boards(g, t, '#c08a50', 8); for (const v of [0.16, 0.72]) hoop(g, t, v, 1.5, '#e0cfa0'); deckOf(g, t, '#d8a868', '#8a5a34'); door(g, 0, FOOT + 4.4, 5.2, 10, '#6a4028', '#e0b070'); },
-    (g, t) => { plain(g, t, '#b9b3a6', 12); deckOf(g, t, '#dcd6c8', '#8a5a34'); door(g, 0, FOOT + 4.4, 5.2, 10); for (const s of [-1, 1]) hole(g, s * 5.6, FOOT - t.h * 0.34, 1.5, 4, '#3a2228'); },
-    (g, t) => { plain(g, t, '#ddd2b8', 12); hoop(g, t, 0.06, 1.5, GOLD); hoop(g, t, 0.84, 1.9, GOLD); deckOf(g, t, '#ffe08a', '#8a5a34'); door(g, 0, FOOT + 4.4, 5.2, 10, BLUE, GOLD); for (const s of [-1, 1]) hole(g, s * 5.6, FOOT - t.h * 0.34, 1.5, 4, '#3a2228'); },
+    (g, t) => { boards(g, t, '#c08a50', 8); for (const v of [0.12, 0.8]) hoop(g, t, v, 1.5, '#e0cfa0'); deckOf(g, t, '#d8a868', '#8a5a34'); },
+    (g, t) => { plain(g, t, '#b9b3a6', 12); deckOf(g, t, '#dcd6c8', '#8a5a34'); for (const s of [-1, 1]) hole(g, s * 5.7, FOOT - t.h * 0.3, 1.4, 3.4, '#3a2228'); },
+    (g, t) => { plain(g, t, '#ddd2b8', 12); hoop(g, t, 0.06, 1.5, GOLD); hoop(g, t, 0.84, 1.9, GOLD); deckOf(g, t, '#ffe08a', '#8a5a34'); for (const s of [-1, 1]) hole(g, s * 5.7, FOOT - t.h * 0.3, 1.4, 3.4, '#3a2228'); },
   ],
   cannon: [
     (g, t) => { deckOf(g, t, '#c98f55', '#6a4430'); trunks(g, t, '#9a6034', 8); hoop(g, { ...t, foot: t.foot * 1.13, top: t.top * 1.13 }, 0.36, 1.5, '#d8c08a'); },
@@ -84,9 +83,9 @@ const BODY = {
     (g, t) => { plain(g, t, '#6d6372', 11); hoop(g, t, 0.06, 1.7, '#e0a040', '#fff0b0'); hoop(g, t, 0.74, 2.2, '#e0a040', '#fff0b0'); deckOf(g, t, '#f0bc5a', '#5a4038'); },
   ],
   hook: [
-    (g, t) => { boards(g, t, '#8a6a48', 6); brace(g, t, '#a98254'); deckOf(g, t, '#b08a5c', '#6f4c30'); },
-    (g, t) => { boards(g, t, '#8a5c3a', 6); brace(g, t, '#8d95a6', '#e2e6ee'); hoop(g, t, 0.8, 1.7, '#8d95a6', '#e2e6ee'); deckOf(g, t, '#a9b0c0', '#6f4c30'); },
-    (g, t) => { plain(g, t, '#8fa0a0', 10); brace(g, t, '#4d5464', GOLD); hoop(g, t, 0.8, 1.9, '#4d5464', GOLD); hoop(g, t, 0.02, 1.4, '#4d5464'); deckOf(g, t, '#c3d0ce', '#6f4c30'); },
+    (g, t) => { boards(g, t, '#8a6a48', 6); deckOf(g, t, '#b08a5c', '#6f4c30'); },
+    (g, t) => { boards(g, t, '#8a5c3a', 6); hoop(g, t, 0.8, 1.7, '#8d95a6', '#e2e6ee'); deckOf(g, t, '#a9b0c0', '#6f4c30'); },
+    (g, t) => { plain(g, t, '#8fa0a0', 10); hoop(g, t, 0.8, 1.9, '#4d5464', GOLD); hoop(g, t, 0.02, 1.4, '#4d5464'); deckOf(g, t, '#c3d0ce', '#6f4c30'); },
   ],
   blade: [
     (g, t) => { layers(g, t, '#a87848', 5); deckOf(g, t, '#c99a62', '#7a5236'); },
@@ -94,32 +93,22 @@ const BODY = {
     (g, t) => { plates(g, t, '#a3b4cc', GOLD); hoop(g, t, 0.88, 1.5, GOLD); deckOf(g, t, '#dfe8f4', '#5d6478'); },
   ],
   beam: [
-    (g, t) => { plain(g, t, '#4c4456'); const c = '#5a5066'; for (const [x, y, r] of [[-8.6, 4, 3.4], [8.4, 4.4, 3.2]]) rock(g, x, y, r, c); for (const [u, v, r] of [[-0.5, 0.36, 3.2], [0.46, 0.42, 3.2], [-0.02, 0.12, 3.6], [-0.1, 0.68, 3.2], [0.62, 0.76, 2.4], [-0.72, 0.8, 2.2]]) { const [x, y] = on(t, u, v); cel(g, shape([x - r, y], [x - r * 0.5, y - r * 0.9], [x + r * 0.6, y - r * 0.8], [x + r, y + r * 0.1], [x + r * 0.2, y + r * 0.7]), c, 0.8, 0.3); } deckOf(g, t, '#6d6280', '#332a40'); },
-    (g, t) => { plain(g, t, '#3d3358'); for (const [a, b, c] of [[-0.9, -0.45, '#6a5a94'], [-0.45, 0.05, '#4c4070'], [0.05, 0.5, '#3d3358'], [0.5, 0.92, '#2c2442']]) ink(g, shape(on(t, a, 0.06), on(t, a * 0.95, 0.96), on(t, b * 0.95, 0.96), on(t, b, 0.06)), c, 0.3); shine(g, t); window_(g, '#6d5c98'); deckOf(g, t, '#8a78b8', '#2a2040'); },
-    (g, t) => { plain(g, t, '#3d3358'); for (const [a, b, c] of [[-0.9, -0.45, '#6a5a94'], [-0.45, 0.05, '#4c4070'], [0.05, 0.5, '#3d3358'], [0.5, 0.92, '#2c2442']]) ink(g, shape(on(t, a, 0.06), on(t, a * 0.95, 0.96), on(t, b * 0.95, 0.96), on(t, b, 0.06)), c, 0.3); shine(g, t); hoop(g, t, 0.05, 1.5, GOLD); hoop(g, t, 0.85, 1.7, GOLD); window_(g, GOLD); deckOf(g, t, '#ffe08a', '#2a2040'); },
+    (g, t) => { plain(g, t, '#4c4456'); const c = '#5a5066'; for (const [u, v, r] of [[-0.5, 0.36, 3.2], [0.46, 0.42, 3.2], [-0.02, 0.12, 3.6], [-0.1, 0.68, 3.2], [0.62, 0.76, 2.4], [-0.72, 0.8, 2.2]]) { const [x, y] = on(t, u, v); cel(g, shape([x - r, y], [x - r * 0.5, y - r * 0.9], [x + r * 0.6, y - r * 0.8], [x + r, y + r * 0.1], [x + r * 0.2, y + r * 0.7]), c, 0.8, 0.3); } deckOf(g, t, '#6d6280', '#332a40'); },
+    (g, t) => { plain(g, t, '#3d3358'); for (const [a, b, c] of [[-0.9, -0.45, '#6a5a94'], [-0.45, 0.05, '#4c4070'], [0.05, 0.5, '#3d3358'], [0.5, 0.92, '#2c2442']]) ink(g, shape(on(t, a, 0.06), on(t, a * 0.95, 0.96), on(t, b * 0.95, 0.96), on(t, b, 0.06)), c, 0.3); shine(g, t); deckOf(g, t, '#8a78b8', '#2a2040'); },
+    (g, t) => { plain(g, t, '#3d3358'); for (const [a, b, c] of [[-0.9, -0.45, '#6a5a94'], [-0.45, 0.05, '#4c4070'], [0.05, 0.5, '#3d3358'], [0.5, 0.92, '#2c2442']]) ink(g, shape(on(t, a, 0.06), on(t, a * 0.95, 0.96), on(t, b * 0.95, 0.96), on(t, b, 0.06)), c, 0.3); shine(g, t); hoop(g, t, 0.05, 1.5, GOLD); hoop(g, t, 0.85, 1.7, GOLD); deckOf(g, t, '#ffe08a', '#2a2040'); },
   ],
 };
 const shine = (g, t) => ink(g, shape(on(t, -0.78, 0.2), on(t, -0.74, 0.9), on(t, -0.6, 0.9), on(t, -0.66, 0.2)), '#b9a8e8', 0);
-function window_(g, frame) { // tall and pointed, lit from inside
-  for (const [k, c] of [[1.55, frame], [1, '#ff7fe0'], [0.42, '#fff0fb']]) ink(g, shape([-1.9 * k, FOOT + 3 + k * 0.4], [-1.9 * k, FOOT - 4.4], [0, FOOT - 6.2 - 2 * k], [1.9 * k, FOOT - 4.4], [1.9 * k, FOOT + 3 + k * 0.4]), c, 0.35);
-}
-function brace(g, t, color, stud) { // crossed beams on the front
-  for (const s of [-1, 1]) {
-    const [[x0, y0], [x1, y1]] = [on(t, s * 0.74, 0.04), on(t, -s * 0.74, 0.92)];
-    cel(g, shape([x0 - 1.2, y0], [x1 - 1.2, y1], [x1 + 1.2, y1], [x0 + 1.2, y0]), color, 0.5, 0.45);
-  }
-  if (stud) { const [x, y] = on(t, 0, 0.46); ink(g, ellipse(x, y, 1.7), stud, 0.45); }
-}
 
 // ---------- crew ----------
 
 const limb = (g, points, color, w = 1.5) => { line(g, points, w + 0.8); line(g, points, w, color); };
 const fist = (g, [x, y], color = SKIN) => ink(g, shape([x - 0.8, y - 0.6], [x + 0.6, y - 0.8], [x + 0.9, y + 0.4], [x - 0.4, y + 0.8]), color, 0.32);
-const MAN = 1; // everybody on a tower is drawn at this one size: about 11.5 units from foot to crown, like the soldiers on the ground
+const MAN = 0.68; // everybody on a tower is drawn at this one size, about two thirds of a soldier on the ground, so that the weapon leads
 const LEGS = 1.3; // how much longer the legs are than the coat leaves free
 /** Somebody with his feet on x, y, looking right. `back` and `front` are arms: shoulder, elbow, hand. `face` holds what sits on the head, `behind` what he has on his back. */
 function man(g, x, y, { w = 2.1, coat, pants = '#4a3d3a', skin = SKIN, sleeve = coat, back, front, hold, wear, face, behind, head = true, skirt = 0 }) {
-  shade(g, x + 0.4, y, 2.8);
+  shade(g, x + 0.3, y, 2);
   g.save(); g.translate(x, y); g.scale(MAN, MAN);
   g.save(); g.translate(0, -LEGS);
   behind?.(g);
@@ -214,7 +203,7 @@ const CREW = {
       cel(g, shape([ax - 0.7, ay - 0.7], [bx, by - 0.9], [bx + 0.5, by + 0.5], [bx - 0.7, by + 2.4], [ax + 1.4, ay + 1.7, ax - 0.7, ay + 1]), color, 0.45, 0.42);
       line(g, [[bx, by - 0.6], [bx + 0.2, by + 0.5], [bx - 0.7, by + 1.9]], 0.6, trim);
     };
-    shade(g, x + 0.4, y, 3.2);
+    shade(g, x + 0.3, y, 2.4);
     g.save(); g.translate(x, y); g.scale(MAN, MAN);
     sleeve([1, -6.6], [3.9, -7.6], darker(robe, 0.2));
     cel(g, shape([-1.5, -7.6], [1.5, -7.6], [1.6, -4, 2.5, -0.2], [0, 0.8, -3, 0], [-2, -3.6, -1.5, -7.6]), robe, 0.8, 0.45);
@@ -299,15 +288,16 @@ const TOP = {
   bolt(g, level) { // a crossbow as tall as a man and a half, aimed over the parapet
     const metal = ['#9a6c44', '#aeb6c6', GOLD][level - 1];
     shade(g, 2.6, 1.6, 6.2);
-    CREW.bolt(g, -7, 1.4, level, false);
-    slab(g, [[3.4, 1], [2.2, -4], [3.8, -4], [5.4, 1]], 1.2, darker(DARKWOOD, 0.2), 0.4); // the far leg
-    CREW.bolt(g, -1.6, 1, level, true);
-    slab(g, [[-0.8, 2.6], [0.8, -4], [2.8, -4], [1.2, 2.6]], 1.4, DARKWOOD, 0.4);
+    CREW.bolt(g, -6.2, 1.2, level, false);
+    g.save(); g.translate(0, 1.2); g.scale(0.94, 0.94);
+    slab(g, [[3.6, 0], [2.2, -4], [3.8, -4], [5.4, 0]], 1.2, darker(DARKWOOD, 0.2), 0.4); // the far leg
+    g.restore(); CREW.bolt(g, -2.6, 0.6, level, true); g.save(); g.translate(0, 1.2); g.scale(0.94, 0.94);
+    slab(g, [[-0.6, 1.2], [0.8, -4], [2.8, -4], [1.4, 1.2]], 1.4, DARKWOOD, 0.4);
     g.save(); g.translate(0, -0.3);
     const span = 6.9 + level * 0.5;
-    const [high, low] = [[2.2, -5 - span], [3, -5 + span * 0.56]];
+    const [high, low] = [[2.2, -5 - span], [3, -5 + span * 0.44]];
     slab(g, [[-7, -3.6], [7.4, -5.4], [7.4, -3.3], [-7, -1.4]], 2, WOOD, 0.5);
-    const bow = [...curve(high, [8.4, -5 - span * 0.7], [6.9, -5]), ...curve([6.9, -5], [8, -5 + span * 0.42], low).slice(1)];
+    const bow = [...curve(high, [8.4, -5 - span * 0.7], [6.9, -5]), ...curve([6.9, -5], [8, -5 + span * 0.34], low).slice(1)];
     slab(g, bar(bow, 1.35 + level * 0.12, 0.6), 2.1, metal, 0.6);
     if (level > 1) for (const [x, y] of [high, low]) cel(g, ellipse(x + 0.3, y, 1), level > 2 ? '#dfe5ee' : IRON, 0.4, 0.35); // caps where the string is tied
     slab(g, box(5.6, -7.3, 2.6, 5), 2.2, darker(metal, 0.12), 0.4); // the block that holds the bow
@@ -317,7 +307,7 @@ const TOP = {
       line(g, [[-2.8, y + 0.9], [8, y - 0.5]], 1.4); line(g, [[-2.8, y + 0.9], [8, y - 0.5]], 0.7, CREAM);
       ink(g, shape([7.4, y - 1.7], [11.2, y - 0.8], [8, y - 0.5]), '#ffffff', 0.4); ink(g, shape([8, y - 0.5], [11.2, y - 0.8], [7.5, y + 0.9]), '#9aa3b4', 0.4); // two faces of the head
     }
-    g.restore();
+    g.restore(); g.restore();
   },
   cannon(g, level) { // one fat barrel, its mouth in the air
     const [steel, trim] = [['#6d7486', '#94786a', '#545a6e'][level - 1], ['#b9ab98', '#c4ccd8', '#ffc233'][level - 1]];
@@ -329,7 +319,7 @@ const TOP = {
       cel(g, ellipse(x - 0.3, y + 0.15, q * 0.27, q * 0.3), trim, 0.4, 0.35);
     };
     shade(g, 2.6, 1.8, 8);
-    CREW.loader(g, -1.2, -1.6, level);
+    CREW.loader(g, -2.6, -2, level);
     wheel(4.4, -1.6, 3.3, true);
     slab(g, [[-4.6, 2.2], [-3.6, -3], [3.4, -3.4], [4.6, 2.2]], 2.6, DARKWOOD, 0.6);
     g.save(); g.translate(1.2, -4.2); g.rotate(-0.6);
@@ -348,13 +338,13 @@ const TOP = {
     ink(g, ellipse(long + 0.9, 0, r * 0.35, r * 0.84), '#1e1418', 0.4);
     g.restore();
     wheel(0.6, 0, 3.6);
-    CREW.gunner(g, -7.4, 2, level);
-    line(g, [[-6.4, -0.6], [-3.2, -4.8]], 1.4); line(g, [[-6.4, -0.6], [-3.2, -4.8]], 0.7, '#c08a50'); // the match, at the touch-hole
-    glow(g, -2.8, -5.8, 3, '255,150,40', 0.9); ink(g, shape([-3.8, -4.8], [-4, -6.6, -2.8, -8], [-1.8, -6.2, -2.3, -4.7]), '#ff9a2a', 0.4, '#8a2410');
+    CREW.gunner(g, -6.8, 1.7, level);
+    line(g, [[-5.6, -0.4], [-3.6, -3.4]], 1.1); line(g, [[-5.6, -0.4], [-3.6, -3.4]], 0.5, '#c08a50'); // the match, at the touch-hole
+    glow(g, -3.4, -4.2, 2.4, '255,150,40', 0.9); ink(g, shape([-4.2, -3.4], [-4.3, -4.7, -3.4, -5.8], [-2.7, -4.5, -3, -3.3]), '#ff9a2a', 0.35, '#8a2410');
   },
   hook(g, level) { // a gallows that hangs its hook out over the road
     const [timber, metal] = [['#a87444', '#96603a', '#6f7686'][level - 1], ['#8b92a2', '#c4ccd8', GOLD][level - 1]];
-    const high = -15 - level * 0.5;
+    const high = -11.4 - level * 0.4;
     shade(g, 0.6, 0.4, 6.4);
     slab(g, box(-3.6, -1.4, 6, 2.2), 3, darker(timber, 0.14), 0.4); // the foot of the post
     slab(g, box(-2.4, high, 3.2, -1.4 - high), 2.4, timber, 0.6);
@@ -362,9 +352,10 @@ const TOP = {
     slab(g, box(-5.6, high - 1.5, 15, 3), 2.6, timber, 0.6);
     if (level > 1) for (const x of [-4.6, 5]) slab(g, box(x, high - 1.9, 1.7, 3.8), 3.2, metal, 0.4); // iron bands right around the beam
     slab(g, round(-3.7, high + 2.3, 1.2, 1.2, 16), 1, metal, 0.3); // the wheel the rope runs over
-    line(g, [[-2.2, -3], [-3.7, high + 2.6]], 1.2); line(g, [[-2.2, -3], [-3.7, high + 2.6]], 0.5, '#d8c8a0');
-    CREW.winch(g, -7.6, 2, level, 1);
-    CREW.winch(g, 2.4, 2.2, level, -1);
+    line(g, [[-2.6, -1.4], [-3.7, high + 2.6]], 1.2); line(g, [[-2.6, -1.4], [-3.7, high + 2.6]], 0.5, '#d8c8a0');
+    CREW.winch(g, -6.3, 1.8, level, 1);
+    CREW.winch(g, 0.8, 1.9, level, -1);
+    g.save(); g.translate(-1.1, 0.5); g.scale(0.68, 0.68);
     slab(g, box(-0.3, -3.6, 1.2, 6.4), 1.6, DARKWOOD, 0.3);
     { // the rope drum lies across, its near end towards us
       const q = new Path2D(); q.moveTo(-4.2, -4.2); q.lineTo(-0.4, -4.2); q.lineTo(-0.4, 0.6); q.lineTo(-4.2, 0.6); q.closePath();
@@ -373,10 +364,11 @@ const TOP = {
       for (const x of [-3, -1.9, -0.8]) { const c = new Path2D(); c.ellipse(x, -1.8, 0.7, 2.4, 0, Math.PI / 2, Math.PI * 1.5); g.lineWidth = 0.32; g.strokeStyle = '#6a4a30'; g.stroke(c); }
     }
     slab(g, box(-5.6, -3.6, 1.2, 6.4), 1.6, DARKWOOD, 0.3);
-    const [x, end] = [8, high + 5.2];
+    g.restore();
+    const [x, end] = [8, high + 4.8];
     slab(g, box(x - 0.9, high + 1.3, 1.8, 1.3), 1.6, metal, 0.3); // the shackle under the beam
     for (let y = high + 2.4, i = 0; y < end; y += 1.5, i++) { const p = i % 2 ? rect(x - 0.35, y, 0.7, 1.9, 0.35) : ellipse(x, y + 1, 0.8, 1.05); for (const [w, c] of [[1.3, INK], [0.6, '#dfe5ee']]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(p); } }
-    const q = 0.9 + level * 0.05;
+    const q = 0.84 + level * 0.04;
     const claw = [[x, end + 0.6], [x + 0.1, end + 2.2 * q], ...curve([x + 0.1, end + 2.2 * q], [x + 3, end + 4.2 * q], [x + 0.6, end + 6 * q], 7).slice(1), ...curve([x + 0.6, end + 6 * q], [x - 3, end + 7 * q], [x - 3.2, end + 2.8 * q], 7).slice(1)];
     slab(g, barb(claw, 0.92 * q), 1.4, metal, 0.45);
     slab(g, round(x, end + 0.5, 1.15, 1.15, 16), 1.2, metal, 0.3); ink(g, ellipse(x, end + 0.5, 0.42), INK, 0); // the eye it hangs by
@@ -387,7 +379,8 @@ const TOP = {
     const steel = ['#b4bcc8', '#d2dae4', '#e6eef8'][level - 1];
     const [wide, teeth] = [0.84, 9 + level]; // turned a little away from us, so its thick rim shows
     shade(g, x + 1, 1, 7);
-    CREW.smith(g, -6.6, 1.8, level);
+    CREW.smith(g, -6.2, 1.6, level);
+    g.save(); g.translate(0.4, 0); g.scale(0.88, 0.88);
     const [bx, by] = BACK.map((v) => v * 3.4);
     g.save(); g.translate(bx, by); // the pair of posts behind the blade
     for (const s of [-1, 1]) slab(g, [[x + s * 3.7 - 1, 1.2], [x - 0.9 + s * 0.3, y - 0.6], [x + 0.9 + s * 0.3, y - 0.6], [x + s * 3.7 + 1, 1.2]], 1.2, darker(timber, 0.24), 0.4);
@@ -398,24 +391,12 @@ const TOP = {
     ink(g, ellipse(x + 0.35, y + 0.3, r * wide * 0.54, r * 0.54), darker(steel, 0.12), 0);
     for (const s of [-1, 1]) slab(g, [[x + s * 3.8 - 1.1, 2.3], [x - 1 + s * 0.3, y - 1], [x + 1 + s * 0.3, y - 1], [x + s * 3.8 + 1.1, 2.3]], 1.4, timber, 0.5);
     slab(g, round(x - 0.5, y + 0.3, 1.5, 1.7, 18), 1.6, ['#8a5a34', '#e0893a', GOLD][level - 1], 0.4);
+    g.restore();
   },
-  beam(g, level) { // a crystal that floats over a ring of stone, a horn on either side
-    const [horn, tip] = [['#7a6e8c', '#5d4c88', '#5d4c88'][level - 1], ['#a89cba', '#c8b8f0', GOLD][level - 1]];
-    const h = 10 + level * 0.7;
-    const claw = (x, y, lean, k) => { // three faces: lit on the left, dark on the right, and a foot it stands in
-      const [w, top] = [1.9 * k, [x + lean * 1.1, y - (h + 4) * k]];
-      const [out, mid] = [x + lean, y - 6 * k];
-      drum(g, x, y + 1.2, w * 1.35, 1.5, darker(horn, 0.2), { stones: 0, deck: horn });
-      const all = shape([x - w, y], [out - w * 0.9, mid, ...top], [out + w * 1.1, mid, x + w, y], [x, y + 0.9, x - w, y]);
-      ink(g, all, horn, 0.5);
-      g.save(); g.clip(all);
-      g.fillStyle = lighter(horn, 0.34); g.fill(shape([x - w - 4, y + 2], [out - w - 4, mid, top[0] - 2, top[1]], [...top], [out - w * 0.25, mid, x - w * 0.35, y + 2]));
-      g.fillStyle = darker(horn, 0.5); g.fill(shape([...top], [out + w * 0.45, mid, x + w * 0.3, y + 2], [x + w + 5, y + 2], [out + w + 5, mid, top[0] + 2, top[1]]));
-      g.restore();
-      const cap = shape([x - 9, top[1] - 1], [x + 9, top[1] - 1], [x + 9, top[1] + 4.2 * k], [x, top[1] + 5.2 * k, x - 9, top[1] + 4.2 * k]);
-      g.save(); g.clip(all); g.clip(cap); g.fillStyle = tip; g.fill(all); g.fillStyle = darker(tip, 0.4); g.fill(shape([...top], [top[0] + 0.5 * lean + 0.6, top[1] + 6], [top[0] + 9, top[1] + 6], [top[0] + 9, top[1]])); g.restore();
-    };
-    shade(g, 3, 1.4, 7);
+  beam(g, level) { // a crystal in a ring of stone; the claws that guard it rise from the ground, see SIDES
+    const horn = ['#7a6e8c', '#5d4c88', '#5d4c88'][level - 1];
+    const h = 8.6 + level * 0.6;
+    shade(g, 2.6, 1.4, 6);
     drum(g, 3, 1, 4.2, 2, darker(horn, 0.1), { stones: 0, deck: '#2a1836' }); // the ring, lit from above
     ink(g, ellipse(3, -1, 3.3, 3.3 * FLAT), '#ff8ae0', 0.3); g.fillStyle = '#ffe0f8'; g.fill(ellipse(3, -1, 2.2, 2.2 * FLAT));
     glow(g, 3, -8, 8.4, '255,95,208', 0.75);
@@ -432,18 +413,120 @@ const TOP = {
       f('#e07cc4', [cx - w * 0.86, lo + 0.4], [l, lo + 1], [cx, base]); f('#b83c9c', [l, lo + 1], [m, lo + 0.8], [cx, base]); f('#7a2470', [m, lo + 0.8], [cx + w * 0.86, lo], [cx, base]);
       for (const e of [[[l, sh + 1.6], [l, lo + 1]], [[m, sh + 1.2], [m, lo + 0.8]], [[cx - w, sh + 0.6], [l, sh + 1.6], [m, sh + 1.2], [cx + w, sh]]]) line(g, e, 0.26, '#8a2a78');
     }
-    claw(-0.9, 1.2, -1.5, 0.84);
-    claw(6.7, 1, 1.5, 0.84);
-    CREW.mage(g, -6.4, 1.6, level); // before the horn, his hands on it
+    CREW.mage(g, -4.2, 1.8, level);
   },
 };
 
+// ---------- big things on the drum, so that no two outlines are alike: [behind it, before it] ----------
+
+const TRIM = ['#b98a50', '#8d95a6', GOLD];
+/** A sharpened stake from its foot [x, y] to its point. */
+function stake(g, [x, y], [u, v], color, cap) {
+  const long = Math.hypot(u - x, v - y);
+  const [ax, ay] = [(u - x) / long, (v - y) / long];
+  const p = (along, side) => [x + ax * along - ay * side, y + ay * along + ax * side];
+  const q = shape(p(0, -0.95), p(long - 2.4, -0.85), [u, v], p(long - 2.4, 0.85), p(0, 0.95));
+  cel(g, q, color, 0.5, 0.42);
+  if (cap) cel(g, shape(p(long - 3, -0.95), p(long - 2.4, -0.95), [u, v], p(long - 2.4, 0.95), p(long - 3, 0.95)), cap, 0.4, 0.38);
+}
+const both = (draw) => { for (const s of [-1, 1]) draw(s); };
+const SIDES = {
+  bolt: [ // a ring of sharpened stakes
+    (g, t, level) => both((s) => stake(g, [s * 8.8, 0.6], [s * 12.6, -6], '#9a6c40', [null, '#c4ccd8', GOLD][level - 1])),
+    (g, t, level) => both((s) => { for (const [a, b] of [[[8.6, 4.2], [12.8, -1.4]], [[5.6, 6.6], [9.4, 1.6]]]) stake(g, [a[0] * s, a[1]], [b[0] * s, b[1]], '#b07c48', [null, '#c4ccd8', GOLD][level - 1]); }),
+  ],
+  cannon: [ // feet of stone that take the kick, and its shot in a heap
+    (g) => both((s) => cel(g, shape([s * 7, -3.4], [s * 9.8, -2.6], [s * 12.8, 1.6], [s * 12.2, 3], [s * 7, 2.6]), '#837c86', 0.7, 0.45)),
+    (g, t, level) => {
+      both((s) => { slab(g, [[s * 6.8 - 2.2, 7], [s * 6.8 - 1.9, 2.8], [s * 6.8 + 1.9, 2.8], [s * 6.8 + 2.2, 7]], 1.6, '#9a939e', 0.6); if (level > 1) ink(g, rect(s * 6.8 - 2.2, 4.4, 4.4, 1.1, 0.2), TRIM[level - 1], 0.3); });
+      for (const [x, y] of [[8.6, 7.4], [11.8, 6.8], [10.3, 4.6]]) { cel(g, ellipse(x, y, 1.75), '#4a4e60', 0.7, 0.42); g.fillStyle = '#c4ccd8'; g.fill(ellipse(x - 0.6, y - 0.7, 0.42, 0.3)); }
+    },
+  ],
+  blade: [ // saws let into the wall
+    (g, t, level) => both((s) => {
+      const [x, y, q] = [s * 9.4, -1.4, 4];
+      const n = 9;
+      slab(g, Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [[x + Math.cos(a) * q * 0.76, y + Math.sin(a) * q * 0.8], [x + Math.cos(a + 0.2) * q * 0.98, y + Math.sin(a + 0.2) * q * 1.05]]; }).flat(), 1, ['#b4bcc8', '#d2dae4', '#e6eef8'][level - 1], 0.8, 0.42);
+    }),
+    (g, t, level) => both((s) => ink(g, shape([s * 7.9, -4.6], [s * 9, -4.4], [s * 9.2, 2.6], [s * 8.1, 2.8]), darker(TRIM[level - 1], 0.3), 0.35)), // the slot each one runs in
+  ],
+  hook: [ // long props, so that a pull on the hook does not topple it
+    (g, t, level) => both((s) => stake(g, [s * 12, 0], [s * 7, -6.4], ['#8a6a48', '#7a5030', '#5d6478'][level - 1])),
+    (g, t, level) => both((s) => {
+      const timber = ['#b08a58', '#a06c40', '#7c8698'][level - 1];
+      cel(g, shape([s * 11.6 - 1, 5.6], [s * 7 - 0.9, FOOT - t.h + 4], [s * 7 + 0.9, FOOT - t.h + 4], [s * 11.6 + 1, 5.6]), timber, 0.5, 0.45);
+      slab(g, box(s * 11.4 - 1.7, 4.8, 3.4, 1.5), 1, level > 1 ? TRIM[level - 1] : darker(timber, 0.2), 0.3);
+      ink(g, ellipse(s * 7.2, FOOT - t.h + 5, 0.6), TRIM[level - 1], 0.3);
+    }),
+  ],
+  beam: [ // claws that rise from the ground and close over the crystal
+    () => {},
+    (g, t, level) => both((s) => {
+      const [horn, tip] = [['#6f6480', '#5d4c88', '#5d4c88'][level - 1], ['#a89cba', '#c8b8f0', GOLD][level - 1]];
+      const top = FOOT - t.h - 7;
+      const spine = curve([s * 9.2, 5.6], [s * 13.8, -3.4], [s * 8, top], 12);
+      const edge = (k) => spine.map(([x, y], i) => [x + k * 2 * (1 - i / 12.6), y]);
+      const q = [...edge(-1), ...edge(1).reverse()];
+      slab(g, q, 0.9, horn, 0.8, 0.45);
+      const all = shape(...q);
+      g.save(); g.clip(all); g.fillStyle = tip; g.fill(rect(-16, top - 1, 32, 4.4)); g.restore();
+      for (const i of [3, 5, 7]) line(g, [edge(-0.9)[i], [spine[i][0], spine[i][1] + 0.9], edge(0.9)[i]], 0.35, darker(horn, 0.55)); // rings, as on a horn
+      drum(g, s * 9.2, 6.8, 2.6, 1.7, darker(horn, 0.2), { stones: 0, deck: horn });
+    }),
+  ],
+};
+
+/** The sign on the front, one for each tower: its own shape, color and picture; the frame shows the level. */
+function sign(g, kind, level, t) {
+  const y = on(t, 0, 0.5)[1];
+  const frame = TRIM[level - 1];
+  const plate = (points, color, inner = 0.76) => { slab(g, points, 0.9, frame, 0.5, 0.45); ink(g, shape(...points.map(([x, v]) => [x * inner, v * inner])), color, 0.35); };
+  g.save(); g.translate(0, y);
+  if (kind === 'bolt') { // a shield with a bolt
+    plate([[-3.7, -3.7], [0, -4.3], [3.7, -3.7], [3.6, 0.8], [2, 3.2], [0, 4.6], [-2, 3.2], [-3.6, 0.8]], BLUE);
+    line(g, [[0, 2.6], [0, -1]], 1.5); line(g, [[0, 2.6], [0, -1]], 0.8, CREAM);
+    ink(g, shape([-1.6, -0.6], [0, -3], [1.6, -0.6]), '#ffffff', 0.35); ink(g, shape([-1.2, 2.9], [-1.2, 1.7], [0, 0.9], [1.2, 1.7], [1.2, 2.9], [0, 2.1]), '#e8472e', 0.3);
+  } else if (kind === 'cannon') { // a burning ball
+    plate(round(0, 0, 4.1, 4.1, 24), '#e2702a', 0.8);
+    ink(g, shape([-1.7, 0.6], [-2.4, -1.6], [-1.1, -1], [-0.4, -3], [0.7, -1.2], [2, -2], [1.7, 0.6]), '#ffd24a', 0.3);
+    cel(g, ellipse(0, 0.9, 1.7), '#33323f', 0.6, 0.35);
+  } else if (kind === 'blade') { // a saw on dark red
+    plate(round(0, 0, 4.4, 4.4, 6), '#8c2f3a', 0.8);
+    ink(g, shape(...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; const q = i % 2 ? 1.75 : 2.7; return [Math.cos(a) * q, Math.sin(a) * q]; })), '#f0f4fa', 0.35); ink(g, ellipse(0, 0, 0.75), '#8c2f3a', 0.3);
+  } else if (kind === 'hook') { // a hook on a green board
+    plate(box(-3.6, -3.7, 7.2, 7.4), '#2f8f86', 0.8);
+    const claw = [[0.5, -1.2], [0.6, 0], ...curve([0.6, 0], [2.4, 1.4], [0.3, 2.3], 6).slice(1), ...curve([0.3, 2.3], [-2.2, 2.7], [-2.1, -0.7], 6).slice(1)];
+    ink(g, shape(...barb(claw, 0.75)), CREAM, 0.4);
+    for (const [w, c] of [[1.5, INK], [0.75, CREAM]]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(ellipse(0.5, -1.9, 0.8)); }
+  } else { // an eye of light
+    plate([[0, -5], [3.7, 0], [0, 5], [-3.7, 0]], '#24163a', 0.78);
+    glow(g, 0, 0, 3.4, '255,110,215', 0.8);
+    ink(g, shape([0, -2.6], [1.7, 0], [0, 2.6], [-1.7, 0]), '#ff7fe0', 0.35); g.fillStyle = '#ffe6fa'; g.fill(shape([0, -2.6], [0, 0.4], [-1.7, 0]));
+  }
+  g.restore();
+}
+
+/** Trodden earth around the foot, and the stones that lie in it. See-through, so it takes on the color of the field. */
+function earth(g, t) {
+  const n = 26;
+  const rag = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; const q = (t.foot + 3.6) * (i % 2 ? 1.04 : 0.93 + ((i * 7) % 5) * 0.012); return [Math.cos(a) * q, FOOT + 1 + Math.sin(a) * q * 0.52]; });
+  g.fillStyle = 'rgba(112,80,50,.55)'; g.fill(shape(...rag));
+  g.fillStyle = 'rgba(70,46,32,.35)'; g.fill(ellipse(0.8, FOOT + 1, t.foot + 1.9, (t.foot + 1.9) * 0.5));
+}
+function pebbles(g, t) {
+  for (const [a, q, d] of [[0.5, 0.75, 2.6], [1.2, 0.55, 2.1], [1.9, 0.7, 2.4], [2.75, 0.6, 2.8], [1.55, 0.4, 3.1]]) {
+    const [x, y] = [Math.cos(a) * (t.foot + d), FOOT + 1.2 + Math.sin(a) * (t.foot + d) * 0.5];
+    cel(g, ellipse(x, y, q * 1.3, q), '#a29a92', 0.3, 0.28);
+  }
+}
+
 /** The crew one by one, for the line-up: each draws himself at the x he is given. */
 export const crewLine = (g, level) => [(x) => CREW.bolt(g, x, 0, level, true), (x) => CREW.gunner(g, x, 0, level), (x) => CREW.loader(g, x, 0, level), (x) => CREW.smith(g, x, 0, level), (x) => CREW.winch(g, x, 0, level, 1), (x) => CREW.mage(g, x, 0, level)];
-/** The whole tower as proposed. Everything stays about within the foot of the drum, so neighbors keep their room. */
-export function newTower(g, kind, level) {
+/** The whole tower as proposed; `bare` leaves out the ground it stands on. Next to a neighbor it takes little more room than today's. */
+export function newTower(g, kind, level, bare = false) {
   const t = { foot: SIZE[kind][0], top: SIZE[kind][1], h: drumHeight(kind, level) };
-  shadow(g, 1.6, FOOT + 1, t.foot + 4.4);
+  if (!bare) { earth(g, t); shadow(g, 1, FOOT + 1, t.foot + 2.4); pebbles(g, t); }
+  SIDES[kind][0](g, t, level);
   BODY[kind][level - 1](g, t);
   const stone = { bolt: [null, '#c9c3b6', '#ece2c8'], blade: [null, '#a4a9b6', null] }[kind]?.[level - 1];
   if (stone) teeth(g, t, stone, level > 2 && GOLD, false);
@@ -451,4 +534,59 @@ export function newTower(g, kind, level) {
   g.save(); g.translate(0, FOOT - t.h); TOP[kind](g, level); g.restore();
   deckWide = 0;
   if (stone) teeth(g, t, stone, level > 2 && GOLD, true);
+  SIDES[kind][1](g, t, level);
+  sign(g, kind, level, t);
+}
+
+// ---------- the soldier of the Barracks ----------
+
+/** How he stands: `step` moves his feet, `arm` is where the sword goes: at rest, drawn back or struck. */
+export const STANCES = { rest: { step: 0, arm: 'rest' }, walk: { step: 1, arm: 'rest' }, back: { step: -0.6, arm: 'back' }, blow: { step: 1.2, arm: 'blow' } };
+/** The basic soldier, as tall as today's, his feet on 0,0, looking right. Levels 1 to 3 of the Barracks give him better gear. */
+export function newSoldier(g, level, { step, arm } = STANCES.rest) {
+  const coat = ['#6f8fc0', '#3f74d6', '#2f5fc8'][level - 1];
+  const steel = ['#9aa1b0', '#c4ccd8', '#e3e9f2'][level - 1];
+  const skin = '#ffd0a0';
+  const lean = arm === 'blow' ? 0.9 : arm === 'back' ? -0.4 : 0;
+  shadow(g, 0.4, 0.1, 4.6, 1.3);
+  if (level > 2) cel(g, shape([-1.4 + lean, -6.6], [-4.4 + lean, -4, -4.9, -0.9], [-3.4, -1.3], [-2.6, -0.6], [-1, -1.4], [0.6, -5]), '#2347a0', 0.6, 0.45); // a short cloak
+  for (const s of [1, -1]) cel(g, shape([s * 1.5 - 1.1, -2.8], [s * 1.5 + 1.1, -2.8], [s * 1.5 + 1.1 + s * step * 0.7, -1.1], [s * 1.5 + 2 + s * step * 0.7, -0.1], [s * 1.5 - 1.2 + s * step * 0.7, 0]), ['#5a4034', '#4a4654', '#8d95a6'][level - 1], 0.4, 0.45);
+  g.save(); g.translate(lean, 0);
+  cel(g, shape([-2.5, -6.7], [2.3, -6.8], [2.9, -4], [2.8, -1.7], [0, -1.2, -2.9, -1.7], [-3, -4]), coat, 0.8, 0.5); // broad, and as low as he is wide
+  if (level > 1) { cel(g, shape([-2.4, -6.8], [2.2, -6.9], [2.5, -4.4], [0, -3.6, -2.7, -4.3]), steel, 0.7, 0.4); if (level > 2) line(g, [[-2.6, -4.4], [0, -3.8], [2.5, -4.5]], 0.6, GOLD); }
+  ink(g, shape([-2.95, -3.4], [2.85, -3.5], [2.85, -2.5], [-2.95, -2.4]), '#5a3520', 0.35); ink(g, rect(-0.7, -3.7, 1.5, 1.5, 0.2), level > 2 ? GOLD : steel, 0.3);
+  // his head: a face that can be seen, under a cap, a helmet, a helmet with a plume
+  if (level > 2) cel(g, shape([-0.2, -11.4], [-2.4, -13.9, -5.2, -11.9], [-4.2, -11.6], [-4.8, -9.9], [-2.9, -10.4, -1.4, -9.6]), BLUE, 0.6, 0.45);
+  ink(g, shape([-1.6, -6.3], [-1.8, -9.6], [2.2, -9.7], [2.4, -8.6], [3.2, -7.9], [2.4, -7.5], [2.2, -6.4], [0.8, -5.7]), skin, 0.48);
+  ink(g, shape([-1.8, -8], [-0.4, -7.6], [0.6, -6.9], [2.3, -6.9], [2.1, -6.2], [0.8, -5.6], [-1.5, -6.2]), '#8a5230', 0.35); // a short beard
+  ink(g, ellipse(1.3, -8.3, 0.42, 0.55), INK, 0);
+  if (level === 1) cel(g, shape([-2.2, -8], [-2.2, -11, 0.2, -11.2], [2.6, -11, 2.7, -9], [0.4, -9.4], [-1, -7.7]), BLUE, 0.6, 0.45); // a padded cap in the town's blue
+  else {
+    cel(g, shape([-2.3, -7.2], [-2.4, -11.4, 0.2, -11.7], [2.8, -11.4, 2.8, -9.1], [0.2, -9.5], [-0.7, -8.9], [-0.8, -6.9]), steel, 0.7, 0.48);
+    ink(g, shape([-2.3, -9.6], [2.8, -10], [2.8, -9.1], [0.2, -9.4], [-2.3, -8.7]), level > 2 ? GOLD : '#8d95a6', 0.3);
+    ink(g, shape([1.9, -9.4], [2.6, -9.4], [2.7, -7.7], [2.2, -7.7]), level > 2 ? GOLD : steel, 0.28); // the bar over his nose
+  }
+  const shieldAt = arm === 'blow' ? [1.4, -3.3] : [3.9, -3.7];
+  const shield = () => {
+    g.save(); g.translate(...shieldAt);
+    if (level === 1) { slab(g, round(0, 0, 2.5, 2.8, 20), 0.8, '#a8743c', 0.5, 0.45); ink(g, ellipse(0, 0, 1.75, 2), BLUE, 0.3); line(g, [[-0.9, -1.7], [-0.9, 1.7]], 0.25, '#2347a0'); line(g, [[0.9, -1.7], [0.9, 1.7]], 0.25, '#2347a0'); cel(g, ellipse(0, 0, 0.95), steel, 0.4, 0.35); }
+    else {
+      const q = [[-2.5, -3], [0, -3.5], [2.5, -3], [2.4, 0.6], [1.4, 2.4], [0, 3.6], [-1.4, 2.4], [-2.4, 0.6]];
+      slab(g, q, 0.8, level > 2 ? GOLD : steel, 0.5, 0.45); ink(g, shape(...q.map(([x, y]) => [x * 0.74, y * 0.76])), BLUE, 0.3);
+      ink(g, shape([-1.05, 1.1], [-0.8, -0.5], [-1.15, -0.6], [-1.15, -1.7], [-0.6, -1.7], [-0.6, -1.2], [-0.25, -1.2], [-0.25, -1.7], [0.25, -1.7], [0.25, -1.2], [0.6, -1.2], [0.6, -1.7], [1.15, -1.7], [1.15, -0.6], [0.8, -0.5], [1.05, 1.1]), '#ffffff', 0); // the town's tower
+    }
+    g.restore();
+  };
+  const sword = ([x, y], angle) => {
+    g.save(); g.translate(x, y); g.rotate(angle);
+    const [long, w] = [4.9 + level * 0.45, 0.76 + level * 0.1];
+    ink(g, shape([0.6, -w], [long, -w], [long + 1.5, 0], [long, w], [0.6, w]), steel, 0.45); g.fillStyle = darker(steel, 0.35); g.fill(shape([0.7, 0.05], [long + 1.3, 0.05], [long, w - 0.1], [0.7, w - 0.1]));
+    ink(g, rect(-1.4, -0.4, 2, 0.8, 0.2), '#5a3520', 0.3); ink(g, rect(0.2, -1.6, 0.9, 3.2, 0.3), level > 2 ? GOLD : '#8d95a6', 0.35);
+    g.restore();
+  };
+  const [hand, angle] = { rest: [[-3.7, -4.2], -1.85], back: [[-3.2, -8], -2.6], blow: [[3.7, -5.5], 0.05] }[arm];
+  const elbow = arm === 'rest' ? [-3.7, -5.4] : arm === 'back' ? [-4, -6.6] : [0.8, -4.6];
+  const reach = () => { sword(hand, angle); limb(g, [[-2.1, -5.9], elbow, hand], coat, 1.7); fist(g, hand, skin); if (level > 1) cel(g, ellipse(-2.2, -6, 1.35, 1.15), steel, 0.5, 0.42); };
+  if (arm === 'blow') { shield(); reach(); } else { reach(); shield(); }
+  g.restore();
 }
