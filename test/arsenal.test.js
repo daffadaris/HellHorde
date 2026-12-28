@@ -87,7 +87,7 @@ test('a hook drags them back along their way, but no Hell King', () => {
   const way = (type) => {
     const game = scene('hook', 'chains', [{ type }]);
     const [e] = game.enemies;
-    const road = previewRoute(game, 'imp', PORTALS[0]).filter((p) => gap(p, SLOTS[TOWER]) < 90).at(-1) ?? assert.fail('no road in reach');
+    const road = previewRoute(game, 'imp', PORTALS[0]).filter((p) => gap(p, SLOTS[TOWER]) < 70).at(-1) ?? assert.fail('no road in reach');
     Object.assign(e, road, { px: road.x, py: road.y });
     let [best, most] = [Infinity, 0];
     run(game, 10, () => { most = Math.max(most, e.left - best); best = Math.min(best, e.left); });

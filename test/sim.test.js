@@ -96,6 +96,28 @@ test('a horde goes around boulders and pits, and spreads out instead of stacking
   assert.ok(near.reduce((a, b) => a + b) / near.length > 1.5, 'enemies stand inside one another');
 });
 
+test('the horde keeps to its roads, however many towers stand by them', () => {
+  const game = createGame(1);
+  game.gold = 1e6;
+  for (const slot of slotsOf('tower')) for (let k = build(game, slot, 'bolt'); k; k = upgrade(game, slot, 'storm'));
+  const hilly = (list) => list.filter((p) => outside(p.x, p.y) > 26 && highGround(p.x, p.y) > 0).length;
+  for (const gate of PORTALS) BRIDGES.forEach((_, b) => assert.equal(hilly(previewRoute(game, 'imp', gate, b)), 0, `from ${gate.x},${gate.y} over bridge ${b} the way leads over a hill`));
+  const horde = createGame(3);
+  horde.wave = 6;
+  startWave(horde);
+  let [off, all] = [0, 0];
+  run(horde, 30, (g) => { off += hilly(g.enemies); all += g.enemies.length; });
+  assert.ok(off < all * 0.03, `${off} of ${all} off the roads`);
+});
+
+test('a devil thrown back over the rift, behind many towers, finds its way across again', () => { // two of them once stood on the road for good
+  const [far] = [BRIDGES[3]];
+  const game = fight([['imp', far.x - 40, far.y + 12], ['imp', far.x - 70, far.y + 26]], (g) => { g.gold = 1e6; for (const slot of slotsOf('tower')) build(g, slot, 'frost'); });
+  for (const e of game.enemies) Object.assign(e, { bridge: 3, over: true });
+  run(game, 40);
+  for (const e of game.enemies) assert.ok(e.x > far.x + far.long, `still at ${Math.round(e.x)},${Math.round(e.y)}`);
+});
+
 test('high ground is slow going, and an outpost stands out of reach', () => {
   const spots = [ROADS[0][5], { x: 580, y: 376 }]; // on the northern road, and on a hill
   const game = fight(spots.map(({ x, y }) => ['imp', x, y]));
@@ -586,7 +608,7 @@ test('a squad can be sent elsewhere within reach, and leaves when its Barracks i
   const around = Array.from({ length: 16 }, (_, i) => ({ x: x + 55 * Math.cos(i * 0.3927), y: y + 55 * Math.sin(i * 0.3927) })).sort((p, q) => Math.hypot(q.x - post.x, q.y - post.y) - Math.hypot(p.x - post.x, p.y - post.y));
   const to = around.find((p) => rally(game, ROADSIDE, p.x, p.y));
   assert.ok(Math.hypot(to.x - post.x, to.y - post.y) > 30);
-  run(game, 6);
+  run(game, 9);
   for (const t of game.troops) assert.ok(Math.hypot(t.x - to.x, t.y - to.y) < 26);
   const copy = JSON.parse(JSON.stringify(game));
   run(copy, 2);

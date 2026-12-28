@@ -71,7 +71,8 @@ const someone = (trait) => Array.from({ length: LAST_WAVE }, (_, w) => waveGroup
 const SWIMMING = someone('swims');
 const RAISING = someone('raises'); // whether anyone on this map has a use for the dead
 const TIDE_LAND = Uint8Array.from(cells, (p) => TIDAL.some((b) => onBridge(p, b))); // under water at high tide
-const HIGH = Uint8Array.from(cells, (p) => highGround(p.x, p.y) > 0);
+const RISE = Float32Array.from(cells, (p) => highGround(p.x, p.y)); // slow, so only once
+const HIGH = Uint8Array.from(RISE, (h) => h > 0);
 // Cost of walking on a cell; Infinity where nobody can.
 const GROUND = Float64Array.from(cells, (p, c) => {
   if (BRIDGES.some((b) => onBridge(p, b))) return 1;
@@ -87,11 +88,17 @@ const GROUND = Float64Array.from(cells, (p, c) => {
   if (HIGH[c]) return 1.2 / CLIMB;
   return nearAny(p, roads, 9) ? 1 : 1.1;
 });
+const WILD = 1000; // so much dearer is a hill to the horde: no danger on the roads is worth making a way of its own
+const BROAD = Uint8Array.from(RISE, (h) => h < -6); // well inside a valley: on a road, where roads meet, before the walls and in town
+// What the horde reckons with when it picks its way: it keeps to the roads. Soldiers go by GROUND alone.
+const TRACK = GROUND.map((cost, c) => (HIGH[c] ? cost * WILD : BROAD[c] ? cost : cost * 1.5));
+const WAY_UP = SLOTS.map(({ place, x, y }) => (place === 'claim' ? highGround(x, y) + 8 : 0)); // camps stand on hills: from this close there is a way up, for those who come for the camp
 const WALL_AT = Int8Array.from(cells, (p) => SECTIONS.findIndex((s) => gapTo(p, s.a, s.b) < 5));
 const TUNNEL_AT = Int8Array.from(cells, (p) => SECTIONS.findIndex((s) => gapTo(p, s.a, s.b) < 12)); // where diggers are under the ground
 
 // Walking distance from every cell to the nearest of `goals`, and the cell to step to next (a flow field).
 const heap = new Int32Array(cells.length * 8); // a cell is pushed at most once by each neighbor
+const keys = new Float32Array(heap.length); // the distance each entry was pushed with: `dist` may shrink while it waits, and that would put the heap out of order
 function flow(goals, cost) {
   const dist = new Float32Array(cells.length).fill(Infinity);
   const next = new Int32Array(cells.length).fill(-1);
@@ -100,21 +107,24 @@ function flow(goals, cost) {
   const push = (c) => {
     const d = dist[c];
     let i = size++;
-    while (i && dist[heap[(i - 1) >> 1]] > d) { heap[i] = heap[(i - 1) >> 1]; i = (i - 1) >> 1; }
+    while (i && keys[(i - 1) >> 1] > d) { heap[i] = heap[(i - 1) >> 1]; keys[i] = keys[(i - 1) >> 1]; i = (i - 1) >> 1; }
     heap[i] = c;
+    keys[i] = d;
   };
   const pop = () => {
     const top = heap[0];
     const c = heap[--size];
-    const d = dist[c];
+    const d = keys[size];
     let i = 0;
     for (let k = 1; k < size; k = 2 * i + 1) {
-      if (k + 1 < size && dist[heap[k + 1]] < dist[heap[k]]) k++;
-      if (dist[heap[k]] >= d) break;
+      if (k + 1 < size && keys[k + 1] < keys[k]) k++;
+      if (keys[k] >= d) break;
       heap[i] = heap[k];
+      keys[i] = keys[k];
       i = k;
     }
     heap[i] = c;
+    keys[i] = d;
     return top;
   };
   for (const c of goals) { dist[c] = 0; push(c); }
@@ -158,7 +168,7 @@ function flow(goals, cost) {
 
 const farSide = BRIDGES.map((b) => cellAt(b.x + b.dx * b.long, b.y + b.dy * b.long));
 // One field per bridge for the hell side of the rift, with the other bridges closed.
-const CROSSING = BRIDGES.map((bridge, k) => flow([farSide[k]], GROUND.map((cost, c) => (BRIDGES.some((b) => b !== bridge && onBridge(cells[c], b)) ? Infinity : cost))));
+const CROSSING = BRIDGES.map((bridge, k) => flow([farSide[k]], TRACK.map((cost, c) => (BRIDGES.some((b) => b !== bridge && onBridge(cells[c], b)) ? Infinity : cost))));
 
 // The land you can reach from the core without crossing a bridge, with the far ends of the bridges: whoever stands on it is over the rift.
 const TOWN_SIDE = Uint8Array.from(flow(CORES.map((o) => cellAt(o.x, o.y)), GROUND.map((cost, c) => (BRIDGES.some((b) => onBridge(cells[c], b) && along(cells[c], b) < b.long - 3) ? Infinity : cost))).dist, Number.isFinite);
@@ -202,11 +212,12 @@ function mapOf(game) {
   for (let c = 0; c < cost.length; c++) {
     if (solid[c]) continue;
     const hp = WALL_AT[c] < 0 ? 0 : game.walls[WALL_AT[c]].hp;
-    cost[c] = GROUND[c] * (1 + danger[c] * 0.2) + (hp ? 6 + hp / 40 : 0); // walls can be broken, at a price
+    cost[c] = TRACK[c] * (1 + danger[c] * 0.2) + (hp ? 6 + hp / 40 : 0); // walls can be broken, at a price
   }
   // Goals sit inside solid buildings, so open up a way from the middle of each to its edge.
   const reach = (slots, cores = [], ground = cost) => {
     const open = ground.slice();
+    for (const i of slots) if (WAY_UP[i]) for (let c = 0; c < open.length; c++) if (HIGH[c] && TO_SLOT[i][c] < WAY_UP[i]) open[c] = ground[c] / WILD;
     for (const [gap, r] of [...slots.map((i) => [TO_SLOT[i], 10]), ...cores.map((k) => [TO_CORE[k], CORE.r + 1])]) for (let c = 0; c < gap.length; c++) if (gap[c] < r) open[c] = 1;
     return flow([...slots.map((i) => SLOTS[i]), ...cores.map((k) => CORES[k])].map((o) => cellAt(o.x, o.y)), open);
   };
@@ -910,8 +921,8 @@ function moveEnemy(game, map, e, self, dt) {
   }
   const press = Math.min(1, 26 / (Math.hypot(px, py) * 8 || 1)) * 8;
   const go = foe && !(foe.man && def.king) ? 0 : speed;
-  // Everyone strays from the straight line in their own rhythm, so the horde fills the valleys instead of marching in file.
-  const stray = go ? Math.sin(game.time * e.rhythm + e.rhythm * 40) * 0.75 : 0;
+  // Everyone strays from the straight line in their own rhythm, so the horde fills the roads instead of marching in file. At the edge of one they turn back to it.
+  const stray = go && BROAD[c] ? Math.sin(game.time * e.rhythm + e.rhythm * 40) * 0.75 : 0;
   const [cos, sin] = [Math.cos(stray), Math.sin(stray)];
   const [dirX, dirY] = [field.dirX[c] * cos - field.dirY[c] * sin, field.dirX[c] * sin + field.dirY[c] * cos];
   const [mx, my] = [(dirX * go + px * press) * dt, (dirY * go + py * press) * dt];

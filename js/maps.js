@@ -5,7 +5,7 @@ export const MAPS = [
     id: 1,
     spot: 1, // its place on the road of the big map, 1 to 22 (js/realm.js); the maps stand here in the order of the road
     name: 'The Three Gates',
-    tough: 0.88, // enemy health on this map: the longer the walk, the longer the towers fire
+    tough: 1.02, // enemy health on this map: the longer the walk, the longer the towers fire
     king: 0.35, // and of its kings on top of that: a new player has no final forms to bring one down with
     field: { w: 960, h: 504 }, // both have to divide by 8, for the grids in js/sim.js
     view: { x0: 36, x1: 964, y0: 26, y1: 472 }, // always on the screen, whole: gates, roads, spots and the core
@@ -35,7 +35,7 @@ export const MAPS = [
     ],
     // Tower spots on rocks beside the roads, out of the horde's reach.
     outposts: [[474, 146], [450, 258], [560, 206], [616, 104], [706, 262], [616, 344], [492, 374], [318, 126], [306, 232], [344, 388]],
-    // Roads only guide the eye and are a little faster to walk on.
+    // The horde keeps to the roads; only a camp draws some of it up a hill.
     roads: [
       [[250, 56], [300, 88], [360, 90], [430, 110], [500, 98], [560, 62], [640, 58], [700, 88], [722, 140], [770, 178], [833, 191]],
       [[250, 56], [190, 84], [168, 132], [214, 180], [300, 188], [382, 210], [450, 212], [518, 178], [590, 146], [640, 186], [700, 226], [764, 216], [833, 191]],
@@ -85,7 +85,8 @@ export const MAPS = [
     id: 2,
     spot: 5,
     name: 'The Ring of Fire',
-    tough: 0.56,
+    tough: 0.52,
+    king: 0.8,
     field: { w: 960, h: 600 },
     view: { x0: -20, x1: 926, y0: 44, y1: 562 }, // room on the left for the power buttons
     painted: { x0: -250, x1: 1130 },
@@ -146,7 +147,7 @@ export const MAPS = [
     id: 3,
     spot: 8,
     name: 'The Drowned Harbor',
-    tough: 0.7,
+    tough: 0.65,
     field: { w: 960, h: 552 },
     view: { x0: -20, x1: 980, y0: 34, y1: 546 },
     painted: { x0: -250, x1: 1210 },
@@ -212,7 +213,8 @@ export const MAPS = [
     id: 4,
     spot: 12,
     name: 'The Bone Fields',
-    tough: 0.46,
+    tough: 0.7,
+    king: 0.7,
     field: { w: 960, h: 552 },
     view: { x0: -20, x1: 980, y0: 24, y1: 546 },
     painted: { x0: -250, x1: 1210 },
@@ -289,7 +291,7 @@ export const MAPS = [
     id: 5,
     spot: 16,
     name: 'The Twin Towns',
-    tough: 0.34, // the same gold has to guard two towns
+    tough: 0.325, // the same gold has to guard two towns
     king: 0.5,
     field: { w: 960, h: 552 },
     view: { x0: -20, x1: 980, y0: 24, y1: 546 },
@@ -370,7 +372,7 @@ export const MAPS = [
     id: 6,
     spot: 19,
     name: 'The Mouth of Hell',
-    tough: 0.68,
+    tough: 0.76,
     king: 0.36,
     great: [0], // the last one walks out of the Mouth itself
     field: { w: 960, h: 552 },

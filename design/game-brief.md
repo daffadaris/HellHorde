@@ -23,7 +23,7 @@
 
 **Controls:** Tap or click a spot to build or upgrade, tap a spell and then its target, drag a line for the Dragon ride. Everything also works by keyboard: arrows, Enter, 1 and 2 for spells, Space for the horn. *(inferred (strong))*
 
-**Hooks:** The horde weighs the danger and takes the safer road, so where you build decides where it walks. Winning turns the burnt land green again. *(inferred (strong))*
+**Hooks:** The horde weighs the danger and takes the safer road, so where you build decides where it walks. It picks between the roads and never makes one of its own: it fills a road, spreads out where roads meet and before the walls, and only a camp draws some of it up a hill *(you asked, 2026-12-28)*. Winning turns the burnt land green again. *(inferred (strong))*
 
 ## Look and references
 - Look: storybook comic look: dark warm-brown outlines, three flat tones, bright colors, comic capitals, dark stone-framed menus. Every creature has its own silhouette and one oversized feature. Rules for drawing are at the top of `js/paint.js`.

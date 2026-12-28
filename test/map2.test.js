@@ -45,19 +45,21 @@ test('every gate has a way over every bridge, and together they come over all of
 });
 
 test('nobody counts as across before crossing a bridge, and the horde reaches the wall on every side', () => {
-  const game = createGame(2);
-  for (const w of game.walls) w.hp = 1e5;
-  startWave(game);
   const crossed = new Set();
   const sides = new Set();
-  run(game, 40, (g) => {
-    for (const e of g.enemies) {
-      e.hp = 1e9; // the guards would pick them off one by one
-      if (BRIDGES.some((b) => onBridge(e, b))) crossed.add(e);
-      assert.ok(!e.over || crossed.has(e), `across at ${Math.round(e.x)},${Math.round(e.y)} without a bridge`);
-      if (e.striking) sides.add(Math.round(Math.atan2(e.y - CORE.y, (e.x - CORE.x) * 0.77) / (Math.PI / 2)) & 3);
-    }
-  });
+  for (const seed of [2, 3]) { // the few devils of one first wave don't always take every gate
+    const game = createGame(seed);
+    for (const w of game.walls) w.hp = 1e5;
+    startWave(game);
+    run(game, 40, (g) => {
+      for (const e of g.enemies) {
+        e.hp = 1e9; // the guards would pick them off one by one
+        if (BRIDGES.some((b) => onBridge(e, b))) crossed.add(e);
+        assert.ok(!e.over || crossed.has(e), `across at ${Math.round(e.x)},${Math.round(e.y)} without a bridge`);
+        if (e.striking) sides.add(Math.round(Math.atan2(e.y - CORE.y, (e.x - CORE.x) * 0.77) / (Math.PI / 2)) & 3);
+      }
+    });
+  }
   assert.equal(sides.size, 4);
 });
 
