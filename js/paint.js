@@ -45,6 +45,15 @@ export const shape = (...pts) => { // closed; [x, y] is a corner, [cx, cy, x, y]
 export const rect = (x, y, w, h, r = 0) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
 export const spin = (n, draw) => { for (let i = 0; i < n; i++) draw((i / n) * Math.PI * 2, i); };
 
+/** Points on a curve from the first to the last, pulled towards the two between. */
+export const bend = ([ax, ay], [bx, by], [cx, cy], [dx, dy], n = 12) => Array.from({ length: n + 1 }, (_, i) => { const [t, u] = [i / n, 1 - i / n]; return [[ax, bx, cx, dx], [ay, by, cy, dy]].map((p) => u ** 3 * p[0] + 3 * u * u * t * p[1] + 3 * u * t * t * p[2] + t ** 3 * p[3]); });
+/** A stem, a root or an arm along `points`: `a` wide where it starts and `b` where it ends. */
+export const strand = (points, a, b) => {
+  const last = points.length - 1;
+  const side = (k) => points.map(([x, y], i) => { const [p, q] = [points[Math.max(0, i - 1)], points[Math.min(last, i + 1)]]; const w = (k * (a + ((b - a) * i) / last)) / 2 / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1); return [x - (q[1] - p[1]) * w, y + (q[0] - p[0]) * w]; });
+  return shape(...side(1), ...side(-1).reverse());
+};
+
 /** One flat shape in an outline. `width` is the part of the line that shows. */
 export function ink(g, path, fill, width = 0.45, line = INK) {
   g.lineJoin = 'round';

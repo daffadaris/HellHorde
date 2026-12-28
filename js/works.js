@@ -94,7 +94,8 @@ function barracks(g, level, form) {
     if (level > 1) for (const s of [-1, 1]) { line(g, [[-s * 4.6, y + 2.6], [s * 4.6, y - 4.4]], 1.7); line(g, [[-s * 4.6, y + 2.6], [s * 4.6, y - 4.4]], 0.8, '#eef2f8'); }
     ink(g, shape([-3 * k, y - 4 * k], [0, y - 4.8 * k], [3 * k, y - 4 * k], [2.9 * k, y - 0.6 * k, 0, y + 2.6 * k], [-2.9 * k, y - 0.6 * k, -3 * k, y - 4 * k]), gold, 0.5);
     ink(g, shape([-2 * k, y - 3.2 * k], [0, y - 3.8 * k], [2 * k, y - 3.2 * k], [2 * k, y - 0.8 * k, 0, y + 1.4 * k], [-2 * k, y - 0.8 * k, -2 * k, y - 3.2 * k]), roof, 0.25);
-    ink(g, rect(-0.45 * k, y - 3.3 * k, 0.9 * k, 3.9 * k), '#eef2f8', 0); ink(g, rect(-1.6 * k, y - 2.3 * k, 3.2 * k, 0.9 * k), '#eef2f8', 0);
+    g.fillStyle = '#eef2f8'; // a tower, as on the shields of the soldiers
+    g.fill(shape(...[[-1, 0.3], [-0.7, -1.3], [-1.2, -1.6], [-1.2, -2.9], [-0.6, -2.9], [-0.6, -2.3], [-0.3, -2.3], [-0.3, -2.9], [0.3, -2.9], [0.3, -2.3], [0.6, -2.3], [0.6, -2.9], [1.2, -2.9], [1.2, -1.6], [0.7, -1.3], [1, 0.3]].map(([a, b]) => [a * k, y + b * k])));
   }
   if (form === 'crossbow') { // a crossbow as wide as the gate instead of the shield
     const b = -4.4;
@@ -920,23 +921,30 @@ export function banner(g, x, y, level, form) {
   line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 1.6); line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 0.7, GOLD);
   line(g, [[x, y - 8], [x, y - 14]], 1, '#fff6dc'); ink(g, shape([x - 1.8, y - 12.6], [x, y - 15.4], [x + 1.8, y - 12.6]), '#fff6dc', 0.2, darker(color, 0.5)); // an arrow
 }
-export function archer(g, level, form) { // stands on 0,0 and looks right: a pointed hood, a cloak that hangs out behind, a bow
+/** An archer of the town, standing on 0,0 and looking right: a steel helmet with a long tail, a quilted coat in the color of his level and a bow taller than he is. */
+export function archer(g, level, form) {
   const color = cloakOf(level, form);
-  if (form === 'marksmen') g.scale(1.1, 1.1);
-  line(g, [[-2.6, -1.6], [-3.6, -6.4]], 1.7); line(g, [[-2.6, -1.6], [-3.6, -6.4]], 0.9, '#8a5a34'); // the quiver
-  for (const x of [-4.2, -3.2]) line(g, [[x + 0.2, -6.2], [x, -7.6]], 0.8, CREAM);
-  cel(g, shape([-0.9, -4], [-2.6, -2.4, -3.2, 0.1], [1.5, 0.1], [1.7, -2.4, 0.9, -4]), color, 0.5, 0.36);
-  ink(g, shape([0.5, -3.4], [1.5, -2.4, 1.4, 0], [0.5, 0]), CREAM, 0.12);
-  const long = form === 'marksmen' ? 3.6 : 3;
-  const p = new Path2D();
-  p.arc(1, -2.7, long, -1.2, 1.2);
-  for (const [w, c] of [[1.2, INK], [0.55, '#c8894a']]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }
-  line(g, [[0, -2.7], [4.8, -2.7]], 0.5, form === 'torch' ? '#ffd35a' : '#ffffff');
-  if (form === 'torch') ink(g, shape([4, -2.2], [4, -4, 6.4, -3], [4.8, -1.6, 4, -2.2]), '#ffb02e', 0.3, '#a8320f');
-  cel(g, shape([-1.3, -3.6], [-1.8, -5.4, -3.8, -5.4], [-2.2, -7.8, 0.5, -7.5], [2.3, -7, 1.9, -4.8], [1.2, -3.2, -1.3, -3.6]), color, 0.5, 0.36);
-  ink(g, shape([0.2, -5.7], [1.9, -5.9, 1.8, -4.6], [1.1, -3.8, 0.2, -4.4]), '#ffd9ae', 0.15);
-  ink(g, ellipse(1.2, -5, 0.28, 0.36), INK, 0);
-  if (level > 3) ink(g, shape([-0.6, -7.1], [-1.6, -9.6, -4, -10], [-2.6, -8.4, -1.6, -6.8]), form === 'marksmen' ? '#fff6dc' : GOLD, 0.3); // a feather for the best
+  const arm = (points, c) => { line(g, points, 2.2); line(g, points, 1.4, c); };
+  for (const x of [-1, 0.9]) ink(g, shape([x - 0.65, -2], [x + 0.65, -2], [x + 0.6, -0.5], [x + 1.1, 0], [x - 0.65, 0]), '#3d4658', 0.4);
+  ink(g, shape([-2.6, -3.6], [-1.6, -3.9], [-2.8, 0.2], [-4, -0.2]), '#8a5a34', 0.4); // the quiver at his belt
+  for (const x of [-2.6, -1.8]) ink(g, shape([x, -3.6], [x + 0.2, -5.2], [x + 1.1, -5], [x + 0.8, -3.6]), CREAM, 0.28);
+  cel(g, shape([-1.7, -5.6], [1.5, -5.6], [2, -1.2], [-2.1, -1.2]), color, 0.5, 0.42);
+  for (const x of [-0.7, 0.6]) line(g, [[x, -5], [x + 0.1, -1.6]], 0.3, darker(color, 0.45));
+  line(g, [[-1.9, -2.8], [1.7, -2.8]], 0.75, '#5a3520');
+  arm([[0.9, -5], [3.7, -5.4]], '#dfe6f0');
+  const [x, y, h] = [4, -5.4, 6.2]; // the bow, drawn
+  line(g, [[x - 1.5, y - h], [-0.4, y], [x - 1.5, y + h]], 0.28, CREAM);
+  ink(g, shape([x - 1.7, y - h - 0.2], [x + 0.2, y - h * 0.72, x + 0.65, y], [x + 0.2, y + h * 0.72, x - 1.7, y + h + 0.2], [x - 0.5, y + h * 0.65, x - 0.2, y], [x - 0.5, y - h * 0.65, x - 1.7, y - h - 0.2]), form ? GOLD : '#b9773a', 0.42);
+  line(g, [[-0.4, y], [x + 1.4, y]], 1); line(g, [[-0.4, y], [x + 1.4, y]], 0.45, form === 'torch' ? '#ffd35a' : CREAM);
+  if (form === 'torch') ink(g, shape([x + 1, y + 0.9], [x + 0.3, y - 0.4, x + 1.4, y - 1.6], [x + 1.8, y - 0.9], [x + 3.6, y - 0.2], [x + 2.3, y + 1.1, x + 1, y + 0.9]), '#ffb02e', 0.4, '#a8320f');
+  else ink(g, shape([x + 1.1, y - 0.65], [x + 2.6, y], [x + 1.1, y + 0.65]), '#dfe6f0', 0.35);
+  ink(g, shape([-1.2, -5.4], [-1.3, -8], [1.7, -8], [1.7, -6], [0.6, -5]), '#ffd9ae', 0.42);
+  ink(g, shape([-1.6, -5.2], [-0.8, -6.2], [1.6, -5.8], [1.7, -4.8], [0, -4.3]), color, 0.4); // a scarf
+  cel(g, shape([-1.4, -10], [0.2, -11], [1.7, -9.8], [2.5, -7.7], [0.7, -7.5], [-0.8, -7.4], [-1.8, -6.4], [-4.4, -5.9], [-2.4, -7.6]), '#dfe6f0', 0.5, 0.42);
+  line(g, [[-0.7, -10.5], [-1.5, -8]], 0.7, color);
+  g.fillStyle = INK; g.fill(ellipse(1.2, -6.85, 0.3, 0.42));
+  arm([[-1.1, -5], [-2.9, -4.7], [-0.5, y]], color);
+  ink(g, ellipse(-0.4, y, 0.55), '#ffd9ae', 0.3);
 }
 
 /** Iron points along the outer face of a section, once the masons have put them there. */
@@ -1561,7 +1569,7 @@ export const BUILDINGS = {
   },
   keep(g, level) { // a square fort, archers on its corners
     yard(g);
-    const [color, roof] = level === 5 ? ['#d8c9a4', FORM.keep] : ['#b7b0ae', '#4f78b8'];
+    const color = level === 5 ? '#d8c9a4' : '#b7b0ae';
     for (const s of [-1, 1]) drum(g, s * 7.6, -2, 3.8, 10, darker(color, 0.1), { stones: 3 });
     block(g, 0, 6.4, 15, 9, 7, color, 1.6);
     pile(g, 0, -4.4, 5);
@@ -1569,7 +1577,6 @@ export const BUILDINGS = {
     for (const s of [-1, 1]) {
       drum(g, s * 8, 7.6, 4, 12, color, { stones: 5 });
       g.save(); g.translate(s * 8, -4); g.scale(s, 1); archer(g, 3); g.restore();
-      cone(g, s * 7.6, -12, 4.6, 5.4, roof);
     }
   },
   reaper(g, level) { // tusks around a pit of gold, two scythes over it

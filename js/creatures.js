@@ -13,6 +13,12 @@ import { INK, ellipse, shape } from './paint.js';
 export const FRAMES = { walk: 0, windup: 4, blow: 5, hurt: 6, dead: 7 };
 const COUNT = 8;
 const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1, boss: 4.9 }; // half a frame, in body radii
+/** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii. */
+export const STANCE = {
+  hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], furnace: [0.1, 1.8], archfiend: [0.2, 1.9],
+  dog: [0, 1.7], warhound: [0, 1.7], knight: [0, 1.7], piglet: [0, 1.7], beastman: [0.2, 2.9],
+};
+export const PLAIN = [0, 1.25]; // everyone else
 const GROUND = 0.6; // how far above the lower edge of its frame it stands
 // Shade, main color, accent.
 export const COLORS = {
@@ -336,7 +342,8 @@ function draw(g, type, frame) {
   const dead = frame === FRAMES.dead;
   const [dim, light] = dead ? [0.62, 0] : frame === FRAMES.hurt ? [1, 110] : [1, 0];
   g.fillStyle = 'rgba(30,14,20,.36)';
-  g.fill(ellipse(0, -0.04, dead ? 1.9 : type === 'hound' || type === 'mite' || type === 'dog' || type === 'warhound' || type === 'knight' || type === 'piglet' || type === 'beastman' ? 1.7 : 1.25, 0.36));
+  const [mid, wide] = dead ? [0, 1.9] : STANCE[type] ?? PLAIN;
+  g.fill(ellipse(mid, -0.04, wide, 0.36));
   g.lineJoin = 'round';
   g.strokeStyle = INK;
   const { size } = WALKERS[type];

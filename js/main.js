@@ -13,21 +13,25 @@ import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
 import { AREA, FLAT, INK, ellipse, hash, ink, shape } from './paint.js';
-import { paintCreatures, halfGold, goldTo, silhouette, FRAMES, COLORS } from './creatures.js';
+import { paintCreatures, halfGold, goldTo, silhouette, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
 import { towerBase, towerPicture, deckHeight, saw, vine, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
-import { bush, cursed, hole } from './magic.js';
-import { BOOM_FRAMES, CRUMBS, DOOR_LIFE, DOOR_SLAM, LOW, MARKS, PRINT_LIFE, SHATTER, blaze, bolt, boom, burn, coinFall, crater, craterFront, craterGlow, doorPicture, embers, flame, fork, forkGlow, frostPatch, goldPrint, iceField, icePicture, meteor, paintPicture, patchPicture, pictureAt, printPicture, rimSliver, rime, rolled, snowflake, stormFloor, swept, trapdoor, warPaint, waveSpike, windStreak } from './vfx.js';
+import { aim, bush, claw, clawed, cracked, cursed, dripping, frosted, gilded, hurled, lance, leaf, pit, risen, star, swirl } from './magic.js';
+import { BOOM_FRAMES, CRUMBS, DOOR_LIFE, DOOR_SLAM, LOW, MARKS, PRINT_LIFE, SHATTER, bolt, boom, burn, charred, coinFall, crater, craterFront, craterGlow, doorPicture, embers, flame, fork, forkGlow, frostPatch, goldPrint, iceField, icePicture, meteor, paintPicture, patchPicture, pictureAt, printPicture, rimSliver, rime, rolled, smolder, snowflake, stormFloor, swept, trapdoor, warPaint, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
 import { causeway } from './tide.js';
 import { skull } from './skull.js';
 import { pool, doomed } from './lava.js';
-import { head, powerIcon, sign } from './icons.js';
+import { head, powerColor, powerIcon, sign } from './icons.js';
+import { batch } from './batch.js';
 import { hold, placeAt, steer, sway } from './camera.js';
 import './skin.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
-const ctx = view.getContext('2d', { alpha: false });
+const paper = view.getContext('2d', { alpha: false });
+let ctx = paper; // while a crowd is drawn, what collects its pictures
+const crowded = batch(paper);
+const CROWD = 150; // from this many on the field it pays
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 
@@ -136,6 +140,7 @@ const golden = (type, n, row) => (goldens[`${type}${n},${row}`] ??= halfGold(hor
 function paintAnew() {
   crisp = fineness();
   sprites.clear();
+  crowded.forget();
   horde = paintCreatures(grain = k * crisp);
   goldens = {};
 }
@@ -319,6 +324,17 @@ const SHARDS = ['#8fd2ee', '#d4f3ff', '#6cbbdf'];
 const GOLD = ['#ffc93c', '#ffe27a', '#e8a01e'];
 const coins = (x, y, n, force = 60) => crumbs(GOLD, x, y, n, force, 1.7, 'coin');
 const planks = (x, y, n, force = 70) => crumbs(['#a5713e', '#7d5230', '#c89a5c'], x, y, n, force, 2.4, 'plank');
+let sprouts = []; // leaves of a Blessing that fold around whom it heals
+let ghosts = []; // knights who kept a Last oath
+let lances = []; // and what they leave
+// Whom a Blessing reaches: where the leaves come out of the ground, and how large they are.
+function blessed({ x, y, r }) {
+  const near = (o) => Math.hypot(o.x - x, o.y - y) <= r;
+  const walls = SECTIONS.flatMap((s, i) => (game.walls[i].hp > 0 ? Array.from({ length: 6 }, (_, n) => ({ x: s.a.x + ((s.b.x - s.a.x) * (n + 0.5)) / 6, y: s.a.y + ((s.b.y - s.a.y) * (n + 0.5)) / 6 + 2, size: 1.1, wide: 4 })) : []));
+  const homes = SLOTS.flatMap((s, i) => (game.built[i]?.hp > 0 ? [{ x: s.x, y: s.y + 8, size: 1.7, wide: 13 }] : []));
+  const men = game.troops.filter((t) => t.hp > 0).map((t) => ({ x: t.x, y: t.y + 1, size: 0.75, wide: 3.4 }));
+  return [...walls, ...homes, ...men].filter(near).slice(0, 60);
+}
 // A strip from js/vfx.js: `r` is how far it reaches on the ground, `turn` where it points, `wait` when it starts.
 function play(tone, x, y, r, life, { turn = 0, wait = 0 } = {}) {
   if (booms.length < 140) booms.push({ tone, x, y, r, life, turn, t: -wait, flip: !turn && Math.random() < 0.5 });
@@ -351,6 +367,18 @@ function explode(x, y, r, tone = 'fire', marked = true) {
   crumbs(['#8d7874', '#5a4a48', '#ffb43a'], x, y, 4 + r / 4, r * 3.4, 1.5);
   rings.push({ x, y, r: r * 1.15, t: 0, life: 0.25, color: tone === 'fire' ? '255,190,110' : '225,205,255' });
   if (marked) scorch(x, y, r * 0.9, tone === 'volt' ? 'fork' : 'burn');
+}
+// A Conductor's lightning: always to the nearest devil it has not been to, and past those that stand close by, or it would hide the horde.
+function conduct(e) {
+  let [from, left] = [e, e.arcs ?? []];
+  for (let n = 0; n < 26 && left.length; n++) {
+    const far = (o) => Math.hypot(o.x - from.x, o.y - from.y);
+    const to = left.reduce((a, b) => (far(b) < far(a) ? b : a));
+    strikeLine(from.x, from.y - 4, to.x, to.y - 4, '150,225,255', 0.55, 0.24 + n * 0.008);
+    if (n % 3 === 0) play('zap', to.x, to.y - 4, 10, 0.3, { wait: n * 0.008 });
+    from = to;
+    left = left.filter((o) => far(o) > 17);
+  }
 }
 function strikeLine(x0, y0, x1, y1, color, width, life) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 9);
@@ -576,7 +604,7 @@ const onEvent = {
     if (e.power === 'smite') {
       sound('smite');
       booms.push({ x: e.x, y: e.y, tone: 'bolt', t: 0, life: 0.3 });
-      (e.arcs ?? []).slice(0, 40).reduce((from, to) => { strikeLine(from.x, from.y - 4, to.x, to.y - 4, '170,232,255', 1.4, 0.32); return to; }, e); // from one frozen devil to the next
+      conduct(e);
       explode(e.x, e.y, e.r * 0.8, 'volt');
       shout('ZZAK!', e.x, e.y - 14, '#ffef8a');
       rumble(1.5);
@@ -597,9 +625,8 @@ const onEvent = {
       rumble(2);
     } else if (e.power === 'blessing') {
       sound('heal');
-      play('heal', e.x, e.y, e.r * 0.9, 1);
-      rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.7, color: '150,240,150' });
-      for (let i = 0; i < 16; i++) { const [a, d] = [Math.random() * 6.283, e.r * Math.sqrt(Math.random())]; mote('spark', '#c4f58a', e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 2.6, { vy: -22 }); }
+      play('heal', e.x, e.y, e.r, 1.5);
+      for (const at of blessed(e)) sprouts.push({ ...at, t: -0.1 - (Math.hypot(at.x - e.x, at.y - e.y) / e.r) * 0.35, life: 1.15 });
     } else if (e.power === 'fury') {
       sound('fury');
       for (const i of hurried({ ...e, r: e.r })) fresh[i] = clock; // they jump
@@ -640,13 +667,15 @@ const onEvent = {
   leave(e) { // knights whose time is up
     if (!e.r) { for (let i = 0; i < 4; i++) puff('dust', e.x + between(-5, 5), e.y - between(0, 9), between(3, 6), 0.5); return; }
     sound('heal');
-    rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.8, color: '255,240,170' });
-    for (let i = 0; i < 6; i++) puff('flash', e.x + between(-6, 6), e.y - between(0, 12), between(2, 4), between(0.5, 0.9), { vx: 0, vy: -32 });
+    if (!booms.some((b) => b.tone === 'dawn' && Math.hypot(b.x - e.x, b.y - e.y) < 70)) play('dawn', e.x, e.y, e.r, 1.1); // one light for all of them
+    ghosts.push({ x: e.x, y: e.y, flip: Math.cos(e.aim) < 0, t: 0, life: 1.1 });
+    lances.push({ x: e.x, y: e.y, flip: Math.cos(e.aim) < 0, t: 0, life: 4 });
   },
   collapse(e) {
     sound('collapse');
     explode(e.x, e.y, e.r * 0.7, 'dark');
-    for (const r of [1.3, 0.9, 0.5]) rings.push({ x: e.x, y: e.y, r: e.r * r, t: 0, life: 0.6, color: '196,130,255' });
+    crumbs(['#7d7288', '#5a2a94', '#8a7f94'], e.x, e.y, 26, e.r * 3, 2.6); // the slabs around it fly
+    scorch(e.x, e.y, e.r * 0.6);
     shout('FWOOOM!', e.x, e.y - 20, '#d9a8ff');
     rumble(5);
   },
@@ -901,7 +930,7 @@ function updateEffects(dt) {
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 4; b.vy *= 1 - dt * 4; if (b.up !== undefined) { b.z = Math.max(0, b.z + b.up * dt); b.up -= 260 * dt; } }
   const alive = (list, life) => { for (const o of list) o.t += dt; return list.filter((o) => o.t < (life ?? o.life)); };
-  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, shut, lights, saws, wrecks, prints, doors, thrown, frosts, winds] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(shut), alive(lights), alive(saws), alive(wrecks), alive(prints), alive(doors), alive(thrown), alive(frosts), alive(winds)];
+  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, shut, lights, saws, wrecks, prints, doors, thrown, frosts, winds, sprouts, ghosts, lances] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(shut), alive(lights), alive(saws), alive(wrecks), alive(prints), alive(doors), alive(thrown), alive(frosts), alive(winds), alive(sprouts), alive(ghosts), alive(lances)];
   for (const i of ice) if (!i.broke && i.t >= i.hold) { i.broke = true; crumbs(SHARDS, i.x, i.y, 26, i.r * 2.4, 1.7, 'shard'); }
   for (const d of doors) if (!d.shut && d.t >= DOOR_SLAM) {
     d.shut = true;
@@ -938,15 +967,13 @@ function updateEffects(dt) {
   for (const f of game.furies) for (const i of hurried(f)) if (Math.random() < dt * 2) mote('spark', '#ffb62e', SLOTS[i].x + between(-7, 7), SLOTS[i].y - (WEAPONS[game.built[i].kind] ? deckHeight(game.built[i].kind, game.built[i].level) : 6), 1.8, { vy: -18 });
   for (const t of game.troops) if (t.rides && Math.random() < dt * 16) puff('dust', t.x - Math.cos(t.aim) * 6, t.y - Math.sin(t.aim) * 6, between(2.5, 4), 0.45);
   for (const f of game.fires) {
-    if (f.storm) { // sparks while it burns, wisps of smoke as it goes out
-      const [a, d] = [Math.random() * 6.283, f.r * Math.sqrt(Math.random())];
-      if (Math.random() < dt * 14) mote('spark', '#ffb62e', f.x + Math.cos(a) * d, f.y + Math.sin(a) * d - 6, 1.5, { vy: -14 });
-      if (f.left < 1 && Math.random() < dt * 16) play('wisp', f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, between(9, 14), 0.9);
-      continue;
-    }
-    if ((f.kind && f.kind !== 'alchemist') || Math.random() > dt * (f.kind ? 5 : 16)) continue;
+    if (f.wait > 0) continue; // the dragon is still on its way
     const [a, d] = [Math.random() * 6.283, f.r * Math.sqrt(Math.random())];
-    puff(f.kind ? 'plague' : 'fire', f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, f.kind ? between(1.5, 3) : between(3, 5.5), 0.45, { vx: 0, vy: -10 });
+    const [x, y] = [f.x + Math.cos(a) * d, f.y + Math.sin(a) * d];
+    if (f.kind) { if (f.kind === 'alchemist' && Math.random() < dt * 5) puff('plague', x, y, between(1.5, 3), 0.45, { vx: 0, vy: -10 }); continue; }
+    const wide = Math.max(0.12, (f.r / 40) ** 2);
+    if (Math.random() < dt * 14 * wide) mote('spark', '#ffb62e', x, y - 6, 1.5, { vy: -14 }); // sparks while it burns, wisps of smoke as it goes out
+    if (f.left < 1 && Math.random() < dt * 16 * wide) play('wisp', x, y, between(9, 14), 0.9);
   }
   game.built.forEach((b, i) => { // flames on burning pitch, souls over a well
     if ((b?.form !== 'pitch' && b?.form !== 'well') || Math.random() > dt * 9) return;
@@ -1064,7 +1091,36 @@ function drawSpells() { // what lies on the ground
     ctx.restore();
   };
   for (const f of game.furies) { const n = paintPicture(f.lasts - f.left, f.left); put(sprite(`paint${f.r}${n}`, f.r * 1.22, (g) => warPaint(g, f.r, n)), f.x, f.y); }
-  for (const w of game.whirls) if (w.kind === 'hole') flat(w.x, w.y, -clock * 3.4, 1, sprite(`hole${w.r}${w.gathers}`, w.r + 2, (g) => hole(g, w.r, w.gathers)), Math.min(1, (w.lasts - w.left) * 4, w.left * 5));
+  for (const w of game.whirls) if (w.kind === 'hole') {
+    put(sprite(`pit${w.r}${w.gathers}`, w.r + 3, (g) => pit(g, w.r, w.gathers)), w.x, w.y, 0, gaping(w));
+    flat(w.x, w.y, -clock * 3.4, 1, sprite(`swirl${w.r}${w.gathers}`, w.r * 0.6, (g) => swirl(g, w.r, w.gathers)), gaping(w));
+  }
+}
+const gaping = (w) => Math.min(1, (w.lasts - w.left) * 4, w.left * 5); // how far a Black hole is open
+// Its arms, around the heap in its middle: those behind reach over the devils' heads, those in front hold them.
+function clawsOf(w) {
+  const [open, k] = [gaping(w), w.r / 44];
+  return [[-0.4, -0.16, 0.9], [0.42, -0.2, 0.85], [-0.44, 0.3, 1], [0.42, 0.34, 0.95]].map(([dx, dy, size], i) => {
+    const beat = calm.matches ? 2 : [0, 1, 2, 2, 1][Math.floor(clock * 7 + i * 1.7) % 5];
+    return { y: w.y + dy * w.r, draw: () => put(sprite(`claw${beat}${w.gathers}`, 26, (g) => claw(g, beat, w.gathers)), w.x + dx * w.r * open, w.y + dy * w.r * open + 3, 0, size * k * open, dx > 0) };
+  });
+}
+// The leaves of a Blessing shoot up on both sides, fold over whom they heal and shrink away.
+function sproutLeaves(o) {
+  if (o.t < 0) return [];
+  const p = o.t / o.life;
+  const [up, shut] = [Math.min(1, p * 5) * Math.min(1, (1 - p) * 3.4), Math.min(1, Math.max(0, p * 2.6 - 0.3))];
+  return [-1, 1].map((s) => ({ y: o.y + 2, draw: () => { const c = sprite('leaf', 12, leaf); put(c, o.x + s * o.wide, o.y, s * (1.15 - shut * 1.65), o.size * up); if (o.wide > 6) put(c, o.x + s * o.wide * 0.55, o.y + 2, s * (0.9 - shut * 1.2), o.size * up * 0.75); } }));
+}
+function ghostOf(o) {
+  const p = o.t / o.life;
+  const size = Math.min(1, 0.4 + p * 5) * Math.min(1, (1 - p) * 3);
+  return { y: o.y + 3, draw: () => put(sprite('risen', 34, risen), o.x, o.y - 14 * p * p, 0, size * 0.95, o.flip) };
+}
+function lanceOf(o) { // it drops, stands trembling and sinks away
+  const p = o.t / o.life;
+  const shake = calm.matches ? 0 : Math.sin(o.t * 50) * 0.12 * Math.max(0, 1 - o.t * 3);
+  return { y: o.y + 1, draw: () => put(sprite('lance', 33, lance), o.x, o.y - Math.max(0, 0.12 - o.t) * 160, (o.flip ? -0.16 : 0.16) + shake, 0.8 * Math.min(1, (1 - p) * 6), o.flip) };
 }
 const BUSH = 7.5; // from one bush of a hedge to the next
 function hedgeRow(h) { // upright, so each bush stands before or behind the devils around it
@@ -1123,6 +1179,22 @@ function flames({ x, y, r, t, left }) {
     return { y: py, draw: () => { if (size > 0.05) put(sprite(`flame${kind}${beat}`, 23, (g) => flame(g, kind, beat)), px, py + 1, 0, size, i % 2 > 0); } };
   });
 }
+// Flames of every other fire: a dragon's, a burning crater, what a tower sets alight. They flare up as they catch.
+function smallFlames(f) {
+  f.seen ??= clock;
+  const [n, salt, age] = [Math.max(3, Math.min(14, Math.round((f.r * f.r) / 60))), Math.round(f.x * 3 + f.y), clock - f.seen];
+  const bowl = f.crater ? 6 : 0; // tall ones stand in the hole of a Meteor
+  return Array.from({ length: n + bowl }, (_, i) => {
+    const h = hash(i, salt);
+    const [a, d] = i < n ? [i * 2.4 + h, f.r * 0.86 * Math.sqrt((i + 0.4) / n)] : [i * 1.05 + h * 0.5, f.r * (0.12 + h * 0.16)];
+    const [px, py] = [f.x + Math.cos(a) * d, f.y + Math.sin(a) * d * 0.86];
+    const up = (i < n ? 0.36 + h * h * 0.5 : 0.8 + h * 0.4) * (1 + Math.max(0, 0.5 - age) * 1.4);
+    const size = up * Math.min(1, Math.max(0, age - h * 0.1) * 9) * Math.min(1, Math.max(0, (f.left - h * 0.6) * 2.6));
+    const [kind, beat] = [(i + salt) % 3, calm.matches ? 0 : Math.floor(clock * 9 + h * 9) % 3];
+    return { y: py, draw: () => { if (size > 0.05) put(sprite(`flame${kind}${beat}`, 23, (g) => flame(g, kind, beat)), px, py + 1, 0, size, i % 2 > 0); } };
+  });
+}
+const smallFires = () => game.fires.filter((f) => !f.kind && !f.storm && !(f.wait > 0));
 const door = (x, y, r, t) => { const n = doorPicture(t); put(sprite(`door${r}${n}`, r + 3, (g) => trapdoor(g, r, n)), x, y); };
 /** What shoots faster in a Fury: the numbers of its places. */
 const hurried = (f) => SLOTS.flatMap((s, i) => { const arms = game.built[i] && armsOf(game, game.built[i]); return arms?.range && !arms.men && !arms.haste && Math.hypot(s.x - f.x, s.y - f.y) <= f.r ? [i] : []; });
@@ -1143,17 +1215,24 @@ function drawGround() { // what the horde walks over or around
   drawIce(); // over old burns
   drawFrosts();
   for (const p of prints) { const n = printPicture(p.t); put(sprite(`print${p.r}${n}`, p.r * 1.25, (g) => goldPrint(g, p.r, n)), p.x, p.y); }
+  const burning = smallFires();
+  for (const f of burning) if (!f.crater) { ctx.globalAlpha = Math.min(1, f.left * 2); put(sprite(`charred${f.r}`, f.r * 1.1, (g) => charred(g, f.r)), f.x, f.y); }
+  for (const f of burning) { // on top of all the black, so that a row of them runs together
+    const beat = calm.matches ? 0 : Math.floor(clock * 5 + f.x) % 3;
+    ctx.globalAlpha = Math.min(1, f.left);
+    put(sprite(`smolder${f.r}${beat}`, f.r * 1.1, (g) => smolder(g, f.r, beat)), f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
   for (const f of game.fires) {
-    if (f.wait > 0 || f.storm) continue; // the dragon is still on its way
-    ctx.globalAlpha = Math.min(1, f.left) * (f.kind ? 1 : 0.8);
+    if (!f.kind) continue;
+    ctx.globalAlpha = Math.min(1, f.left);
     if (f.kind === 'blade') { // spins where it landed, flat over the ground
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.scale(1, 0.62);
       put(sprite(`saw${f.r}`, f.r + 1, (g) => saw(g, 0, 0, f.r * 0.9, 12, '#dfe5ee', '#c8352c')), 0, 0, calm.matches ? 0 : clock * 22);
       ctx.restore();
-    } else if (f.kind) put(sprite(`${f.kind}patch${f.r}`, f.r + 4, (g) => PATCHES[f.kind](g, f.r)), f.x, f.y);
-    else { const beat = calm.matches ? 0 : Math.floor(clock * 9 + f.x) % 3; put(sprite(`fire${f.r}${beat}`, f.r + 9, (g) => blaze(g, f.r, beat)), f.x, f.y); }
+    } else put(sprite(`${f.kind}patch${f.r}`, f.r + 4, (g) => PATCHES[f.kind](g, f.r)), f.x, f.y);
     ctx.globalAlpha = 1;
   }
   for (const { x, y, r, t, left } of storms()) {
@@ -1252,6 +1331,10 @@ function standing(dt) {
   for (const i of ice) if (i.t < i.hold) list.push(...rimeRing(i));
   for (const f of frosts) list.push(...wave(f));
   for (const s of storms()) list.push(...flames(s));
+  for (const f of smallFires()) list.push(...smallFlames(f));
+  for (const w of game.whirls) if (w.kind === 'hole') list.push(...clawsOf(w));
+  for (const o of sprouts) list.push(...sproutLeaves(o));
+  list.push(...ghosts.map(ghostOf), ...lances.map(lanceOf));
   for (const f of game.furies) for (const i of hurried(f)) { // archers on a wall, and what shoots without being a tower
     const s = SLOTS[i];
     if (WEAPONS[game.built[i].kind]) continue;
@@ -1328,6 +1411,7 @@ function drawField(dt) { // the horde and everything that stands, from the back 
   let next = 0;
   for (const e of game.enemies) { e.sx = e.px + (e.x - e.px) * part; e.sy = e.py + (e.y - e.py) * part + e.def.size * 0.4; } // where it shows: only for drawing
   const men = game.troops.filter((t) => t.hp > 0);
+  if (game.enemies.length + men.length > CROWD && crowded.begin()) ctx = crowded;
   for (const t of men) { t.sx = t.px + (t.x - t.px) * part; t.sy = t.py + (t.y - t.py) * part + MEN[t.type].size * 0.4; }
   for (const e of [...game.enemies, ...men].sort((a, b) => a.sy - b.sy)) {
     while (next < things.length && things[next].y < e.sy) things[next++].draw();
@@ -1335,6 +1419,13 @@ function drawField(dt) { // the horde and everything that stands, from the back 
   }
   while (next < things.length) things[next++].draw();
   for (const e of game.enemies) if (e.def.flies || e.aloft) drawEnemy(e); // above roofs and towers
+  if (ctx === crowded) { crowded.end(); ctx = paper; }
+}
+
+/** Something that shows on a body. Drawn anew for the big ones: a small picture made larger is a blur. */
+function mark(key, r, paint, x, y, size) {
+  const n = Math.max(1, Math.ceil(size));
+  put(sprite(key + n, r * n, (g) => { g.scale(n, n); paint(g); }), x, y, 0, size / n);
 }
 
 function drawEnemy(e) {
@@ -1342,8 +1433,7 @@ function drawEnemy(e) {
   const { sheet, cell, foot } = horde[piglet ? 'piglet' : e.type];
   const { size, flies, heals } = e.def;
   if (e.aloft) { // tumbling through the air
-    ctx.fillStyle = 'rgba(30,14,20,.3)';
-    ctx.fill(ellipse(e.sx, e.sy, size * 1.2, size * 1.2 * FLAT));
+    put(sprite('shade', 10, (g) => { g.fillStyle = 'rgba(30,14,20,.3)'; g.fill(ellipse(0, 0, 9, 9 * FLAT)); }), e.sx, e.sy, 0, (size * 1.2) / 9);
     const wide = cell / grain;
     ctx.save();
     ctx.translate(e.sx, e.sy - size * 1.5 - Math.sin(Math.PI * e.aloft.t) * 46);
@@ -1365,12 +1455,15 @@ function drawEnemy(e) {
     if (size > 4 && e.hp < e.maxHp) bar(x, y - size * 3 - 2, size * 2, e.hp / e.maxHp);
     return;
   }
-  if (heals) { ctx.fillStyle = 'rgba(140,240,90,.28)'; ctx.strokeStyle = '#a5f06a'; ctx.lineWidth = 0.7; const ring = ellipse(x, y, size * 2.2, size); ctx.fill(ring); ctx.stroke(ring); } // easy to find in the crowd
+  if (heals) put(sprite(`heals${size}`, size * 2.2 + 1, (g) => { g.fillStyle = 'rgba(140,240,90,.28)'; g.strokeStyle = '#a5f06a'; g.lineWidth = 0.7; const ring = ellipse(0, 0, size * 2.2, size); g.fill(ring); g.stroke(ring); }), x, y); // easy to find in the crowd
   if (e.wet) { // a Salamander swims: only what is above its belly shows
     const cut = Math.round(foot - size * grain);
-    ink(ctx, ellipse(x, y - 1, size * 1.9, size * 0.6), '#ffc93c', 0.5, '#c5361a');
+    put(sprite(`wet${size}`, size * 1.9 + 1, (g) => ink(g, ellipse(0, 0, size * 1.9, size * 0.6), '#ffc93c', 0.5, '#c5361a')), x, y - 1);
     ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cut, x - cell / grain / 2, y - 1 - cut / grain, cell / grain, cut / grain);
   } else ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cell, x - cell / grain / 2, y - foot / grain, cell / grain, cell / grain);
+  // Wide bodies get wide marks. The middle of a wide body is not over its feet.
+  const [mid, wide] = STANCE[e.type] ?? PLAIN;
+  const [cx, over, top] = [x + mid * size * (e.facesLeft ? -1 : 1), (size * Math.sqrt(wide)) / 5, y - size * (e.def.rouses ? 8 : 3.6)];
   if (e.gild > 0 && e.marked > 0) { // a Golden curse: it turns to gold from the feet up
     const up = calm.matches ? 1 : Math.min(1, Math.max(0.1, (clock - (e.gilt ?? clock)) * 4));
     const from = Math.round(foot - size * grain * (goldTo(e.type) + 0.4) * up);
@@ -1378,19 +1471,17 @@ function drawEnemy(e) {
     if (to > from) ctx.drawImage(golden(e.type, pose(e), e.facesLeft ? 1 : 0), 0, from, cell, to - from, x - cell / grain / 2, y - (e.wet ? 1 + (to - from) / grain : (foot - from) / grain), cell / grain, (to - from) / grain);
   }
   if (e.frozen > 0) put(sprite('iceblock', 6, (g) => { ink(g, shape([-3.8, 5], [-4.6, 0], [-2.8, -4.4], [0.6, -5.4], [3.8, -3.6], [4.6, 1], [3.6, 5]), 'rgba(150,215,245,.4)', 0.6, '#2b6f9e'); g.fillStyle = 'rgba(240,252,255,.85)'; g.fill(shape([-3.5, 0], [-2.3, -3.6], [-0.9, -4.3], [-2.2, 0.4])); }), x, middle, 0, size * 0.42);
-  else if (e.slowLeft > 0) { ctx.fillStyle = 'rgba(120,215,255,.42)'; ctx.fill(ellipse(x, middle, size * 1.1, size * 1.5)); }
-  const leaf = e.gild > 0 && !(e.marked > 0); // a cursed one is gold itself
-  if (leaf || e.acid > 0) { ctx.fillStyle = leaf ? 'rgba(255,205,60,.5)' : 'rgba(168,232,58,.42)'; ctx.fill(ellipse(x, middle, size * 1.1, size * 1.5)); }
+  else if (e.slowLeft > 0) for (const side of wide > 1.5 ? [-1, 1] : [0]) mark('frosted', 7, frosted, cx + side * (wide - 0.9) * size, y - flies, size * 0.21);
+  if (e.gild > 0 && !(e.marked > 0)) mark('gilded', 7, gilded, cx, middle, over);
+  if (e.acid > 0) mark('dripping', 7, dripping, cx, middle, over);
   if (e.tune > 0) put(sprite('note', 4, (g) => { ink(g, shape([0.4, -3.4], [2.8, -2.2], [2.6, -0.8], [1.2, -1.5], [1.2, 2], [0.4, 2]), '#8ff0e0', 0.5); ink(g, ellipse(-0.3, 2, 1.5, 1.1), '#8ff0e0', 0.5); }), x, y - size * 3.6 - 3 - (calm.matches ? 0 : Math.abs(Math.sin(clock * 6 + e.rhythm * 9)) * 2.5));
   if (e.burnLeft > 0) put(sprite('burning', 6, (g) => { ink(g, shape([-2.4, 4], [-3.8, 0.4, -1.4, -1.6], [-0.8, -0.2], [0.4, -5], [1.4, -1], [4, 0.6, 2.4, 4]), '#ff7a1e', 0.5, '#8a2410'); g.fillStyle = '#ffe27a'; g.fill(shape([-1.2, 4], [-1.6, 1.6, 0.2, -1], [2, 1.6, 1.2, 4])); }), x + size * 0.3, middle - size * 0.3, 0, size * (0.3 + (calm.matches ? 0 : Math.sin(clock * 14 + e.sx) * 0.04)));
-  if (e.brittleLeft > 0) { ctx.strokeStyle = '#d9a8ff'; ctx.lineWidth = 0.6; ctx.stroke(ellipse(x, middle, size * 1.3, size * 1.6)); }
-  if (e.marked > 0 && e.gild > 0) put(sprite('cursed', 5, cursed), x, y - size * 3.6 - 3 + (calm.matches ? 0 : Math.sin(clock * 5 + e.rhythm * 9) * 0.8), 0, Math.max(0.8, size * 0.28));
-  else if (e.marked > 0) put(sprite('aim', 7, (g) => { // the Spotters show whom to hit
-    for (const [w, c] of [[2, INK], [1, '#ff4a3a']]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(ellipse(0, 0, 4.4)); for (const a of [0, 1.571, 3.142, 4.712]) line(g, [[Math.cos(a) * 3, Math.sin(a) * 3], [Math.cos(a) * 6, Math.sin(a) * 6]], w, c); }
-  }), x, middle, calm.matches ? 0 : clock * 1.2, Math.max(0.7, size * 0.24));
-  if (e.stun > 0) { // stars around the head
-    ctx.fillStyle = '#ffe27a';
-    for (let i = 0; i < 3; i++) ctx.fillRect(x + Math.cos(clock * 6 + i * 2.09) * size * 1.1 - 0.5, y - size * 3.6 + Math.sin(clock * 6 + i * 2.09) * size * 0.4 - 0.5, 1, 1);
+  if (e.brittleLeft > 0) mark('cracked', 7, cracked, cx, middle, over);
+  if (e.marked > 0 && e.gild > 0) put(sprite('cursed', 5, cursed), x, top - 3 + (calm.matches ? 0 : Math.sin(clock * 5 + e.rhythm * 9) * 0.8), 0, Math.max(0.8, size * 0.28));
+  else if (e.marked > 0) mark('clawed', 7, clawed, cx, middle, over);
+  if (e.stun > 0) for (let i = 0; i < 3; i++) { // stars around the head
+    const a = (calm.matches ? 0.5 : clock * 5) + i * 2.09;
+    mark('star', 4, star, x + Math.cos(a) * size * 1.3, top - flies + Math.sin(a) * size * 0.45, Math.min(1.4, size * 0.2));
   }
   if ((size > 4 || heals) && e.hp < e.maxHp) bar(x, y - size * (e.def.rouses ? 9.2 : 4.4) - 2, size * 2, // over the antlers
     e.hp / e.maxHp);
@@ -1576,7 +1667,7 @@ function drawShots() {
     ctx.fill(ellipse(x, r.y + 20 + (r.to.y - r.y - 20) * p, 3, 3 * FLAT));
     ctx.fillStyle = 'rgba(255,150,40,.35)';
     for (const back of [0.05, 0.1]) { const q = Math.max(0, p - back); circle(r.x + (r.to.x - r.x) * q, r.y + (r.to.y - 5 - r.y) * q - Math.sin(Math.PI * q) * 34, 3.4 - back * 14); ctx.fill(); }
-    put(sprite('rock', 6, (g) => { ink(g, shape([-3.4, -0.6], [-1.6, -3.4], [1.8, -3.2], [3.6, 0.2], [1.6, 3.2], [-2.2, 3]), '#ffb545', 0.8); ink(g, shape([-1.2, -0.4], [0.6, -1.8], [1.4, 0.6], [-0.4, 1.4]), INK, 0); }), x, y, calm.matches ? 0 : r.t * 9);
+    put(sprite('rock', 6, hurled), x, y, calm.matches ? 0 : r.t * 9);
   }
   for (const [form, color, width, long] of [[undefined, '#ffeccb', 0.6, 4], ['torch', '#ffa02e', 0.9, 5], ['marksmen', '#bfe9ff', 0.9, 11]]) {
     ctx.strokeStyle = color;
@@ -1619,7 +1710,10 @@ function drawRiders(dt) { // a dragon along the road it burns, wings beating
     const turn = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
     aloft('flier', 44, flier, beatNow(), x, y - 8, turn, x + 9, y + 14);
     const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
-    if (o.t > 0 && o.t < o.life - 0.12) for (let j = 0; j < 3; j++) { const d = 30 + j * 5; puff(j ? 'fire' : 'flash', x + ux * d + between(-3, 3), y - 8 + uy * d + between(-3, 3), 3 + j * 1.6, between(0.2, 0.35), { vx: ux * 90, vy: uy * 90 }); }
+    if (o.t > 0 && o.t < o.life - 0.12) for (const [side, far, size] of [[-0.24, 25, 0.95], [0.24, 25, 0.95], [0, 24, 1.5]]) { // its breath
+      const [at, beat] = [turn + side, calm.matches ? 0 : Math.floor(clock * 16 + side * 9 + 3) % 3];
+      put(sprite(`flame0${beat}`, 23, (g) => flame(g, 0, beat)), x + Math.cos(at) * far, y - 8 + Math.sin(at) * far, at + 1.571, size);
+    }
   }
   riders = riders.filter((o) => o.t < o.life + 0.6);
 }
@@ -1839,11 +1933,7 @@ function drawTarget() {
   }
   if ((thorns || men) && !at) { outline(new Path2D(`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`), '#ff5a46'); return; } // not there
   if (men) drawFlag(at);
-  const ring = ellipse(x, y, radius + beat);
-  ctx.fillStyle = 'rgba(255,201,60,.22)';
-  ctx.fill(ring);
-  outline(ring, '#ffd23a');
-  outline(new Path2D(`M${x - 5} ${y}h10M${x} ${y - 5}v10`), '#fff3e0');
+  put(sprite(`aim${armed.power}${radius}`, radius + 4, (g) => aim(g, radius, powerColor(armed.power))), x, y, 0, 1 + beat / radius);
 }
 
 // On screens of an unusual shape the map sinks into the dark at its edges.
@@ -1907,6 +1997,7 @@ let smote = false;
 try { guiding = localStorage.getItem(GUIDE_KEY) !== '2'; } catch { /* storage blocked: guide shows every time */ }
 
 function endGuide() {
+  if (!guiding) return; // asked for every frame
   guiding = false;
   try { localStorage.setItem(GUIDE_KEY, '2'); } catch { /* shows again next time */ }
 }
@@ -1993,7 +2084,7 @@ function kindIcon(kind, level, form, size = 40) {
   if (TRAPS[kind]) return icon(size, KINDS[kind].radius + 1.5, (g) => TRAPS[form ?? kind](g, level));
   if (RELICS[kind]) return icon(40, 19, (g) => { g.translate(0, 6); RELICS[kind](g, true); });
   if (BUILDINGS[kind]) return tallIcon(size, 15.5, 4, (g) => BUILDINGS[form ?? kind](g, level));
-  return icon(size, 6.2, (g) => { for (const [x, y] of [[-3.4, 2.6], [1, 5.4]]) { g.save(); g.translate(x, y); archer(g, level, form); g.restore(); } });
+  return icon(size, 9.4, (g) => { for (const [x, y] of [[-3.8, 5], [0.8, 7.8]]) { g.save(); g.translate(x, y); archer(g, level, form); g.restore(); } });
 }
 function manIcon(type, size) { // a soldier as he stands, cut out of the sheet
   return icon(size, 12, (g) => {
@@ -2477,7 +2568,7 @@ function newRun(hard = false) {
 function freshField() {
   [puffs, bits, rings, arrows, flashes, ice, words, riders] = [[], [], [], [], [], [], [], []];
   stains.width = stains.width; // wipes it
-  marks = []; booms = []; wrecks = [];
+  marks = []; booms = []; wrecks = []; sprouts = []; ghosts = []; lances = [];
   infoSeen = 0;
   look({ ...eye, z: 1 });
   [moment, met, people, dawn, lastFall] = [null, new Set(), [], 0, CORES[0]];

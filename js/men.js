@@ -2,14 +2,14 @@
 import { ellipse, shape } from './paint.js';
 
 const [SHADE, MAIN, ACCENT, DARK] = [0, 1, 2, 3];
-export const MEN_REACH = { footman: 4.1, shield: 4.1, hunter: 5.3, bones: 3.9, plagued: 3.9, giant: 4.6, titan: 4.6, ranger: 4.1, crossbow: 4.1, dog: 4.1, warhound: 4.4, beastman: 5, piglet: 3.6, brawler: 4.3, slayer: 6, maiden: 4.6, drunkard: 5.4, ghost: 4.6, knight: 6.3 }; // half a frame, in body radii
+export const MEN_REACH = { footman: 4.1, shield: 4.1, hunter: 4.8, bones: 3.9, plagued: 3.9, giant: 4.6, titan: 4.6, ranger: 4.1, crossbow: 4.1, dog: 4.1, warhound: 4.4, beastman: 5.9, piglet: 3.6, brawler: 4.3, slayer: 6, maiden: 4.6, drunkard: 5.4, ghost: 4.6, knight: 6.3 }; // half a frame, in body radii
 // The blue of the town for soldiers, bone and a pale light for the risen.
 export const MEN_COLORS = {
-  footman: ['#2b57ad', '#4b8cf2', '#eef2f8'], shield: ['#27478c', '#3f74d6', '#ffd257'], hunter: ['#1d2c57', '#3a56a6', '#f4f0e4'],
-  bones: ['#a8977c', '#f6efdc', '#7df5c2'], plagued: ['#87905a', '#e9e9bd', '#b9ff4d'], giant: ['#a8977c', '#f6efdc', '#7df5c2'],
-  titan: ['#77705f', '#aba38c', '#8fc22a'], ranger: ['#2a5b3c', '#4fae5c', '#f3e6c8'], crossbow: ['#a8501e', '#4b7fe0', '#e3e8f0'],
+  footman: ['#2b57ad', '#4b8cf2', '#eef2f8'], shield: ['#27478c', '#3f74d6', '#ffd257'], hunter: ['#182447', '#34508f', '#e0ae68'],
+  bones: ['#7d8ba6', '#fbf5e6', '#4b8cf2'], plagued: ['#6f7450', '#efecc9', '#a4dc3c'], giant: ['#a8977c', '#f6efdc', '#7df5c2'],
+  titan: ['#6f675a', '#aca491', '#7fb02a'], ranger: ['#2a5b3c', '#4fae5c', '#f3e6c8'], crossbow: ['#a8501e', '#4b7fe0', '#e3e8f0'],
   dog: ['#6e4428', '#b8783e', '#f6ead0'], warhound: ['#3a4152', '#7c879c', '#ffc93c'], beastman: ['#7a4a2a', '#4b8cf2', '#f0d9a8'], piglet: ['#c9567e', '#ff9ec0', '#ffe3ee'],
-  brawler: ['#7a4426', '#e0913c', '#fbe6c4'], slayer: ['#3a2140', '#7b3f86', '#f3eee6'], maiden: ['#9a2438', '#e8455a', '#ffd257'], drunkard: ['#7a4426', '#4a9a5c', '#f7cfa0'], ghost: ['#3f9dbd', '#a6e8f7', '#ffffff'], knight: ['#243f8f', '#4b8cf2', '#fbf3df'],
+  brawler: ['#7a4426', '#e0913c', '#fbe6c4'], slayer: ['#3a2140', '#7b3f86', '#f3eee6'], maiden: ['#b07a2c', '#fbf6ea', '#ffc93c'], drunkard: ['#7a3f22', '#f4b98c', '#efe3c8'], ghost: ['#3f9dbd', '#a6e8f7', '#ffffff'], knight: ['#243f8f', '#4b8cf2', '#fbf3df'],
 };
 
 /** How they look alive and dead, like BODY and DEAD in creatures.js, which lends its brushes. */
@@ -17,44 +17,47 @@ export const paintMen = ({ strip, fang, leg, moved }) => {
 const body = {
   dog: (pose) => hunting(pose),
   warhound: (pose) => hunting(pose, true),
-  // The master holds the leash, the dog pulls ahead of him.
+  // The beast master: a wolf's hide on his back, its jaws over his brow. The hound pulls ahead of him on a leash.
   beastman(pose) {
     const y = -1.35 - pose.lift * 0.5;
     const blow = Math.max(0, pose.reach);
-    const [hx, hy] = pose.raised ? [-0.7, y - 1.9] : [-0.9 + blow * 1.6, y - 0.4 - blow * 0.9];
-    const at = blade(hx - 0.9, hy, pose.raised ? -1.9 : blow ? -0.25 : -2.35);
+    const [hx, hy] = pose.raised ? [-0.75, y - 2.2] : [-0.95 + blow * 1.9, y - 0.35 - blow * 0.7];
+    const at = blade(hx - 2.35, hy, pose.raised ? -1.9 : blow ? -0.25 : -2.35);
     return [
+      ...moved(hunting(pose, false, SHADE), 2.15, 0),
       ...moved([
         [boot(0.2, y, -pose.step), SHADE], [boot(-0.2, y, pose.step), SHADE],
-        [shape([-0.75, y + 0.4], [-0.85, y - 1], [0, y - 1.35], [0.75, y - 1], [0.65, y + 0.4], [0, y + 0.65]), MAIN],
-        [shape([-1.15, y - 0.5], [-1.2, y - 1.35, -0.3, y - 1.4], [0.9, y - 1.4, 1, y - 0.7], [0.5, y - 0.95], [0.1, y - 0.6], [-0.4, y - 0.9], [-0.7, y - 0.45]), SHADE], // furs on his shoulders
-        [shape([-0.55, y - 1.1], [-0.65, y - 2.1], [0.8, y - 2.1], [0.75, y - 1.25], [0.3, y - 0.95]), ACCENT],
-        [shape([0.3, y - 1.8], [0.75, y - 1.75], [0.5, y - 1.5]), DARK, 0],
-        [shape([-0.95, y - 1.75], [-1.15, y - 3.1], [-0.55, y - 2.7], [0.35, y - 2.85], [0.75, y - 3.2], [0.95, y - 1.95], [0.1, y - 2.15]), MAIN], // a hood with ears
-      ], -1.1, 0),
-      [shape(at(-0.6, -0.1), at(1.5, -0.12), at(1.4, -0.75), at(2.3, -0.6), at(2.45, 0), at(1.6, 0.14), at(-0.6, 0.1)), ACCENT, 0.3],
-      [strip([-1.5, y - 0.9, 0.24], [hx - 0.9, hy, 0.2]), MAIN],
-      [strip([-0.6, y - 0.5, 0.06], [0.7, y + 0.1, 0.05], [1.5, y + 0.25, 0.06]), DARK, 0],
-      ...moved(hunting(pose, false, SHADE), 1.35, 0).map(([path, color, ...rest]) => [path, color, ...rest]),
+        [shape([-0.5, y - 1.3], [-1.35, y - 0.6], [-1.15, y - 0.2], [-1.5, y + 0.35 + pose.lift], [-0.9, y + 0.3], [-0.75, y + 0.8 + pose.lift], [-0.2, y + 0.3], [0.2, y - 1.2]), SHADE], // the hide
+        [shape([-0.6, y + 0.4], [-0.65, y - 1], [0, y - 1.35], [0.75, y - 1], [0.7, y + 0.4], [0.05, y + 0.7]), MAIN], [shape([-0.62, y - 0.1], [0.72, y - 0.1], [0.7, y + 0.14], [-0.62, y + 0.14]), DARK, 0],
+        [strip([0.4, y - 0.85, 0.22], [1.3, y - 0.75, 0.2]), MAIN],
+        [shape([-0.4, y - 0.95], [-0.45, y - 2.1], [0.8, y - 2.1], [1.05, y - 1.6], [0.8, y - 1.05]), ACCENT], [ellipse(0.62, y - 1.62, 0.09, 0.13), DARK, 0],
+        [shape([-0.1, y - 1.45], [0.4, y - 1.35], [1.05, y - 1.42], [0.95, y - 0.95], [0.6, y - 0.6], [0.1, y - 0.8]), SHADE, 0.5], // his beard
+        ...[0.45, 0.85, 1.25].map((x) => [shape([x - 0.16, y - 2.15], [x + 0.16, y - 2.15], [x + 0.02, y - 1.72]), ACCENT, 0.5]),
+        [shape([-0.35, y - 0.9], [-1.05, y - 1.1], [-1.15, y - 2.2], [-0.85, y - 2.65], [-0.95, y - 3.4], [-0.3, y - 2.95], [0.05, y - 3.35], [0.35, y - 2.75], [1.45, y - 2.55], [1.6, y - 2.25], [1.4, y - 2], [0.2, y - 2.05], [-0.3, y - 1.75]), SHADE], // the wolf's head
+        [shape([0.3, y - 2.6], [0.72, y - 2.48], [0.42, y - 2.35]), ACCENT, 0], [ellipse(1.5, y - 2.42, 0.13), DARK, 0],
+      ], -2.35, 0),
+      [strip([-1.1, y - 0.75, 0.09], [2.95 + blow * 0.7, -2.4 - pose.lift, 0.09]), ACCENT, 0.7], // the leash
+      [shape(at(-0.7, -0.13), at(1.5, -0.13), at(1.35, -0.8), at(2.3, -0.65), at(2.5, 0), at(1.6, 0.16), at(-0.7, 0.13)), ACCENT, 0.5],
+      [strip([-2.85, y - 0.9, 0.26], [(hx - 5.6) / 2 - 0.1, (hy + y - 0.7) / 2, 0.22], [hx - 2.35, hy, 0.24]), MAIN],
     ];
   },
-  // From the tavern: a chest like a door on short legs, a flat cap, sleeves rolled up and a stool to hit with.
+  // From the tavern: bald, a moustache wider than his head, sleeves rolled up and a stool held by one leg.
   brawler({ step, lift, reach, raised }) {
     const y = -1.15 - lift * 0.6;
     const blow = Math.max(0, reach);
-    const [hx, hy] = raised ? [0.2, y - 2.6] : blow ? [0.7 + blow * 0.9, y - 0.9] : [-0.2, y - 0.9];
-    const at = blade(hx, hy, raised ? -2 : blow ? -1.9 + blow * 1.7 : -2.65); // over his shoulder while he walks
+    const [hx, hy, ex, ey] = raised ? [-0.55, y - 2.9, -1.35, y - 1.9] : blow ? [1.75, y - 0.45, 0.4, y - 0.45] : [-1.45, y - 0.1, -1.5, y - 0.8];
+    const at = blade(hx, hy, raised ? -1.75 : blow ? 0.05 : -2.3);
     return [
-      [boot(0.3, y, -step), SHADE], [boot(-0.35, y, step), SHADE],
-      [strip([0.6, y - 1.1, 0.28], [1.1, y - 0.7, 0.26], [hx + 0.2, hy + 0.1, 0.24]), ACCENT],
-      [shape([-0.85, y + 0.35], [-1.35, y - 1.2, -0.7, y - 1.6], [0.7, y - 1.6], [1.25, y - 1.1, 0.85, y + 0.35], [0, y + 0.55]), MAIN],
-      [shape([-0.1, y - 1], [0.8, y - 0.95], [0.85, y + 0.3], [0.7, y + 0.95], [-0.2, y + 0.8]), ACCENT], // the apron
-      [shape([-0.35, y - 1.35], [-0.4, y - 2.2], [0.75, y - 2.2], [1, y - 1.75], [0.7, y - 1.25]), ACCENT],
-      [shape([0.05, y - 1.55], [0.95, y - 1.7], [1.05, y - 1.4], [0.5, y - 1.1]), SHADE, 0.16], [ellipse(0.55, y - 1.85, 0.1, 0.13), DARK, 0], // moustache and an eye
-      [shape([-0.65, y - 2], [-0.8, y - 2.75, 0.2, y - 2.65], [1, y - 2.45], [1.4, y - 2.1], [0.4, y - 2.15]), SHADE], // the cap
-      ...[[1.7, -0.75], [1.9, 0], [1.7, 0.75]].map(([d, n]) => [strip([...at(1, n * 0.5), 0.1], [...at(d + 0.55, n), 0.1]), SHADE, 0.2]),
-      [shape(at(0.75, -0.95), at(1.2, -0.95), at(1.2, 0.95), at(0.75, 0.95)), MAIN, 0.4],
-      [strip([-0.85, y - 1.15, 0.3], [-1.15, y - 0.45, 0.27], raised ? [-0.6, y - 0.3, 0.28] : [-0.55 - blow * 0.3, y - 0.1, 0.3]), ACCENT],
+      [boot(0.35, y, -step), SHADE], [boot(-0.4, y, step), SHADE],
+      [strip([0.75, y - 1.1, 0.3], [1.35, y - 0.65, 0.27], [1.6 - blow * 0.6, y - 1.05, 0.27]), ACCENT],
+      [shape([-0.8, y + 0.35], [-1.3, y - 0.7], [-1.15, y - 1.4], [-0.4, y - 1.65], [0.7, y - 1.6], [1.25, y - 1.1], [0.95, y + 0.3], [0.1, y + 0.6]), MAIN],
+      [shape([-0.82, y - 0.05], [1, y - 0.1], [0.95, y + 0.22], [-0.8, y + 0.28]), DARK, 0], [shape([0.35, y - 0.12], [0.78, y - 0.13], [0.76, y + 0.27], [0.36, y + 0.29]), ACCENT, 0],
+      [shape([-0.3, y - 1.3], [-0.45, y - 2.4], [-0.1, y - 2.85], [0.6, y - 2.85], [0.95, y - 2.4], [1.3, y - 1.95], [0.95, y - 1.75], [0.9, y - 1.15], [0.3, y - 0.95]), ACCENT], // bald, a jaw like a box
+      [shape([-0.32, y - 1.75], [-0.5, y - 2.15], [-0.15, y - 2.15], [-0.05, y - 1.8]), ACCENT, 0.4], [strip([0.35, y - 2.4, 0.08], [0.95, y - 2.25, 0.08]), DARK, 0], [ellipse(0.68, y - 2.12, 0.09, 0.11), DARK, 0],
+      [shape([0.55, y - 1.85], [1.15, y - 1.85], [1.55, y - 1.65], [1.95, y - 2.05], [1.85, y - 1.35], [1.25, y - 1.2], [0.75, y - 1.45], [0.3, y - 1.15], [-0.2, y - 1.3], [-0.1, y - 1.75], [0.2, y - 1.6]), SHADE, 0.6], // the moustache
+      ...[-1, 1].map((n) => [strip([...at(1.55, n * 0.6), 0.13], [...at(0.05, n * 1), 0.11]), SHADE, 0.5]), // a stool: three legs and a seat
+      [strip([...at(-0.45, 0), 0.12], [...at(1.6, 0), 0.14]), SHADE, 0.5], [shape(at(1.5, -1.05), at(1.95, -0.95), at(1.95, 0.95), at(1.5, 1.05)), MAIN, 0.7],
+      [strip([hx, hy, 0.29], [ex + (hx - ex) * 0.2, ey + (hy - ey) * 0.2, 0.3]), ACCENT], [strip([-0.75, y - 1.2, 0.38], [ex, ey, 0.37]), MAIN], // the sleeve ends at the elbow
     ];
   },
   // The old demon hunter: a beard to the belt, a horned skull on the shoulder and a scythe that takes two hands.
@@ -77,43 +80,57 @@ const body = {
       [strip([-0.55, y - 0.85, 0.26], [0, y - 0.3, 0.22], [hx, hy, 0.24]), MAIN],
     ];
   },
-  // The shield maiden: wings on her helmet, a braid behind her and a round shield as wide as she is tall.
+  // The shield maiden: wings on her helmet, a braid to her knees and a round shield. White and gold, as no devil is.
   maiden({ step, lift, reach, raised }) {
-    const y = -1.4 - lift * 0.5;
+    const y = -1.45 - lift * 0.5;
     const blow = Math.max(0, reach);
-    const out = blow * 0.5;
-    const [hx, hy] = raised ? [-0.9, y - 2] : [-0.7 + blow * 2, y - 1.15 - blow * 0.2];
-    const at = blade(hx, hy, raised ? -2 : -2.1 + blow * 2.1);
+    const out = blow * 0.4;
+    const [hx, hy] = raised ? [-0.95, y - 2] : [-0.95 + blow * 2.3, y - 0.75 - blow * 0.35];
+    const at = blade(hx, hy, raised ? -2 : -2.2 + blow * 2.2);
+    const w = lift * 1.2 + step * 0.15;
+    const steel = [[shape(at(0.35, -0.17), at(2.1, -0.2), at(2.6, 0), at(2.1, 0.2), at(0.35, 0.17)), MAIN, 0.4], [strip([...at(0.35, -0.45), 0.11], [...at(0.35, 0.45), 0.11]), ACCENT, 0.4]];
     return [
-      [strip([-0.45, y - 1.7, 0.24], [-1.35, y - 1.2 - lift, 0.22], [-1.65, y - 0.2 - lift, 0.16], [-1.45, y + 0.3, 0.06]), ACCENT, 0.6],
+      ...(raised ? [] : steel),
       [boot(0.2, y, -step), SHADE], [boot(-0.25, y, step), SHADE],
-      [shape([-0.65, y - 1], [-0.95, y + 0.65], [-0.3, y + 0.5], [0.1, y + 0.8], [0.8, y + 0.55], [0.6, y - 1], [0, y - 1.3]), MAIN],
-      [shape(at(0.35, -0.15), at(2.1, -0.17), at(2.5, 0), at(2.1, 0.17), at(0.35, 0.15)), ACCENT, 0.3], [strip([...at(0.35, -0.42), 0.1], [...at(0.35, 0.42), 0.1]), DARK, 0],
-      [shape([-0.45, y - 1.05], [-0.55, y - 2.2], [0.85, y - 2.2], [0.8, y - 1.25], [0.35, y - 0.95]), ACCENT], [ellipse(0.5, y - 1.7, 0.1, 0.16), DARK, 0],
-      [shape([-0.75, y - 1.6], [-0.85, y - 2.75, 0.2, y - 2.8], [1.05, y - 2.75, 1, y - 1.95], [0.55, y - 2.05], [0.1, y - 1.95], [-0.2, y - 1.3]), MAIN],
-      [shape([-0.35, y - 2.1], [-1, y - 2.5], [-1.5, y - 3.5], [-0.85, y - 3.2], [-0.6, y - 3.6], [-0.3, y - 3], [0.05, y - 2.35]), ACCENT, 0.5],
-      [ellipse(0.75 + out, y - 0.3, 1.05, 1.3), SHADE], [ellipse(0.82 + out, y - 0.3, 0.78, 1), MAIN, 0], [shape([0.8 + out, y - 1.05], [1.08 + out, y - 0.5], [1.5 + out, y - 0.3], [1.08 + out, y - 0.1], [0.8 + out, y + 0.45], [0.56 + out, y - 0.1], [0.2 + out, y - 0.3], [0.56 + out, y - 0.5]), ACCENT, 0.2],
-      [strip([-0.5, y - 0.95, 0.24], [(hx - 0.6) / 2 - 0.3, y - 0.6, 0.2], [hx, hy, 0.22]), MAIN],
+      [shape([-0.6, y - 1], [-1.05, y + 0.6], [-0.55, y + 0.5], [-0.2, y + 0.85], [0.25, y + 0.5], [0.85, y + 0.6], [0.6, y - 1], [0, y - 1.3]), MAIN],
+      [shape([-0.75, y - 0.2], [0.68, y - 0.2], [0.72, y + 0.05], [-0.82, y + 0.05]), ACCENT, 0],
+      [shape([-0.35, y - 1], [-0.45, y - 2.1], [0.8, y - 2.15], [1.05, y - 1.65], [0.75, y - 1.1], [0.3, y - 0.95]), MAIN], [ellipse(0.55, y - 1.72, 0.1, 0.17), DARK, 0], [strip([0.55, y - 1.28, 0.045], [0.82, y - 1.34, 0.045]), DARK, 0],
+      [shape([-0.2, y - 2.1], [-0.05, y - 1.2, -0.6, y - 0.9], [-1.1, y - 0.5, -1.05 - w, y + 0.3], [-1, y + 0.75, -1.5 - w, y + 1.05], [-1.75 - w, y + 0.4], [-1.75, y - 0.7, -1.15, y - 1.2], [-0.95, y - 1.6, -0.85, y - 2.1]), ACCENT], // the braid
+      ...[[-0.85, y - 1.15, 0.5], [-1.25, y - 0.55, 0.3], [-1.4 - w * 0.6, y + 0.1, 0.1]].map(([x, v, d]) => [strip([x - 0.3, v - d * 0.3, 0.05], [x + 0.02, v + 0.16, 0.06], [x + 0.3, v - 0.1, 0.05]), SHADE, 0]),
+      [shape([-0.85, y - 1.75], [-0.9, y - 2.75, 0.05, y - 2.85], [0.95, y - 2.8, 1.05, y - 2.05], [0.62, y - 1.95], [0.5, y - 2.1], [-0.2, y - 2]), ACCENT],
+      [shape([0.15, y - 2.15], [-0.35, y - 2.75], [-0.7, y - 3.7], [-0.95, y - 3.25], [-1.35, y - 3.55], [-1.35, y - 2.95], [-1.8, y - 2.95], [-1.15, y - 2.2], [-0.45, y - 1.95]), MAIN], // a wing
+      [strip([-0.2, y - 2.3, 0.04], [-0.95, y - 3.05, 0.04]), SHADE, 0], [strip([-0.4, y - 2.15, 0.04], [-1.2, y - 2.7, 0.04]), SHADE, 0],
+      [ellipse(0.95 + out, y + 0.2, 1, 1.12), SHADE], [ellipse(1.02 + out, y + 0.2, 0.76, 0.87), ACCENT, 0], [ellipse(1.06 + out, y + 0.2, 0.3, 0.35), MAIN, 0.4],
+      ...(raised ? steel : []), [strip([-0.5, y - 0.95, 0.25], [(hx - 0.6) / 2 - 0.35, y - 0.6, 0.22], [hx, hy, 0.23]), MAIN],
     ];
   },
-  // The drunken giant: mostly belly, his small head low between the shoulders, a barrel over it before he throws.
+  // The drunken giant: a belly over his belt, a pelt over one shoulder, a beard like a bush. The barrel rides on his shoulder and he leans to stay under it.
   drunkard({ step, lift, reach, raised }) {
     const y = -1.25 - lift * 0.4;
     const blow = Math.max(0, reach);
-    const up = raised || reach < -0.2;
-    const [bx, by] = up ? [0.2, y - 4.1] : [1.9 + blow * 0.8, y - 0.9 + blow * 0.5];
+    const lean = 0.1 + step * 0.1;
+    const p = (...q) => q.map((n, i) => (i % 2 ? y + n : n - q[i + 1] * lean)); // leans from the hips
+    const [bx, by] = raised ? p(0.3, -4.6) : blow ? [2.7, y - 0.9] : p(-1.35, -3.35);
     const stump = (x, s, c) => [shape([x - 0.5, y - 0.1], [x + 0.55, y - 0.1], [x + s * 0.4 + 0.45, -0.4], [x + s * 0.4 + 0.85, 0], [x + s * 0.4 - 0.55, 0], [x + s * 0.4 - 0.45, -0.5]), c];
-    return [
-      stump(0.5, -step, SHADE), stump(-0.55, step, SHADE),
-      [strip([1, y - 1.9, 0.4], up ? [1.75, y - 2.8, 0.36] : [1.7, y - 1.4, 0.36], [bx + (up ? 0.75 : 0), by + (up ? 0.3 : 0), 0.34]), ACCENT],
-      [shape([-1.35, y + 0.2], [-2, y - 1.6, -1, y - 2.5], [0.2, y - 2.9, 1, y - 2.4], [2, y - 1.5, 1.5, y - 0.1], [0.9, y + 0.6, 0, y + 0.55], [-0.9, y + 0.55, -1.35, y + 0.2]), MAIN],
-      [shape([-0.15, y - 0.75], [0.6, y - 1.3, 1.45, y - 0.95], [1.65, y - 0.2, 1.2, y + 0.2], [0.5, y + 0.5, -0.1, y + 0.2], [-0.35, y - 0.3, -0.15, y - 0.75]), ACCENT, 0.4], [ellipse(0.85, y - 0.25, 0.1, 0.14), DARK, 0], // the shirt never reached that far
-      [shape([-0.1, y - 1.9], [-0.15, y - 3, 0.55, y - 3], [1.45, y - 3, 1.35, y - 2.1], [1, y - 1.7, 0.4, y - 1.65]), ACCENT],
-      [shape([0.05, y - 2.15], [0.8, y - 2.3], [1.55, y - 2.2], [1.45, y - 1.55], [0.8, y - 1.15], [0.2, y - 1.45]), SHADE, 0.3], [shape([1.05, y - 2.6], [1.9, y - 2.75, 1.85, y - 2.25], [1.5, y - 2, 1.05, y - 2.2]), ACCENT, 0.4], [strip([0.7, y - 2.55, 0.06], [1.02, y - 2.6, 0.06]), DARK, 0], // beard, swollen nose, one eye shut
-      [shape([-0.25, y - 2.5], [-0.35, y - 3.35, 0.5, y - 3.3], [1.2, y - 3.3, 1.2, y - 2.85], [0.4, y - 2.85]), SHADE, 0.3],
+    const [sx, sy] = p(-1.15, -1.95);
+    const barrel = [
       [shape([bx - 1.05, by - 0.75], [bx, by - 1.05, bx + 1.05, by - 0.75], [bx + 1.35, by, bx + 1.05, by + 0.75], [bx, by + 1.05, bx - 1.05, by + 0.75], [bx - 1.35, by, bx - 1.05, by - 0.75]), SHADE],
       ...[-0.5, 0.5].map((d) => [strip([bx + d, by - 0.85, 0.12], [bx + d * 1.25, by, 0.12], [bx + d, by + 0.85, 0.12]), ACCENT, 0]),
-      [strip([-1.05, y - 1.9, 0.44], up ? [-1.5, y - 2.8, 0.38] : [-1.5, y - 0.9, 0.4], up ? [bx - 0.9, by + 0.3, 0.34] : [bx - 1.1, by + 0.25, 0.34]), ACCENT],
+    ];
+    return [
+      stump(0.55, -step, SHADE), stump(-0.6, step, SHADE), ...(blow || raised ? [] : barrel),
+      raised ? [strip([...p(1, -1.9), 0.42], [...p(1.9, -2.9), 0.36], [bx + 0.95, by + 0.45, 0.34]), MAIN] : [strip([...p(1, -1.8), 0.42], [...p(1.9, -1.1), 0.36], [2.1 + blow * 0.5, y - 0.4 + step * 0.15, 0.36]), MAIN],
+      [shape(p(-1.3, 0.2), p(-1.75, -1.2), p(-1.6, -2.1), p(-0.7, -2.65), p(0.9, -2.5), p(1.45, -1.7), p(2.15, -1, 1.95, -0.1), p(1.4, 0.6, 0, 0.5)), MAIN], [shape(p(1.35, -0.3), p(1.55, -0.42), p(1.58, -0.18)), DARK, 0],
+      [shape([-1.4, y - 0.05], [0.2, y + 0.35], [1.75, y + 0.1], [1.5, y + 0.85], [0.95, y + 0.6], [0.5, y + 0.95], [0, y + 0.6], [-0.5, y + 0.95], [-0.9, y + 0.55], [-1.45, y + 0.75]), SHADE], // a hide around his hips
+      [shape(p(-1.75, -1.6), p(-1.5, -2.35), p(-0.5, -2.8), p(0.35, -2.5), p(0.3, -1.6), p(0.65, -1.45), p(0.45, -0.95), p(0.9, -0.7), p(0.5, -0.35), p(0.75, 0.1), p(-0.1, 0), p(-0.45, 0.3), p(-0.8, -0.1), p(-1.4, 0.1), p(-1.35, -0.6), p(-1.75, -0.8)), ACCENT], // the pelt
+      [shape(p(0.15, -1.9), p(0, -2.9), p(0.5, -3.4), p(1.3, -3.35), p(1.75, -2.8), p(1.7, -2.1), p(1, -1.7)), MAIN],
+      [shape(p(0.1, -2.2), p(-0.45, -2.5), p(-0.25, -2.95), p(-0.4, -3.4), p(0.15, -3.4), p(0.35, -3.85), p(0.8, -3.5), p(1.3, -3.7), p(1.4, -3.25), p(0.75, -3.1), p(0.5, -2.6)), SHADE, 0.6],
+      [strip([...p(0.8, -2.75), 0.06], [...p(1.15, -2.7), 0.06]), DARK, 0], [strip([...p(1.4, -3), 0.07], [...p(1.75, -2.85), 0.07]), DARK, 0], [ellipse(...p(1.62, -2.7), 0.09, 0.12), DARK, 0],
+      [shape(p(0.3, -2.35), p(1, -2.45), p(2.05, -2.25), p(2.45, -1.75), p(2.05, -1.7), p(2.2, -1.1), p(1.65, -1.3), p(1.4, -0.65), p(1.05, -1.15), p(0.55, -0.8), p(0.5, -1.35), p(0.05, -1.3), p(0.25, -1.8)), SHADE, 0.7], // the beard
+      [shape(p(1, -1.95), p(1.75, -2), p(1.5, -1.6)), DARK, 0], [shape(p(1.15, -1.96), p(1.35, -1.97), p(1.27, -1.78)), ACCENT, 0], // a grin with one tooth
+      [shape(p(1.2, -2.65), p(2.1, -2.85, 2.15, -2.35), p(1.8, -2.05, 1.2, -2.25)), MAIN, 0.6],
+      ...(blow || raised ? barrel : []),
+      [strip([sx, sy, 0.46], ...(raised ? [[...p(-1.75, -3), 0.4], [bx - 0.95, by + 0.45, 0.35]] : blow ? [[0.2, y - 0.9, 0.42], [bx - 1, by + 0.45, 0.36]] : [[...p(-2.35, -2.3), 0.4], [bx - 0.75, by + 0.35, 0.35]])), MAIN],
     ];
   },
   // One of the fallen: helmet, sword and shoulders as they were, below the belt only mist.
@@ -121,8 +138,8 @@ const body = {
     const y = -1.9 - lift * 0.4;
     const w = step * 0.25;
     const blow = Math.max(0, reach);
-    const [hx, hy] = raised ? [-0.6, y - 1.9] : [0.55 + blow * 1.1, y - 0.6];
-    const at = blade(hx, hy, raised ? -2.1 : -1.5 + blow * 1.5);
+    const [hx, hy] = raised ? [-0.6, y - 1.9] : [1.35 + blow * 0.3, y - 0.45];
+    const at = blade(hx, hy, raised ? -2.1 : -1.2 + blow * 1.2); // clear of his face
     return [
       [shape([-0.8, y - 1.1], [-1.1, y + 0.2, -1.7, y + 0.6 + w], [-1.2, y + 0.75], [-2.4, y + 1.55 - w], [-1.2, y + 1.35], [-1.6, y + 1.9], [-0.1, y + 1.3], [0.8, y + 0.4, 0.8, y - 1], [0, y - 1.45]), MAIN],
       [shape([0.1, y - 0.9], [0.65, y - 0.9], [0.45, y + 0.35], [-0.2, y + 1], [0.1, y + 0.1]), SHADE, 0],
@@ -188,11 +205,11 @@ const body = {
       [shape([0.1, y - 1.85], [0.92, y - 1.8], [0.86, y - 1.5], [0.55, y - 1.5], [0.5, y - 1.05], [0.3, y - 1.05], [0.3, y - 1.5], [0.1, y - 1.55]), DARK, 0],
       [shape(at(0.35, -0.13), at(1.9, -0.13), at(2.3, 0), at(1.9, 0.13), at(0.35, 0.13)), ACCENT, 0.2], [strip([...at(0.35, -0.42), 0.1], [...at(0.35, 0.42), 0.1]), DARK, 0],
       [shape([0.55, y - 1.05], [1.55, y - 1.15], [1.7, y - 0.2], [1.2, y + 0.65], [0.6, y - 0.1]), MAIN],
-      [shape([0.95, y - 0.95], [1.2, y - 0.97], [1.22, y - 0.6], [1.55, y - 0.62], [1.54, y - 0.38], [1.24, y - 0.36], [1.22, y + 0.3], [1.02, y - 0.02], [0.98, y - 0.34], [0.72, y - 0.32], [0.7, y - 0.56], [0.97, y - 0.58]), ACCENT, 0],
+      [shape([0.86, y + 0.02], [0.92, y - 0.46], [0.76, y - 0.5], [0.72, y - 0.92], [0.88, y - 0.93], [0.9, y - 0.76], [1.05, y - 0.77], [1.05, y - 0.95], [1.22, y - 0.96], [1.23, y - 0.78], [1.38, y - 0.79], [1.38, y - 0.97], [1.53, y - 0.98], [1.54, y - 0.56], [1.4, y - 0.5], [1.46, y], [1.18, y + 0.2]), ACCENT, 0], [shape([1.05, y + 0.1], [1.04, y - 0.3, 1.17, y - 0.32], [1.31, y - 0.3, 1.3, y + 0.1], [1.18, y + 0.2]), MAIN, 0], // the town's sign: a tower
       [strip([-0.55, y - 0.9, 0.26], [(hx - 0.55) / 2 - 0.35, y - 0.35, 0.22], [hx, hy, 0.22]), SHADE],
     ];
   },
-  // The wall that walks: a shield as tall as he is, a gold crest over it and a spear out past the edge.
+  // The wall that walks: a shield from his chin to his toes, a gold crest over it and a spear out past the edge.
   shield({ step, lift, reach }) {
     const y = -1.3 - lift * 0.4;
     const out = Math.max(0, reach) * 0.9 + Math.min(0, reach) * 0.5;
@@ -202,43 +219,91 @@ const body = {
       [shape([-1.2, y - 0.55], [-1.05, y - 1.25], [-0.4, y - 1.25], [-0.45, y - 0.7]), ACCENT],
       [shape([-0.7, y - 1.1], [-1, y - 2.5, 0.05, y - 2.5], [0.9, y - 2.4, 0.87, y - 1.6], [0.7, y - 1.1]), MAIN],
       [shape([-1.25, y - 1.6], [-1.4, y - 3.1, -0.1, y - 3.15], [0.55, y - 3.1, 0.75, y - 2.55], [-0.5, y - 2.8, -0.65, y - 1.75]), ACCENT],
-      [shape([0.05, y - 1.85], [0.86, y - 1.75], [0.8, y - 1.42], [0.08, y - 1.5]), DARK, 0],
-      [strip([-0.9 + out, y - 0.95, 0.09], [2.1 + out, y - 1.35, 0.09]), SHADE, 0.2],
-      [shape([1.95 + out, y - 1.65], [2.95 + out, y - 1.45], [2.05 + out, y - 1]), ACCENT, 0.2],
-      [shape([0.35, y - 1.55], [1.05, y - 1.8], [1.65, y - 1.5], [1.65, y + 0.75], [1.05, y + 1.15], [0.35, y + 0.8]), MAIN],
-      [shape([1.05, y - 1.7], [1.65, y - 1.5], [1.65, y + 0.75], [1.05, y + 1.1]), SHADE, 0],
-      [shape([0.72, y - 0.3], [1.02, y - 0.85], [1.32, y - 0.3], [1.02, y + 0.3]), ACCENT, 0.16],
+      [shape([-0.05, y - 2.05], [0.92, y - 1.95], [0.86, y - 1.42], [0, y - 1.5]), DARK, 0], [ellipse(0.28, y - 1.75, 0.12, 0.14), ACCENT, 0], [ellipse(0.66, y - 1.71, 0.11, 0.14), ACCENT, 0],
+      [strip([-0.9 + out, y - 0.65, 0.1], [2.1 + out, y - 0.95, 0.1]), SHADE, 0.4],
+      [shape([1.95 + out, y - 1.3], [2.95 + out, y - 1.05], [2.05 + out, y - 0.6]), ACCENT, 0.4],
+      [shape([0.35, y - 0.95], [1.05, y - 1.2], [1.65, y - 0.9], [1.65, y + 0.75], [1.05, y + 1.15], [0.35, y + 0.8]), MAIN],
+      [shape([1.05, y - 1.1], [1.65, y - 0.9], [1.65, y + 0.75], [1.05, y + 1.1]), SHADE, 0],
+      [shape([0.72, y - 0.05], [1.02, y - 0.6], [1.32, y - 0.05], [1.02, y + 0.55]), ACCENT, 0.4],
     ];
   },
-  // Demon hunters: a brim that hides the face, a long coat and a blade longer than the man.
-  hunter({ step, lift, reach }) {
+  // Demon hunters: a tall hat gone crooked, a collar up to the eyes and a stake as long as the man.
+  hunter({ step, lift, reach, raised }) {
     const y = -1.45 - lift * 0.6;
     const f = step * 0.15 + lift * 0.6;
-    const [hx, hy] = [0.65 + Math.max(0, reach) * 0.7, y - 0.45 + Math.min(0, reach) * 1.1];
-    const at = blade(hx, hy, -2.45 + Math.max(0, reach) * 2.6 - Math.min(0, reach) * 0.5);
+    const blow = Math.max(0, reach);
+    const [hx, hy] = raised ? [-0.35, y - 0.55] : [1.2 + blow * 0.3, y - 0.25 - blow * 0.4];
+    const at = blade(hx, hy, raised ? -0.12 : -1.32 + blow * 1.5);
     return [
       [boot(0.2, y, -step), SHADE], [boot(-0.2, y, step), SHADE],
-      [shape([-0.6, y - 1], [-1.35, y + 0.6 - f], [-1.05, y + 0.65], [-0.95, y + 1.05 - f], [-0.35, y + 0.7], [0, y + 0.95], [0.7, y + 0.5], [0.65, y - 0.95], [0, y - 1.25]), MAIN],
+      [shape([-0.6, y - 1], [-1.45, y + 0.6 - f], [-1.1, y + 0.6], [-1, y + 1.05 - f], [-0.35, y + 0.65], [0, y + 0.95], [0.7, y + 0.5], [0.65, y - 0.95], [0, y - 1.25]), MAIN],
       [shape([0.05, y - 1], [0.55, y - 0.95], [0.6, y + 0.45], [0.2, y + 0.7]), SHADE, 0],
-      [strip([-0.7, y - 0.05, 0.12], [0.66, y - 0.15, 0.12]), ACCENT, 0],
-      [shape(at(0.2, -0.2), at(2.9, -0.26), at(3.4, 0.06), at(2.9, 0.26), at(0.2, 0.2)), ACCENT, 0.2], [strip([...at(0.15, -0.55), 0.13], [...at(0.15, 0.55), 0.13]), SHADE, 0.16], [strip([...at(-0.8, 0), 0.1], [...at(0.1, 0), 0.1]), SHADE, 0.16],
-      [shape([-0.4, y - 1.05], [-0.45, y - 1.75], [0.7, y - 1.75], [0.75, y - 1.25], [0.3, y - 0.95]), DARK, 0.2],
-      [shape([0.3, y - 1.5], [0.74, y - 1.42], [0.4, y - 1.28]), ACCENT, 0],
-      [shape([-0.75, y - 1.2], [-1.55, y - 1.05 - f], [-1.35, y - 0.75], [0.35, y - 0.72], [0.55, y - 1.05]), ACCENT, 0.2], // a pale scarf
-      [shape([-1.35, y - 1.6], [-0.55, y - 1.95], [-0.45, y - 2.85], [0.1, y - 2.65], [0.65, y - 2.8], [0.7, y - 1.95], [1.55, y - 1.55], [0.6, y - 1.6]), MAIN],
-      [shape([-0.53, y - 2.15], [0.68, y - 2.15], [0.7, y - 1.9], [-0.56, y - 1.9]), SHADE, 0],
-      [strip([-0.45, y - 0.85, 0.24], [0.05, y - 0.3, 0.2], [hx, hy, 0.22]), MAIN],
+      [shape([-0.8, y - 0.12], [0.66, y - 0.2], [0.68, y + 0.06], [-0.9, y + 0.14]), ACCENT, 0],
+      [shape([-0.45, y - 0.95], [-0.5, y - 1.95], [0.85, y - 1.95], [0.85, y - 1.1]), DARK, 0.2],
+      [shape([0.2, y - 1.72], [0.78, y - 1.55], [0.35, y - 1.42]), ACCENT, 0],
+      [shape([-0.75, y - 0.8], [-1.15, y - 1.75], [-0.45, y - 1.5], [0.25, y - 1.2], [0.95, y - 1.45], [0.85, y - 0.8], [0.1, y - 0.55]), SHADE], // the collar
+      [shape([-0.8, y - 1.85], [-0.75, y - 2.6], [-1.05, y - 2.75], [-1.85, y - 2.45], [-1.6, y - 3], [-0.95, y - 3.35], [-0.6, y - 3.2], [-0.2, y - 3.4], [0.3, y - 3.05], [0.45, y - 2.6], [0.85, y - 1.85]), MAIN], [strip([-0.75, y - 2.62, 0.03], [-0.35, y - 2.85, 0.07], [0.1, y - 2.8, 0.03]), DARK, 0], [shape([-0.79, y - 2.3], [0.62, y - 2.3], [0.84, y - 1.9], [-0.8, y - 1.9]), SHADE, 0], [shape([0.05, y - 2.42], [0.52, y - 2.42], [0.6, y - 1.88], [0.08, y - 1.88]), ACCENT, 0], [shape([0.2, y - 2.27], [0.4, y - 2.27], [0.44, y - 2.03], [0.22, y - 2.03]), SHADE, 0],
+      [shape([-1.75, y - 1.5], [-0.8, y - 2.02], [0.8, y - 2.02], [1.5, y - 1.7], [1.15, y - 1.6], [0.85, y - 1.72], [0.4, y - 1.7], [-0.2, y - 1.75], [-0.55, y - 1.55], [-0.9, y - 1.7]), MAIN], // the brim, torn
+      [shape(at(-1.1, -0.17), at(0.9, -0.2), at(1.15, -0.5), at(1.4, -0.24), at(2.1, -0.27), at(3, 0.04), at(2.1, 0.25), at(0.6, 0.2), at(0.35, 0.42), at(0.15, 0.18), at(-1.1, 0.17)), ACCENT, 0.6], [strip([...at(2.05, -0.27), 0.03], [...at(2.2, 0), 0.05], [...at(2.05, 0.25), 0.03]), SHADE, 0], [strip([...at(0.7, 0.02), 0.03], [...at(1.7, -0.03), 0.05]), SHADE, 0], // a branch, its twigs hacked off
+      [strip([-0.5, y - 0.85, 0.25], [raised ? -0.95 : 0.15, y - 0.3, 0.21], [hx, hy, 0.23]), MAIN],
     ];
   },
-  bones: (pose) => skeleton(pose),
-  plagued: (pose) => skeleton(pose, true),
+  // Raised by a Bone tower: a soldier of the town, dead for years. His helmet is dented and he still carries the banner.
+  bones({ step, lift, reach, raised }) {
+    const y = -1.25 - lift * 0.6;
+    const blow = Math.max(0, reach);
+    const [hx, hy] = raised ? [-0.75, y - 1.9] : [1.2 + blow * 0.5, y - 0.3 - blow * 0.35];
+    const at = blade(hx, hy, raised ? -2 : -0.95 + blow * 0.95);
+    const flap = step * 0.22;
+    return [
+      [strip([-0.45, y + 0.1, 0.1], [-1.35, y - 3.5, 0.1]), SHADE],
+      [shape([-1.2, y - 3.4], [-2.2, y - 3.55 + flap, -3.05, y - 3.1 + flap], [-2.55, y - 2.75], [-3, y - 2.2 + flap], [-2.3, y - 2.3], [-2.1, y - 1.65 + flap], [-1.6, y - 2.05], [-0.8, y - 1.85]), ACCENT],
+      [strip([0.15, y, 0.15], [0.3 - step * 0.35, y * 0.5, 0.13], [0.1 - step * 0.65, -0.08, 0.13], [0.45 - step * 0.65, -0.05, 0.1]), SHADE],
+      [strip([-0.15, y, 0.16], [0.02 + step * 0.35, y * 0.5, 0.14], [-0.2 + step * 0.65, -0.08, 0.14], [0.2 + step * 0.65, -0.05, 0.1]), MAIN],
+      [shape([-0.6, y - 1.05], [0.5, y - 1.15], [0.55, y - 0.35], [0.25, y + 0.1], [-0.35, y + 0.1], [-0.6, y - 0.4]), DARK],
+      ...[[-0.85, 0.55], [-0.48, 0.48]].map(([dy, w]) => [strip([-w, y + dy + 0.08, 0.1], [w, y + dy - 0.04, 0.1]), MAIN, 0]),
+      [shape([-0.5, y - 0.12], [0.45, y - 0.14], [0.5, y + 0.3], [0.2, y + 0.2], [0.05, y + 0.5], [-0.2, y + 0.2], [-0.45, y + 0.4]), ACCENT, 0.5], // what is left of his tunic
+      [shape([-0.95, y - 1.55], [-1, y - 2.8, -0.15, y - 2.95], [0.15, y - 2.6], [0.45, y - 2.95], [1.1, y - 2.75, 1.15, y - 2.1], [0.4, y - 2.15], [-0.35, y - 2], [-0.45, y - 1.5]), SHADE], // the helmet, a dent in its top
+      [shape([-0.35, y - 1.45], [-0.4, y - 2.05], [0.3, y - 2.2], [1.05, y - 2.15], [1.15, y - 1.7], [0.92, y - 1.5], [0.88, y - 0.95], [0.12, y - 0.95], [0, y - 1.35]), MAIN],
+      [shape([-0.05, y - 1.95], [0.36, y - 2.02], [0.42, y - 1.6], [0.05, y - 1.56]), DARK, 0], [shape([0.6, y - 2.02], [0.94, y - 1.94], [0.84, y - 1.6], [0.6, y - 1.62]), DARK, 0], [ellipse(0.22, y - 1.78, 0.09), ACCENT, 0], [ellipse(0.76, y - 1.8, 0.08), ACCENT, 0], ...[0.28, 0.5, 0.7].map((x) => [strip([x, y - 1.33, 0.04], [x, y - 1.06, 0.04]), DARK, 0]),
+      [shape(at(-0.35, -0.11), at(1.1, -0.12), at(1.25, -0.36), at(1.6, -0.2), at(1.55, 0), at(1.6, 0.24), at(1.25, 0.36), at(1.1, 0.12), at(-0.35, 0.11)), MAIN, 0.6],
+      [strip([-0.4, y - 0.95, 0.15], [raised ? -1.1 : 0.2, y - (raised ? 1.2 : 0.35), 0.13], [hx, hy, 0.16]), MAIN],
+    ];
+  },
+  // The dead of a Plague crypt: bent double under one arm that swelled to twice his size, slime running out between the ribs.
+  plagued({ step, lift, reach, raised }) {
+    const y = -1.25 - lift * 0.6;
+    const blow = Math.max(0, reach);
+    const [ex, ey, a] = raised ? [-1.15, y - 1.9, -1.75] : blow ? [0.75, y - 0.65, 0.1] : [-0.95, y - 1.05, 1.42 + step * 0.12];
+    const at = blade(ex, ey, a);
+    const flap = step * 0.2;
+    return [
+      [shape([-0.2, y - 1.75], [-1.35, y - 1.5], [-1.75, y - 0.8 + flap], [-1.35, y - 0.75], [-1.6, y + 0.15 + flap], [-1, y - 0.1], [-0.75, y + 0.4 - flap], [-0.2, y - 0.2]), SHADE], // rags
+      [strip([0.2, y, 0.15], [0.45 - step * 0.35, y * 0.5, 0.13], [0.15 - step * 0.65, -0.08, 0.13], [0.5 - step * 0.65, -0.05, 0.1]), SHADE],
+      [strip([-0.15, y, 0.16], [0.1 + step * 0.35, y * 0.5, 0.14], [-0.15 + step * 0.65, -0.08, 0.14], [0.25 + step * 0.65, -0.05, 0.1]), MAIN],
+      [strip([0.6, y - 1.15, 0.12], [0.95, y - 0.6, 0.11], [1.45, y - 0.35 + flap, 0.12]), SHADE],
+      [shape([-0.65, y - 1.4], [0, y - 1.75], [0.85, y - 1.3], [0.8, y - 0.6], [0.3, y + 0.05], [-0.4, y + 0.05]), DARK],
+      [shape([-0.3, y - 0.6], [0.6, y - 0.7], [0.65, y - 0.2], [0.5, y + 0.45], [0.35, y - 0.05], [0.15, y + 0.75], [-0.05, y], [-0.25, y + 0.3]), ACCENT, 0.4], // slime
+      ...[[-1.15, 0.72], [-0.75, 0.68]].map(([dy, w]) => [strip([-0.45, y + dy + 0.12, 0.09], [0.2, y + dy + 0.12, 0.1], [w, y + dy - 0.12, 0.09]), MAIN, 0]),
+      [shape([0.35, y - 1.35], [0.1, y - 1.9], [0.45, y - 2.45], [1.2, y - 2.6], [1.85, y - 2.1], [1.8, y - 1.7], [1.55, y - 1.55], [0.9, y - 1.35]), MAIN], [shape([0.65, y - 1.3], [1.6, y - 1.35], [1.45, y - 0.85], [0.9, y - 0.8]), MAIN, 0.7], // the jaw hangs
+      [shape([0.7, y - 1.95], [1.15, y - 2.1], [1.2, y - 1.65], [0.82, y - 1.6]), DARK, 0], [shape([1.38, y - 2.08], [1.7, y - 1.98], [1.58, y - 1.68], [1.36, y - 1.7]), DARK, 0], [ellipse(1.02, y - 1.82, 0.11), ACCENT, 0], [ellipse(1.53, y - 1.85, 0.09), ACCENT, 0],
+      [strip([-0.35, y - 1.35, 0.24], [ex, ey, 0.26]), MAIN],
+      ...[-0.45, 0, 0.45].map((n) => [shape(at(1.55, n - 0.22), at(1.95, n * 1.35 - 0.12), at(2.35, n * 1.1), at(1.95, n * 1.35 + 0.14), at(1.55, n + 0.22)), ACCENT, 0.6]),
+      [shape(at(-0.25, -0.2), [...at(0.15, -0.85), ...at(0.75, -0.72)], [...at(1.05, -1), ...at(1.4, -0.7)], at(1.8, -0.45), at(1.8, 0.5), [...at(1.3, 0.85), ...at(0.85, 0.65)], [...at(0.3, 0.75), ...at(-0.25, 0.25)]), ACCENT], // the arm
+      [shape(at(0.3, -0.25), at(0.8, -0.42), at(1.3, -0.1), at(0.85, 0.05), at(0.6, -0.1)), DARK, 0], [strip([...at(0.55, -0.32), 0.05], [...at(0.8, 0), 0.05]), MAIN, 0], [strip([...at(0.85, -0.38), 0.05], [...at(1.05, 0), 0.05]), MAIN, 0], [strip([...at(0.7, 0.55), 0.03], [...at(1.15, 0.3), 0.07], [...at(1.6, 0.4), 0.03]), SHADE, 0], // torn open
+    ];
+  },
   // The Colossus: a rib cage as wide as a gate with a light in it, a horned skull sunk between the shoulders, and a thigh bone for a club.
   giant({ step, lift, reach, raised }) {
     const y = -1.6 - lift * 0.4;
     const [hx, hy] = raised ? [1.95, y - 2.35] : [1.75 + Math.max(0, reach) * 0.35, y - 0.35 + Math.max(0, reach) * 0.6];
     const at = blade(hx, hy, raised ? -1.9 : -1.3 + Math.max(0, reach) * 1.25);
     const knob = (x, v, r, c = MAIN) => [shape([x - r, v - r * 0.4], [x - r * 0.3, v - r], [x + r * 0.7, v - r * 0.8], [x + r, v + r * 0.2], [x + r * 0.2, v + r], [x - r * 0.8, v + r * 0.7]), c, 0.18];
-    const limb = (color, ...p) => [...p.slice(1).map((q, i) => [strip([...p[i], 0.17], [...q, 0.17]), color, 0.2]), ...p.map(([x, v]) => knob(x, v, 0.3, color))];
+    const bone = (color, [ax, ay], [bx, by]) => { // a shaft that flares out at both ends
+      const [to, l] = [blade(ax, ay, Math.atan2(by - ay, bx - ax)), Math.hypot(bx - ax, by - ay)];
+      return [shape(to(-0.12, -0.3), to(0.1, -0.33), to(0.36, -0.15), to(l - 0.36, -0.15), to(l - 0.1, -0.33), to(l + 0.12, -0.28), to(l, 0), to(l + 0.12, 0.28), to(l - 0.1, 0.33), to(l - 0.36, 0.15), to(0.36, 0.15), to(0.1, 0.33), to(-0.12, 0.3), to(0, 0)), color, 0.6];
+    };
+    const limb = (color, a, b, c) => [bone(color, a, b), bone(color, b, c)];
     const rib = (dy, w) => [strip([-w, y + dy + 0.22, 0.11], [-w * 0.3, y + dy, 0.12], [w * 0.75, y + dy - 0.02, 0.12], [w, y + dy + 0.18, 0.09]), MAIN, 0.14];
     return [
       ...limb(SHADE, [0.4, y + 0.3], [0.65 - step * 0.2, y * 0.48], [0.45 - step * 0.35, -0.35]), [shape([0.1 - step * 0.35, -0.35], [0.75 - step * 0.35, -0.4], [1.2 - step * 0.35, 0], [0.05 - step * 0.35, 0]), SHADE],
@@ -247,9 +312,9 @@ const body = {
       [shape([-0.5, y - 0.95], [0, y - 1.35], [0.55, y - 0.95], [0.35, y - 0.25], [-0.25, y - 0.25]), ACCENT, 0],
       rib(-1.2, 1), rib(-0.78, 0.92), rib(-0.36, 0.72),
       [shape([-0.75, y], [0.7, y], [0.6, y + 0.45], [0.25, y + 0.35], [0, y + 0.65], [-0.3, y + 0.35], [-0.65, y + 0.5]), MAIN],
-      ...limb(SHADE, [1.15, y - 1.45], [1.75, y - 0.95], [hx, hy]),
+      ...limb(SHADE, [1, y - 1.5], [raised ? 1.95 : 1.75, y - (raised ? 1.3 : 1.05)], [hx, hy]),
       [shape([-0.55, y - 1.35], [-1.7, y - 1.05], [-1.95, y - 1.6], [-1.4, y - 2.15], [-0.55, y - 1.95]), MAIN], [shape([-1.55, y - 1.9], [-2.05, y - 2.85], [-1.05, y - 2.15]), MAIN], [shape([-0.95, y - 2.1], [-0.95, y - 2.95], [-0.45, y - 2.05]), MAIN],
-      ...limb(MAIN, [-1.45, y - 1.2], [-1.75, y - 0.35], [-1.35, y + 0.35]), [shape([-1.65, y + 0.35], [-1.05, y + 0.3], [-0.85, y + 1], [-1.15, y + 0.75], [-1.3, y + 1.15], [-1.5, y + 0.75], [-1.8, y + 0.95]), MAIN],
+      ...limb(MAIN, [-1.4, y - 1.35], [-1.95, y - 0.35], [-1.4, y + 0.45]), [shape([-1.65, y + 0.35], [-1.05, y + 0.3], [-0.85, y + 1], [-1.15, y + 0.75], [-1.3, y + 1.15], [-1.5, y + 0.75], [-1.8, y + 0.95]), MAIN],
       [shape([-0.3, y - 1.6], [-0.75, y - 2.75, 0.3, y - 2.8], [1.4, y - 2.8, 1.25, y - 1.85], [1.1, y - 1.65], [0.95, y - 1.15], [0.2, y - 1.15]), MAIN],
       [shape([0.02, y - 2], [0.45, y - 2.18], [0.52, y - 1.68], [0.12, y - 1.62]), DARK, 0], [shape([0.7, y - 2.18], [1.1, y - 2.05], [0.98, y - 1.7], [0.7, y - 1.72]), DARK, 0],
       [shape([0.16, y - 1.98], [0.44, y - 1.88], [0.24, y - 1.72]), ACCENT, 0], [shape([0.78, y - 2.02], [1.02, y - 1.92], [0.84, y - 1.78]), ACCENT, 0],
@@ -259,25 +324,28 @@ const body = {
       knob(hx, hy, 0.32),
     ];
   },
-  // The giant for hire: a walking hill. No neck, the head juts out of the chest; grass and a young tree grow on the back, a whole trunk for a club.
+  // The giant for hire: a hill that got up. Slabs for shoulders, the head sunk between them, a dead tree on his back and its trunk's twin for a club.
   titan({ step, lift, reach, raised }) {
     const y = -1.3 - lift * 0.4;
-    const [hx, hy] = raised ? [1.9, y - 2.9] : [2.55 - Math.max(0, reach) * 0.4, y + 0.1 + Math.max(0, reach) * 0.2];
-    const at = blade(hx, hy, raised ? -2.3 : -1.3 + Math.max(0, reach) * 1.35);
-    const leg = (x, s, c) => [shape([x - 0.55, y - 0.1], [x + 0.55, y - 0.1], [x + s * 0.4 + 0.5, -0.5], [x + s * 0.4 + 0.95, 0], [x + s * 0.4 - 0.6, 0], [x + s * 0.4 - 0.5, -0.6]), c];
+    const blow = Math.max(0, reach);
+    const [hx, hy] = raised ? [2, y - 3] : [2.65 - blow * 0.95, y + 0.05 + blow * 0.35];
+    const at = blade(hx, hy, raised ? -2.2 : -1.25 + blow * 1.3);
+    const leg = (x, s, c) => [shape([x - 0.6, y - 0.1], [x + 0.6, y - 0.1], [x + s * 0.4 + 0.5, -0.55], [x + s * 0.4 + 0.95, 0], [x + s * 0.4 - 0.65, 0], [x + s * 0.4 - 0.5, -0.6]), c];
     return [
-      leg(0.45, -step, SHADE), leg(-0.6, step, MAIN),
-      [strip([-0.95, y - 2.2, 0.15], [-1.15, y - 3.2, 0.13]), DARK], [shape([-1.9, y - 2.85], [-2, y - 3.6, -1.2, y - 3.7], [-0.4, y - 3.8, -0.45, y - 3], [-1, y - 2.6, -1.9, y - 2.85]), ACCENT],
-      [strip([0.9, y - 1.6, 0.4], [1.7, y - 1.05, 0.34], [hx, hy, 0.34]), SHADE],
-      [shape([-1.5, y + 0.25], [-2.3, y - 1.1, -1.35, y - 2.1], [-0.2, y - 2.9, 1, y - 2.2], [1.75, y - 1.4, 1.25, y - 0.2], [0.6, y + 0.45, -0.3, y + 0.45], [-1, y + 0.45, -1.5, y + 0.25]), MAIN],
-      [shape([-0.3, y + 0.4], [0.3, y - 0.3, 1.45, y - 0.85], [1.35, y - 0.3, 1.1, y], [0.6, y + 0.45, -0.3, y + 0.4]), SHADE, 0],
-      [shape([-1.95, y - 0.75], [-2, y - 1.6, -1.3, y - 2.15], [-0.2, y - 2.95, 0.95, y - 2.25], [0.5, y - 1.8], [0.15, y - 2.15], [-0.3, y - 1.5], [-0.75, y - 1.85], [-1.15, y - 1.05], [-1.5, y - 1.4]), ACCENT, 0.7],
-      [shape([0.45, y - 1.55], [0.55, y - 2.35, 1.3, y - 2.35], [2.1, y - 2.3, 2.15, y - 1.75], [2.45, y - 1.45], [2.15, y - 1.2], [2.2, y - 0.75, 1.5, y - 0.6], [0.55, y - 0.6, 0.45, y - 1.55]), MAIN],
-      [shape([1.05, y - 2], [2.15, y - 1.85], [2.1, y - 1.5], [1.1, y - 1.62]), SHADE, 0], [shape([1.45, y - 1.72], [1.95, y - 1.66], [1.7, y - 1.42]), ACCENT, 0], // the brow, and an eye under it
-      [strip([1.15, y - 0.98, 0.06], [2.05, y - 1.02, 0.06]), DARK, 0], [shape([1.35, y - 1], [1.5, y - 1.35], [1.68, y - 1]), DARK, 0],
-      [shape(at(-0.9, -0.2), at(1.3, -0.26), at(2.4, -0.5), at(2.65, -0.1), at(2.5, 0.42), at(1.3, 0.28), at(-0.9, 0.2)), SHADE], [strip([...at(1.2, -0.3), 0.1], [...at(1.2, 0.3), 0.1]), ACCENT, 0], [shape(at(1.7, -0.36), at(2, -0.85), at(2.15, -0.42)), SHADE],
-      [strip([hx - 0.15, hy - 0.25, 0.3], [hx + 0.15, hy + 0.22, 0.3]), SHADE],
-      [strip([-0.95, y - 1.35, 0.46], [-1.15, y - 0.35, 0.38], [-0.6, y + 0.35, 0.4]), MAIN], [strip([-0.75, y + 0.62, 0.05], [-0.4, y + 0.6, 0.05]), DARK, 0],
+      leg(0.45, -step, SHADE), leg(-0.65, step, MAIN),
+      [strip([-0.6, y - 2.2, 0.62], [-0.95, y - 2.95, 0.36], [-1.05, y - 3.45, 0.32], [-0.7, y - 4.2, 0.2], [-1.15, y - 5.1, 0.05]), SHADE], [strip([-1, y - 3.2, 0.17], [-1.95, y - 3.75, 0.12], [-2, y - 4.6, 0.04]), SHADE], [strip([-1.6, y - 3.55, 0.09], [-2.55, y - 3.5, 0.04]), SHADE], [strip([-0.75, y - 4, 0.13], [-0.05, y - 4.3, 0.09], [0.45, y - 4.1, 0.04]), SHADE], [shape([-2, y - 4.4], [-2.45, y - 4.75], [-2.1, y - 5.1], [-1.75, y - 4.8]), ACCENT, 0.6], [shape([0.35, y - 4.2], [0.75, y - 4.5], [0.95, y - 4.1], [0.6, y - 3.85]), ACCENT, 0.6], // the tree, two leaves left on it
+      [shape([0.6, y - 1.5], [0.75, y - 2.75], [1.5, y - 3.05], [2.35, y - 2.5], [2.4, y - 1.3], [1.5, y - 0.8]), SHADE], // the far shoulder
+      [strip([1.9, y - 1.6, 0.44], [2.35, y - 0.9, 0.38], [hx, hy, 0.36]), SHADE],
+      [shape([-1.35, y + 0.3], [-1.75, y - 0.9], [-1.2, y - 2.3], [0.3, y - 2.45], [1.4, y - 1.6], [1.55, y - 0.6], [0.95, y + 0.25], [0.2, y + 0.55], [-0.8, y + 0.5]), MAIN],
+      [shape([0.35, y + 0.45], [0.75, y - 0.35], [1.5, y - 0.75], [1.5, y - 0.45], [0.95, y + 0.25]), SHADE, 0], [strip([-0.5, y + 0.4, 0.03], [-0.25, y - 0.1, 0.08], [-0.5, y - 0.4, 0.06], [-0.2, y - 0.85, 0.02]), SHADE, 0],
+      [shape([0.4, y - 0.9], [0.5, y - 1.85], [1.1, y - 2.2], [2, y - 2.1], [2.35, y - 1.65], [2.2, y - 1.4], [2.55, y - 0.95], [2.15, y - 0.35], [1.15, y - 0.3]), MAIN], // the head: a boulder with a jaw
+      [shape([0.75, y - 1.75], [2.4, y - 1.8], [2.3, y - 1.45], [1.5, y - 1.3], [0.85, y - 1.4]), SHADE, 0.4], [shape([1.35, y - 1.36], [2, y - 1.42], [1.72, y - 1.12]), ACCENT, 0],
+      [strip([1, y - 0.72, 0.05], [1.45, y - 0.85, 0.08], [1.8, y - 0.68, 0.08], [2.3, y - 0.8, 0.05]), DARK, 0],
+      [shape([-2.35, y - 1.2], [-2.2, y - 2.3], [-1.35, y - 2.95], [-0.1, y - 2.6], [0.25, y - 1.7], [-0.35, y - 1], [-1.6, y - 0.75]), MAIN], // the near shoulder, grass on it
+      [shape([-2.4, y - 1.75], [-2.2, y - 2.4], [-1.35, y - 3.05], [-0.05, y - 2.7], [0.2, y - 2.1], [-0.15, y - 2.25], [-0.35, y - 1.75], [-0.75, y - 2.25], [-1.1, y - 1.6], [-1.45, y - 2.1], [-1.8, y - 1.45], [-2, y - 1.9]), ACCENT, 0.7],
+      [shape(at(-0.9, -0.2), at(1.3, -0.26), at(2.4, -0.5), at(2.65, -0.1), at(2.5, 0.42), at(1.3, 0.28), at(-0.9, 0.2)), SHADE], [shape(at(1.7, -0.36), at(2, -0.85), at(2.15, -0.42)), SHADE],
+      [shape([hx - 0.4, hy - 0.4], [hx + 0.25, hy - 0.45], [hx + 0.45, hy + 0.1], [hx + 0.1, hy + 0.45], [hx - 0.4, hy + 0.3]), SHADE],
+      [shape([-1.9, y - 1], [-0.8, y - 1.05], [-0.75, y - 0.3], [-1.75, y - 0.2]), MAIN], [shape([-1.95, y - 0.35], [-0.85, y - 0.45], [-0.4, y + 0.4], [-0.75, y + 0.85], [-1.75, y + 0.8], [-2.15, y + 0.25]), MAIN], // an arm of two blocks
     ];
   },
   // A crossbowman: a hat like a bowl, a shield as tall as he is on his back, the crossbow at his cheek when he aims.
@@ -290,8 +358,7 @@ const body = {
       [shape([-2.05, y - 1.75], [-1.5, y - 2.35, -0.7, y - 2], [-0.6, y + 0.35], [-1.25, y + 0.95], [-2, y + 0.45]), MAIN], [strip([-1.45, y - 1.9, 0.14], [-1.4, y + 0.6, 0.14]), ACCENT, 0],
       [shape([-0.65, y - 1.1], [-0.85, y + 0.6], [0, y + 0.8], [0.75, y + 0.55], [0.6, y - 1], [0, y - 1.3]), MAIN],
       [shape([-0.76, y - 0.1], [0.68, y - 0.1], [0.7, y + 0.16], [-0.8, y + 0.16]), DARK, 0],
-      [shape([-0.4, y - 1.05], [-0.5, y - 1.95], [0.85, y - 1.95], [0.8, y - 1.25], [0.4, y - 0.95]), ACCENT],
-      [shape([0.35, y - 1.72], [0.8, y - 1.66], [0.6, y - 1.42]), DARK, 0],
+      [shape([-0.4, y - 1.05], [-0.5, y - 1.95], [0.85, y - 1.95], [0.8, y - 1.25], [0.4, y - 0.95]), DARK], [ellipse(0.24, y - 1.42, 0.13, 0.16), ACCENT, 0], [ellipse(0.64, y - 1.4, 0.12, 0.16), ACCENT, 0], // only his eyes show under the brim
       [shape([-0.62, y - 1.85], [-0.7, y - 2.95, 0.15, y - 2.95], [1, y - 2.95, 0.92, y - 1.85]), ACCENT],
       [shape([-1.3, y - 1.62], [-0.9, y - 2.15, 0.15, y - 2.15], [1.2, y - 2.15, 1.6, y - 1.62], [0.15, y - 1.8, -1.3, y - 1.62]), ACCENT],
       [strip([bx - 0.55 + out, by + 0.12, 0.2], [bx + 0.6 + out, by, 0.15], [bx + 2 + out, by - 0.04, 0.12]), SHADE],
@@ -348,31 +415,6 @@ function hunting({ step, lift, reach }, great = false, fur = MAIN) {
     great ? [shape([1.5 + j, y - 1.42], [1.98 + j, y - 1.2], [1.6 + j, y - 1.12]), ACCENT, 0] : [ellipse(1.6 + j, y - 1.2, 0.12, 0.15), DARK, 0], [ellipse((great ? 2.72 : 2.85) + j, y - (great ? 1.18 : 1.02), 0.15), DARK, 0],
   ];
 }
-// All skull and ribs, with a light in the eyes and a bone to hit with. The plagued carry a swollen belly of gas.
-function skeleton({ step, lift, reach, raised }, plagued) {
-  const y = -1.25 - lift * 0.6;
-  const [hx, hy] = raised ? [0.9, y - 2.5] : [0.95 + Math.max(0, reach) * 0.6, y - 0.55];
-  const at = blade(hx, hy, raised ? -2.5 : -1.3 + Math.max(0, reach) * 1.2);
-  const flap = step * 0.25;
-  return [
-    plagued ? [shape([-0.2, y - 0.1], [-1.9, y - 0.1, -1.7, y - 1.2], [-1.4, y - 2, -0.4, y - 1.5]), ACCENT] // a hump, full to bursting
-      : [shape([-0.1, y - 1.4], [-1.3, y - 1.3], [-2.2, y - 0.6 + flap], [-1.6, y - 0.5], [-1.9, y + 0.4 + flap], [-1, y - 0.1], [-0.3, y - 0.4]), ACCENT], // what is left of a cloak
-    [strip([0.15, y, 0.15], [0.3 - step * 0.35, y * 0.5, 0.13], [0.1 - step * 0.65, -0.08, 0.13], [0.45 - step * 0.65, -0.05, 0.1]), SHADE],
-    [strip([-0.15, y, 0.16], [0.02 + step * 0.35, y * 0.5, 0.14], [-0.2 + step * 0.65, -0.08, 0.14], [0.2 + step * 0.65, -0.05, 0.1]), MAIN],
-    [shape([-0.6, y - 1.05], [0.5, y - 1.15], [0.55, y - 0.35], [0.25, y + 0.1], [-0.35, y + 0.1], [-0.6, y - 0.4]), DARK],
-    ...(plagued ? [[shape([-0.45, y - 0.75], [0.35, y - 0.85], [0.95, y - 0.25], [0.6, y + 0.3], [-0.35, y + 0.3], [-0.85, y - 0.2]), ACCENT, 0.2]] : [[-0.85, 0.55], [-0.48, 0.48]].map(([dy, w]) => [strip([-w, y + dy + 0.08, 0.1], [w, y + dy - 0.04, 0.1]), MAIN, 0])),
-    [strip([-0.45, y + 0.02, 0.15], [0.4, y + 0.02, 0.15]), MAIN, 0.16],
-    [shape([-0.65, y - 1.4], [-1.15, y - 2.75, 0.1, y - 2.8], [1.15, y - 2.8, 1, y - 1.75], [0.85, y - 1.6], [0.8, y - 1.05], [0.05, y - 1.05], [-0.1, y - 1.35]), MAIN],
-    [shape([-0.1, y - 1.95], [0.32, y - 2.1], [0.4, y - 1.65], [0.02, y - 1.6]), DARK, 0], [shape([0.58, y - 2.08], [0.9, y - 1.95], [0.8, y - 1.65], [0.56, y - 1.68]), DARK, 0],
-    [shape([0.03, y - 1.95], [0.32, y - 1.85], [0.12, y - 1.68]), ACCENT, 0], [shape([0.62, y - 1.96], [0.84, y - 1.86], [0.68, y - 1.72]), ACCENT, 0],
-    ...(plagued ? [[shape([-0.75, y - 1.9], [-1.05, y - 2.45], [-0.6, y - 2.8], [-0.2, y - 2.6], [-0.35, y - 2.1]), ACCENT, 0.18], [shape([0.2, y - 2.65], [0.25, y - 3], [0.6, y - 3], [0.65, y - 2.6]), ACCENT, 0.18]] // boils
-      : [[shape([-0.95, y - 1.95], [-1.05, y - 2.7, -0.3, y - 3], [0, y - 3.7], [0.35, y - 3.05], [1.2, y - 2.8, 1.25, y - 2.15], [0.5, y - 2.3], [0.42, y - 1.7], [0.3, y - 2.3]), SHADE]]), // the helmet he was buried in
-    ...[0.22, 0.46, 0.66].map((x) => [strip([x, y - 1.36, 0.04], [x, y - 1.1, 0.04]), DARK, 0]),
-    [shape(at(-0.35, -0.11), at(1.1, -0.12), at(1.25, -0.36), at(1.6, -0.2), at(1.55, 0), at(1.6, 0.24), at(1.25, 0.36), at(1.1, 0.12), at(-0.35, 0.11)), MAIN, 0.2],
-    [strip([-0.4, y - 0.95, 0.14], [0.1, y - 0.4, 0.12], [hx, hy, 0.15]), MAIN],
-  ];
-}
-
 const sword = [strip([-2.2, -0.15, 0.11], [0.3, -0.2, 0.15]), ACCENT];
 const helmet = [[shape([0.8, 0], [0.7, -1.1, 1.5, -1.15], [2.3, -1, 2.3, 0]), ACCENT], [strip([1.35, -0.55, 0.12], [2.1, -0.4, 0.12]), DARK, 0]];
 const face = [[shape([0.8, 0], [0.7, -1, 1.4, -1], [2.1, -0.9, 2.1, 0]), ACCENT], [strip([1.45, -0.55, 0.06], [1.85, -0.5, 0.06]), DARK, 0]];
@@ -381,14 +423,14 @@ const plume = [shape([1.1, -1], [0.6, -1.7, -0.2, -1.4], [0.5, -1.1], [0.2, -0.7
 const dead = {
   footman: fallenMan([sword], [plume, ...helmet]), knight: fallenMan([[strip([-3.4, -0.1, 0.08], [1.2, -0.2, 0.12]), ACCENT]], [plume, ...helmet]),
   shield: fallenMan([[shape([-3, 0], [-2.8, -0.55], [-1, -0.75], [-0.8, 0]), MAIN], [strip([-2.4, -0.3, 0.1], [-1.4, -0.35, 0.1]), ACCENT, 0]], [[shape([0.7, -0.9], [0.9, -1.9, 1.9, -1.7], [2.7, -1.3, 2.6, -0.4], [2, -1]), ACCENT], [shape([0.8, 0], [0.7, -1.1, 1.5, -1.15], [2.3, -1, 2.3, 0]), MAIN], [strip([1.5, -0.5, 0.12], [2.2, -0.4, 0.12]), DARK, 0]]),
-  hunter: fallenMan([sword], [...face, [strip([2, -1, 0.12], [3.5, -0.12, 0.12]), SHADE], [shape([2.3, -0.95], [2.9, -1.4], [3.5, -0.9], [3.2, -0.35]), MAIN]]), // the hat has rolled off
+  hunter: fallenMan([sword], [...face, [strip([2, -1, 0.12], [3.5, -0.12, 0.12]), SHADE], [shape([2.3, -0.95], [2.9, -1.4], [4.1, -1.3], [3.6, -0.75], [3.2, -0.35]), MAIN]]), // the hat has rolled off
   crossbow: fallenMan([[strip([-2.4, -0.2, 0.14], [-0.8, -0.25, 0.14]), SHADE], [strip([-2, -0.9, 0.1], [-2.5, -0.2, 0.12], [-1.9, 0.05, 0.1]), ACCENT]], [...face, [strip([2.2, -0.12, 0.13], [3.9, -0.12, 0.13]), MAIN], [shape([2.5, -0.2], [2.5, -0.95, 3.05, -0.95], [3.6, -0.95, 3.6, -0.2]), ACCENT]]),
   ranger: fallenMan([[strip([-2.6, -0.1, 0.1], [-1.6, -0.75, 0.12], [-0.6, -0.2, 0.1]), SHADE]], [...face, hood(MAIN, [2.9, -1.7])]),
   beastman: fallenMan([[strip([-2.4, -0.15, 0.12], [-0.4, -0.2, 0.12]), SHADE], [shape([-2.7, 0], [-2.8, -0.8], [-2, -0.7], [-2, 0]), ACCENT]], [...face, hood(MAIN, [2.3, -1.8])]),
   slayer: fallenMan([[strip([-3.4, -0.1, 0.1], [0.4, -0.2, 0.1]), SHADE], [shape([-3.4, -0.1], [-3.9, -1.3, -2.3, -1.6], [-3.1, -1.1, -3, -0.2]), ACCENT]], [[shape([0.4, -0.2], [0.5, -0.9], [1.6, -0.7], [1.5, 0]), ACCENT], ...face, hood(MAIN, [2.8, -1.4])]),
-  brawler: fallenMan([[shape([-2.9, 0], [-2.9, -0.4], [-1.5, -0.4], [-1.5, 0]), MAIN], [strip([-2.7, -0.4, 0.1], [-3, -1.2, 0.1]), SHADE], [strip([-1.8, -0.4, 0.1], [-1.5, -1.2, 0.1]), SHADE]], [...face, [shape([1.6, -0.95], [2.1, -1.6, 2.7, -1.1], [2.9, -0.6], [2, -0.8]), SHADE]]),
+  brawler: fallenMan([[shape([-2.9, 0], [-2.9, -0.4], [-1.5, -0.4], [-1.5, 0]), MAIN], [strip([-2.7, -0.4, 0.1], [-3, -1.2, 0.1]), SHADE], [strip([-2.2, -0.4, 0.1], [-2.2, -1.3, 0.1]), SHADE], [strip([-1.8, -0.4, 0.1], [-1.5, -1.2, 0.1]), SHADE]], [...face, [shape([1.6, -0.35], [2.1, -0.6], [2.5, -0.95], [2.5, -0.3], [2, -0.1]), SHADE, 0.5]]),
   drunkard: fallenMan([[shape([-3.3, 0], [-3.6, -0.7, -3.2, -1.35], [-2, -1.35], [-1.6, -0.7, -1.9, 0]), SHADE], [strip([-2.95, -1.2, 0.08], [-3, -0.1, 0.08]), ACCENT, 0], [strip([-2.2, -1.2, 0.08], [-2.2, -0.1, 0.08]), ACCENT, 0]], [...face, [shape([0.7, 0], [0.6, -0.9], [1.3, -0.6], [1.6, 0]), SHADE]], 1.5), // a belly like a hill
-  maiden: fallenMan([sword, [ellipse(-2, -0.5, 0.75, 0.5), MAIN], [ellipse(-2, -0.5, 0.3, 0.2), ACCENT, 0]], [[shape([1, -0.9], [0.5, -1.9], [1.5, -1.5], [1.8, -2], [1.9, -1]), ACCENT], [shape([0.8, 0], [0.7, -1.1, 1.5, -1.15], [2.3, -1, 2.3, 0]), MAIN], [strip([1.5, -0.5, 0.12], [2.2, -0.4, 0.12]), DARK, 0]]),
+  maiden: fallenMan([sword, [ellipse(-2, -0.5, 0.75, 0.5), SHADE], [ellipse(-2, -0.5, 0.5, 0.32), ACCENT, 0]], [[shape([1, -0.9], [0.5, -1.9], [1.5, -1.5], [1.8, -2], [1.9, -1]), MAIN], [shape([0.8, 0], [0.7, -1.1, 1.5, -1.15], [2.3, -1, 2.3, 0]), ACCENT], [strip([1.5, -0.5, 0.12], [2.2, -0.4, 0.12]), DARK, 0]]),
   ghost: () => [[shape([-1.6, 0], [-1.2, -0.7], [-0.4, -0.4], [0.2, -1], [0.8, -0.5], [1.7, 0]), MAIN], [strip([-0.9, -0.15, 0.08], [1, -0.2, 0.08]), ACCENT, 0]],
   dog: () => downed(), warhound: () => downed(true), piglet: () => [ // on its back, all fours up
     ...[-0.9, -0.45, 0.35, 0.8].map((x, i) => [strip([x, -0.9, 0.24], [x + (i % 2 ? 0.16 : -0.1), -1.75, 0.2]), i % 2 ? MAIN : SHADE]),
@@ -396,7 +438,8 @@ const dead = {
     [shape([-1.5, 0], [-1.8, -1.1, -0.3, -1.15], [1, -1.2, 1.3, -0.5], [1.3, 0]), MAIN], [shape([1, 0], [0.8, -1.1, 1.7, -1.05], [2.5, -0.9, 2.4, 0]), MAIN],
     [shape([1.2, -0.1], [0.7, 0.05], [1, -0.7]), SHADE], [ellipse(2.4, -0.45, 0.24, 0.36), ACCENT], [strip([1.7, -0.6, 0.06], [2, -0.5, 0.06]), DARK, 0],
   ],
-  bones: () => bonePile(), plagued: () => bonePile(), giant: () => bonePile(true), titan: () => [[shape([-2.6, 0], [-2.6, -1.2, -1.2, -1.5], [0.2, -1.9, 1.2, -1.2], [2.6, -1.1, 2.7, 0]), MAIN], [shape([-2.3, -0.9], [-1.4, -1.6, -0.2, -1.65], [0.6, -1.7, 1.1, -1.25], [0.3, -0.9], [-0.4, -1.2], [-1, -0.7], [-1.6, -1]), ACCENT, 0.4], [shape([1.4, 0], [1.4, -0.9, 2.2, -0.9], [3.2, -0.8, 3.1, 0]), MAIN], [strip([1.9, -0.45, 0.06], [2.5, -0.4, 0.06]), DARK, 0]],
+  bones: () => [[strip([-3, -0.12, 0.09], [0.4, -0.2, 0.09]), SHADE], [shape([-3, -0.1], [-2.8, -0.9], [-2.2, -0.6], [-1.7, -1], [-1.3, -0.2], [-2, 0]), ACCENT], ...bonePile(), [shape([-0.35, -0.8], [-0.4, -1.8, 0.55, -1.8], [1.75, -1.75, 1.7, -1.05], [0.6, -1.15]), SHADE]],
+  plagued: () => [[shape([-2.4, 0], [-1.8, -0.35, -1, -0.25], [0.6, -0.45, 1.6, -0.2], [2.4, -0.2, 2.7, 0]), ACCENT], ...bonePile()], giant: () => bonePile(true), titan: () => [[strip([-1, -1.2, 0.2], [-2, -2, 0.14], [-2.9, -1.9, 0.05]), SHADE], [strip([-1.8, -1.85, 0.12], [-1.9, -2.6, 0.04]), SHADE], [shape([-2.7, 0], [-2.5, -1.1], [-1.4, -1.6], [0.2, -1.5], [1.2, -1], [2, 0]), MAIN], [shape([-2.4, -1], [-1.4, -1.7], [0.2, -1.6], [0.9, -1.15], [0.3, -0.9], [-0.4, -1.2], [-1, -0.7], [-1.6, -1]), ACCENT, 0.4], [shape([1.3, 0], [1.4, -0.8], [2.1, -1.1], [2.9, -0.8], [3.2, 0]), MAIN], [strip([1.9, -0.45, 0.06], [2.5, -0.4, 0.06]), DARK, 0]],
 };
 function downed(armed) { // on its side, legs and tail stretched out
   return [

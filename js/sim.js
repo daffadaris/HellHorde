@@ -900,31 +900,37 @@ function moveEnemy(game, map, e, self, dt) {
   // Push away from neighbors, so the horde spreads out and piles up instead of stacking.
   let [px, py] = [0, 0];
   let met = 0;
-  const home = squareOf(e.x, e.y);
-  const wide = def.size > 6 ? 2 : 1;
+  const { x, y } = e;
+  const { size } = def;
+  const [next, xs, ys, sizes] = [links, nearX, nearY, bulk]; // read a dozen times per enemy, which is quicker from here
+  const home = squareOf(x, y);
+  const wide = size > 6 ? 2 : 1;
   for (let sy = -wide; sy <= wide && met < 14; sy++) {
     for (let sx = -wide; sx <= wide && met < 14; sx++) {
-      for (let o = heads[home + sy * WIDE + sx]; o >= 0; o = links[o]) {
+      for (let o = heads[home + sy * WIDE + sx]; o >= 0; o = next[o]) {
         if (o === self) continue;
-        const dx = e.x - nearX[o];
-        const dy = e.y - nearY[o];
-        const room = (def.size + bulk[o]) * 1.05;
+        const dx = x - xs[o];
+        const dy = y - ys[o];
+        const room = (size + sizes[o]) * 1.05;
         const d2 = dx * dx + dy * dy;
         if (d2 >= room * room) continue;
         const d = Math.sqrt(d2) || 0.01;
-        const force = ((room - d) / d) * (bulk[o] / def.size);
+        const force = ((room - d) / d) * (sizes[o] / size);
         px += dx * force;
         py += dy * force;
         if (++met >= 14) break;
       }
     }
   }
-  const press = Math.min(1, 26 / (Math.hypot(px, py) * 8 || 1)) * 8;
+  const press = px * px + py * py < 10 ? 8 : Math.min(1, 26 / (Math.hypot(px, py) * 8)) * 8; // most are hardly pushed, and Math.hypot is slow
   const go = foe && !(foe.man && def.king) ? 0 : speed;
   // Everyone strays from the straight line in their own rhythm, so the horde fills the roads instead of marching in file. At the edge of one they turn back to it.
   const stray = go && BROAD[c] ? Math.sin(game.time * e.rhythm + e.rhythm * 40) * 0.75 : 0;
-  const [cos, sin] = [Math.cos(stray), Math.sin(stray)];
-  const [dirX, dirY] = [field.dirX[c] * cos - field.dirY[c] * sin, field.dirX[c] * sin + field.dirY[c] * cos];
+  let [dirX, dirY] = [field.dirX[c], field.dirY[c]];
+  if (stray) {
+    const [cos, sin] = [Math.cos(stray), Math.sin(stray)];
+    [dirX, dirY] = [dirX * cos - dirY * sin, dirX * sin + dirY * cos];
+  }
   const [mx, my] = [(dirX * go + px * press) * dt, (dirY * go + py * press) * dt];
   if (go) e.aim = turn(e.aim, Math.atan2(dirY, dirX), dt * 8);
 
@@ -1353,7 +1359,8 @@ function fireTowers(game, dt) {
     b.cooldown -= dt * (1 + haste(i) + (game.alarm > 0 ? 1 : 0) + game.furies.reduce((most, f) => (f.haste > most && inRing(SLOTS[i], f) ? f.haste : most), 0));
     if (b.cooldown > 0 || arms.haste) return;
     const { x, y } = SLOTS[i];
-    const seen = game.enemies.filter((e) => e.hp > 0 && !e.under && !(e.def.flies && b.kind === 'cannon') && (e.x - x) ** 2 + (e.y - y) ** 2 <= arms.range ** 2);
+    const far = arms.range ** 2;
+    const seen = game.enemies.filter((e) => (e.x - x) ** 2 + (e.y - y) ** 2 <= far && e.hp > 0 && !e.under && !(e.def.flies && b.kind === 'cannon'));
     if (b.on?.length) b.on = b.on.filter((o) => seen.includes(o.e));
     if (!seen.length) return;
     b.cooldown = 1 / arms.rate + (arms.sweeps ? Math.max(-0.1, b.cooldown) : 0); // light keeps its pace exactly
@@ -1923,7 +1930,7 @@ function landPowers(game, dt) {
       if (p.gilds) { mark(e, p.lasts, p.marks * weak); gild(e, p.lasts, p.gilds * weak); e.hops = p.hops ?? false; }
       if (p.brittle) Object.assign(e, { brittle: p.brittle, brittleLeft: p.hold, burst: 0 });
     }
-    if (p.fire) game.fires.push({ storm: s.power === 'firestorm', x: s.x, y: s.y, r: p.radius, dmg: p.fire * growth, left: p.lasts, lasts: p.lasts });
+    if (p.fire) game.fires.push({ storm: s.power === 'firestorm', crater: s.power === 'meteor', x: s.x, y: s.y, r: p.radius, dmg: p.fire * growth, left: p.lasts, lasts: p.lasts });
     if (p.heals) bless(game, s, s.weak ? { ...p, heals: p.heals * weak, raises: 0 } : p);
     return false;
   });

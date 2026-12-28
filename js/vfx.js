@@ -1,6 +1,6 @@
 // Fire, blasts and what they leave on the ground, drawn like the rest: a dark line, flat tones, big shapes.
 // A blast is a short strip of pictures, as in a cartoon: a white star, a ball of fire, then smoke that breaks apart. They are painted for a radius of 20.
-import { INK, cel, crystal, darker, ellipse, hash, ink, lighter, line, rock, shape } from './paint.js';
+import { INK, bend, cel, crystal, darker, ellipse, hash, ink, lighter, line, rock, shape, strand } from './paint.js';
 
 export const BOOM_FRAMES = 12;
 // How long each picture stays, in shares: the opening flits by, the end takes its time. What is over in a blink keeps an even beat, or its first pictures would be skipped.
@@ -68,6 +68,21 @@ function smoke(g, v, spots, big, c, look = {}) {
   clouds(g, lumps, c, { ...look, holes, wisps });
 }
 
+function crackle(g, v, c) { // lightning runs off through the ground: a star that shrinks, and forks that creep outwards and burn away behind
+  const [far, gone] = [fast(part(v, 0, 0.4)), part(v, 0.3, 1)];
+  for (let i = 0; i < 7; i++) {
+    const [a, k, way] = [i * 0.898 + hash(i, 61) * 0.5, 17 + hash(61, i) * 13, i % 2 ? 1 : -1];
+    const jumps = [[2, 0], [0.3, 0.26], [0.42, -0.14], [0.66, 0.2], [0.76, -0.08], [1, 0.06]].map(([d, turn], j) => on(a + turn * way, j ? d * k * far : d));
+    const left = jumps.slice(Math.min(4, Math.floor(gone * 5.4)));
+    if (gone >= 1 || far < 0.2) continue;
+    line(g, left, 3.6 * (1 - gone * 0.6), c.rim);
+    line(g, left, 2 * (1 - gone * 0.6), i % 3 ? c.mid : c.late);
+    if (gone < 0.5) line(g, left, 0.8, c.hot);
+  }
+  const r = 15 * (1 - part(v, 0, 0.5));
+  if (r > 2) { ink(g, jagged(7, r, 0.5, 63, SLANT), c.main, 0.9, c.rim); fill(g, jagged(7, r * 0.62, 0.5, 63, SLANT), c.hot); }
+}
+
 /** One picture of a blast, or of any of the STRIPS below; `u` runs from 0 to 1. */
 export function boom(g, u, tone = 'fire') {
   if (STRIPS[tone]) { const [paint, colors] = STRIPS[tone]; paint(g, u, colors); return; }
@@ -80,6 +95,7 @@ export function boom(g, u, tone = 'fire') {
     return;
   }
   const v = (u - 0.16) / 0.84;
+  if (tone === 'volt') { crackle(g, v, c); return; }
   const out = 1 - (1 - v) ** 3;
   const lobes = Array.from({ length: 9 }, (_, i) => {
     const [a, h] = [i * 0.698 + hash(i, 5) * 0.4, hash(i, 9)];
@@ -276,6 +292,41 @@ function bloom(g, u, c) { // light opens on the ground like a flower, and its pe
   }
 }
 
+function grow(g, u, c) { // roots run from the middle to the very edge, leaves open along them; round, as a Blessing reaches equally far to all sides
+  const [out, gone] = [fast(part(u, 0.02, 0.42)), part(u, 0.62, 1)];
+  const flat = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
+  const roots = Array.from({ length: 12 }, (_, i) => {
+    const [a, h, way] = [i * 0.5236 + hash(i, 71) * 0.2, hash(71, i), i % 2 ? 1 : -1];
+    return { i, h, way, path: Array.from({ length: 15 }, (_, j) => { const t = (j / 14) * out; return flat(a + way * (Math.sin(t * 5.4 + h * 2) * 0.13 + Math.max(0, t - 0.72) * 1.1), 1.5 + t * 17.6); }) };
+  });
+  if (gone < 1) {
+    for (const { path } of roots) { g.save(); ink(g, strand(path, 1.5 * (1 - gone), 0.4 * (1 - gone)), c.root, 0.36, c.rim); g.restore(); }
+    for (const { i, h, way, path } of roots) for (let n = 0; n < 6; n++) {
+      const open = part(out, 0.18 + n * 0.14, 0.34 + n * 0.14) * (1 - part(gone, n * 0.09, 0.45 + n * 0.11));
+      if (open <= 0.05) continue;
+      const [[x, y], [px, py]] = [path[Math.min(14, 3 + n * 2 + (n > 4 ? 1 : 0))], path[Math.min(13, 2 + n * 2)]];
+      const turn = Math.atan2(y - py, x - px) + (n === 5 ? 0 : (n % 2 ? 1 : -1) * way * 0.95);
+      const long = open * (n === 5 ? 4.4 : 2.7 + h * 1.2);
+      const tip = [x + Math.cos(turn) * long, y + Math.sin(turn) * long];
+      const side = (k) => [x + Math.cos(turn + k) * long * 0.62, y + Math.sin(turn + k) * long * 0.62];
+      ink(g, shape([x, y], [...side(-0.75), ...tip], [...side(0.75), x, y]), (i + n) % 3 ? c.main : c.mid, 0.34, c.rim);
+      fill(g, shape([x, y], [...side(-0.6), ...tip], [...side(-0.1), x, y]), c.pale);
+    }
+  }
+  bud(g, u, 9, c, 1);
+}
+
+function dawn(g, u, c) { // light breaks over the ground in uneven rays, as far as it reaches
+  const [out, gone] = [fast(part(u, 0, 0.34)), part(u, 0.32, 1)];
+  if (gone >= 1) return;
+  for (const [m, color] of [[1, c.main], [0.55, c.hot]]) for (let i = 0; i < 13; i++) {
+    const [a, h] = [i * 0.483 + hash(i, 81) * 0.22, hash(81, i)];
+    const [near, far, w] = [2 + 17 * gone, 20 * out * (i % 3 ? 0.4 + h * 0.4 : 1), (0.05 + h * 0.05) * m * (1 - gone * 0.7)];
+    const at = (d, turn) => [Math.cos(a + turn) * d, Math.sin(a + turn) * d];
+    if (far > near + 1) ink(g, shape(at(near, 0), at(near + (far - near) * 0.7, -w), at(far, 0), at(near + (far - near) * 0.7, w)), color, m === 1 ? 0.4 : 0.01, m === 1 ? c.rim : color);
+  }
+}
+
 function wisp(g, u, c) { // what a flame leaves when it goes out: a thread of smoke that rises and curls over
   const [out, gone] = [fast(part(u, 0, 0.5)), part(u, 0.35, 1.02)];
   const thread = (foot, way, k) => Array.from({ length: 44 }, (_, j) => {
@@ -317,7 +368,7 @@ function zap(g, u, c) { // a knot of small sharp bolts that jumps from picture t
 
 const DUST = { rim: '#7d6248', main: '#b09070', mid: '#e8d6b6', hot: '#fffaf0', smoke: '#cdb491', pale: '#efe0c4', dark: '#6b4f38' };
 /** These lie on the ground: the horde walks through them. */
-export const LOW = new Set(['frost', 'glass', 'acid', 'gilt']);
+export const LOW = new Set(['frost', 'glass', 'acid', 'gilt', 'heal', 'dawn']);
 /** Every strip: how it is painted and in which colors. The tone of a blast is one of these, or fire, volt or dark. */
 export const STRIPS = {
   frost: [freeze, { rim: '#2f7fae', floor: '#8fd4f0', main: '#7fd6f8', mid: '#b8ecff', pale: '#d8f5ff', hot: '#ffffff' }],
@@ -332,7 +383,8 @@ export const STRIPS = {
   hex: [poof, { rim: '#5a1f70', main: '#d86af0', hot: '#fff0ff', smoke: '#c07ae0', pale: '#f0c0ff', dark: '#54246e' }],
   build: [poof, { ...DUST, rim: '#8a5208', main: '#ffd23a', pale: '#fff0b0', smoke: '#d8c09c' }],
   form: [bloom, { rim: '#8a4a08', main: '#ffb42e', mid: '#ffe06a', pale: '#fff6c8', hot: '#ffffff' }],
-  heal: [bloom, { rim: '#2f6f2a', main: '#6fd04a', mid: '#b4f07a', pale: '#f0ffd8', hot: '#ffffff' }],
+  heal: [grow, { rim: '#2f5f2a', root: '#8a6a3a', main: '#5cc040', mid: '#8fdc50', pale: '#d0f79a', hot: '#ffffff' }],
+  dawn: [dawn, { rim: '#c98a1e', main: '#ffd45a', hot: '#fff8d8' }],
   wisp: [wisp, { smoke: '#8a7c7e', pale: '#b3a6a2', dark: '#372b30' }],
   gust: [gust, { rim: '#4f7f7c', main: '#bfe4dc', hot: '#ffffff' }],
   zap: [zap, { rim: '#4a3a9a', main: '#7fb4ff', mid: '#cfe4ff', hot: '#ffffff' }],
@@ -400,22 +452,6 @@ export function crater(g, n) {
   fill(g, jagged(9, 12.4, 0.88, 30, SLANT), '#24131a');
 }
 export const craterFront = (g) => { for (const [x, y, r] of STONES.filter((s) => s[1] >= 2)) rock(g, x, y, r, '#8d7874'); }; // over the glow
-
-function tongue(g, x, y, k, sway) { // one flame, its foot at x, y
-  const body = (w, h, dx) => shape([x - 1.9 * w * k, y], [x - 2.9 * w * k, y - 3 * h * k, x - (0.9 - sway) * w * k, y - 4.4 * h * k], [x - (0.5 - sway) * w * k, y - 3.4 * h * k], [x + (0.4 + sway * 1.6 + dx) * w * k, y - 7.4 * h * k], [x + (1 + sway) * w * k, y - 4.2 * h * k], [x + 3 * w * k, y - 2.6 * h * k, x + 1.9 * w * k, y], [x, y + 0.9 * k, x - 1.9 * w * k, y]);
-  ink(g, body(1, 1, 0), '#ff5f1a', 0.55, '#7a2410');
-  fill(g, body(0.68, 0.7, 0), '#ffb62e');
-  fill(g, body(0.34, 0.38, 0), '#fff0b0');
-}
-/** Ground on fire, `r` wide to each side: glowing earth with flames standing on it. `beat` is 0 to 2. */
-export function blaze(g, r, beat) {
-  fill(g, soot(9, r, 0.86, 51, 0.7), 'rgba(44,24,24,.75)');
-  fill(g, soot(9, r * 0.8, 0.84, 51, 0.7), '#c43c18');
-  fill(g, soot(8, r * 0.56, 0.8, 52, 0.7), '#ff8a26');
-  const n = Math.max(3, Math.min(15, Math.round((r * r) / 42)));
-  const feet = Array.from({ length: n }, (_, i) => { const [a, d] = [i * 2.4 + 0.6, r * 0.8 * Math.sqrt((i + 0.4) / n)]; return [Math.cos(a) * d, Math.sin(a) * d * 0.7 + 1, i]; }).sort((p, q) => p[1] - q[1]);
-  for (const [x, y, i] of feet) { const at = (beat + i) % 3; tongue(g, x, y, (0.72 + hash(i, 61) * 0.36) * [1, 1.16, 0.88][at] * Math.min(1.25, 0.8 + r / 60), [-0.5, 0.2, 0.7][at]); }
-}
 
 // ---------- spells that fill a circle ----------
 // Round, not squeezed like the rest on the ground: a spell reaches equally far to all sides, and its edge has to show how far.
@@ -520,6 +556,17 @@ export function stormFloor(g, r, beat, cool = 0) {
     g.rotate((hash(i, 21) - 0.5) * 0.7);
     fill(g, around(8, (t, j) => { const k = wide * m * (0.78 + hash(j, i + 22) * 0.44); return [Math.cos(t) * k * 1.35, Math.sin(t) * k * 0.62]; }), color);
     g.restore();
+  }
+}
+/** Where smaller fires burn, `r` wide to each side: black earth, and on it, once all of the black lies, patches that glow. `beat` is 0 to 2. */
+export const charred = (g, r) => { fill(g, soot(9, r * 1.06, 0.84, 51, 0.88), 'rgba(44,24,24,.5)'); fill(g, soot(10, r * 0.96, 0.86, 52, 0.88), '#231418'); };
+export function smolder(g, r, beat) {
+  const n = Math.max(3, Math.min(12, Math.round(r / 3)));
+  const spots = Array.from({ length: n }, (_, i) => ({ a: i * 2.4 + 0.5, d: r * 0.68 * Math.sqrt((i + 0.3) / n), wide: Math.min(5.4, r * 0.3) * (0.7 + hash(i, 26) * 0.5) * [1, 1.1, 0.92][(beat + i) % 3], i }));
+  for (const [m, color] of [[1, '#6e2620'], [0.64, '#c8461a'], [0.32, '#ff9d2a']]) for (const { a, d, wide, i } of spots) {
+    if (m < 1 && i % 3 === 2) continue;
+    const [x, y] = [Math.cos(a) * d, Math.sin(a) * d * 0.86];
+    fill(g, around(8, (t, j) => { const k = wide * m * (0.78 + hash(j, i + 27) * 0.44); return [x + Math.cos(t) * k * 1.35, y + Math.sin(t) * k * 0.66]; }), color);
   }
 }
 // The outlines of three flames, foot at 0,0: a tall one with a lick on each side, one with two tips, a squat one that loses its tip. `s` is where the wind has them.
