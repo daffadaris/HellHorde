@@ -3,7 +3,7 @@
 import { towerPicture, deckHeight, archer } from '../../js/works.js';
 import { paintCreatures, FRAMES } from '../../js/creatures.js';
 import { SLOTS } from '../../js/data.js';
-import { newTower, crewLine } from './towers.js';
+import { newTower, crewLine, drumHeight } from './towers.js';
 
 const KINDS = { bolt: 'Bolt', cannon: 'Cannon', blade: 'Blade thrower', hook: 'Hook', beam: 'Soul beam' };
 const all = Object.keys(KINDS);
@@ -78,7 +78,7 @@ const text = (g, s, x, y, size = 20, align = 'left') => { g.font = `${size}px Ba
     crowd.forEach((s, n) => at(g, 250 + i * 500 + (s.x - mx) * 1.5, 702 + (s.y - my) * 1.5, 1.5, (h) => draw(h, all[n % 5], 1 + (n % 3))));
     g.restore();
   });
-  const top = (draw, k, l) => { const c = document.createElement('canvas'); c.width = c.height = 400; const h = c.getContext('2d'); h.translate(200, 200); h.scale(6, 6); h.translate(0, deckHeight(k, l)); draw(h, k, l); const d = h.getImageData(0, 0, 400, 400).data; for (let p = 3; p < d.length; p += 4) d[p] = d[p] > 200 && p < 4 * 400 * 200 ? 255 : 0; return d; };
+  const top = (draw, k, l) => { const c = document.createElement('canvas'); c.width = c.height = 400; const h = c.getContext('2d'); h.translate(200, 200); h.scale(6, 6); h.translate(0, draw === newTower ? drumHeight(k, l) - 2.6 : deckHeight(k, l)); draw(h, k, l); const d = h.getImageData(0, 0, 400, 400).data; for (let p = 3; p < d.length; p += 4) d[p] = d[p] > 200 && p < 4 * 400 * 200 ? 255 : 0; return d; };
   const tall = (m) => { let lo = 400; for (let p = 3; p < m.length; p += 4) if (m[p]) { lo = Math.floor(p / 1600); break; } return +((280 - lo) / 6).toFixed(1); };
   const same = (a, b) => { let [i, u] = [0, 0]; for (let p = 3; p < a.length; p += 4) { i += a[p] && b[p] ? 1 : 0; u += a[p] || b[p] ? 1 : 0; } return Math.round((100 * i) / u); };
   const wide = (m) => { let [lo, hi] = [400, 0]; for (let p = 3; p < m.length; p += 4) if (m[p]) { const x = ((p - 3) / 4) % 400; lo = Math.min(lo, x); hi = Math.max(hi, x); } return [+((lo - 200) / 6).toFixed(1), +((hi - 200) / 6).toFixed(1)]; };
