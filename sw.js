@@ -9,7 +9,7 @@ const FILES = [ // test/offline.test.js checks that nothing is missing
   'assets/map-4.webp', 'assets/map-5.webp', 'assets/map-6.webp', 'js/batch.js', 'js/camera.js', 'js/campaign.js', 'js/creatures.js', 'js/crowd.js',
   'js/data.js', 'js/fiends.js', 'js/icons.js', 'js/land.js', 'js/landmarks.js', 'js/lava.js', 'js/life.js', 'js/magic.js', 'js/main.js', 'js/maps.js',
   'js/men.js', 'js/music.js', 'js/paint.js', 'js/progress.js', 'js/props.js', 'js/realm.js', 'js/relics.js', 'js/scenery.js', 'js/sim.js',
-  'js/skin.js', 'js/skull.js', 'js/sound.js', 'js/tech.js', 'js/tide.js', 'js/tiles.js', 'js/tree.js', 'js/vfx.js', 'js/works.js', 'js/world.js',
+  'js/skin.js', 'js/skull.js', 'js/snapshot.js', 'js/sound.js', 'js/tech.js', 'js/tide.js', 'js/tiles.js', 'js/tree.js', 'js/vfx.js', 'js/works.js', 'js/world.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -8,6 +8,7 @@ import {
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
+import { freeze, thaw } from './snapshot.js';
 import { GUIDE_KEY, PROFILES, backup, earned, erase, left, loadProgress, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, techOf } from './progress.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
@@ -2570,6 +2571,7 @@ function freshField() {
   stains.width = stains.width; // wipes it
   marks = []; booms = []; wrecks = []; sprouts = []; ghosts = []; lances = [];
   infoSeen = 0;
+  battling = true;
   look({ ...eye, z: 1 });
   [moment, met, people, dawn, lastFall] = [null, new Set(), [], 0, CORES[0]];
   $('herald').hidden = true;
@@ -2613,6 +2615,8 @@ function musicButton() {
 
 // Every battle map is a page of its own, so another one is a fresh start of the page that goes straight into the battle.
 const GO_KEY = 'hellhorde-go';
+const NOW_KEY = 'hellhorde-now'; // the battle on the screen, for when the page is refreshed
+let battling = false; // not on the big map
 function enter(id, how) {
   if (id === MAP.id) return begin(how);
   try { sessionStorage.setItem(GO_KEY, how); } catch { /* the big map comes up first */ }
@@ -2625,6 +2629,26 @@ function begin(how) { // 'new', 'hard', or 'saved' to go on with the saved run
   game = run;
   freshField();
   uncover();
+}
+// A refresh goes on where the battle was. A new visit starts on the big map, and there the saved run counts.
+addEventListener('pagehide', () => {
+  try {
+    sessionStorage.removeItem(NOW_KEY);
+    if (battling && (game.phase === 'build' || game.phase === 'fight')) sessionStorage.setItem(NOW_KEY, freeze({ map: MAP.id, profile, game }));
+  } catch { /* storage blocked or full: the big map comes up first */ }
+});
+function pickUp() {
+  try {
+    const now = thaw(sessionStorage.getItem(NOW_KEY));
+    sessionStorage.removeItem(NOW_KEY);
+    if (now.map !== MAP.id || now.profile !== profile || now.game.built.length !== SLOTS.length) return false;
+    game = { ...createGame(), ...now.game }; // fills in what an older version did not have
+  } catch { return false; }
+  land.close();
+  freshField();
+  uncover();
+  if (game.phase === 'fight') pause();
+  return true;
 }
 // The picture and the words for a node of the tech tree.
 function nodePicture(n, size) {
@@ -2646,6 +2670,7 @@ const land = campaign({
 });
 function bigMap(what) {
   covered = true;
+  battling = false;
   select(null);
   $('cover').hidden = true;
   $('land').inert = false;
@@ -2978,7 +3003,7 @@ resize();
 let how = null;
 try { how = sessionStorage.getItem(GO_KEY); sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
 if (how) begin(how);
-else {
+else if (!pickUp()) {
   bigMap(peek(profile) ? undefined : MAPS[0].id); // somebody new only has to tap Fight
   const logo = $('logo');
   logo.hidden = false;
