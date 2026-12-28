@@ -931,8 +931,9 @@ function moveEnemy(game, map, e, self, dt) {
       }
     }
   }
-  const press = px * px + py * py < 10 ? 8 : Math.min(1, 26 / (Math.hypot(px, py) * 8)) * 8; // most are hardly pushed, and Math.hypot is slow
   const go = foe && !(foe.man && def.king) ? 0 : speed;
+  if (go && squeezes(game, e, dt)) [px, py] = [0, 0];
+  const press = px * px + py * py < 10 ? 8 : Math.min(1, 26 / (Math.hypot(px, py) * 8)) * 8; // most are hardly pushed, and Math.hypot is slow
   // Everyone strays from the straight line in their own rhythm, so the horde fills the roads instead of marching in file. At the edge of one they turn back to it.
   const stray = go && BROAD[c] ? Math.sin(game.time * e.rhythm + e.rhythm * 40) * 0.75 : 0;
   let [dirX, dirY] = [field.dirX[c], field.dirY[c]];
@@ -954,6 +955,25 @@ function moveEnemy(game, map, e, self, dt) {
   }
   if (open(e.x + mx, e.y)) e.x += mx;
   else if (open(e.x, e.y + my)) e.y += my;
+}
+
+// Two big ones bound for different bridges can meet head-on and hold each other up for good, and the wave would never end.
+// Whoever wants to go on but has stood still for `after` seconds, face to face with another, pays no heed to its neighbors for `lasts` seconds.
+// Only among the last `few` of a wave: a crowd pushes such a pair apart, and what happens at the walls stays as it is.
+const SQUEEZE = { few: 12, after: 3, lasts: 1, still: 6 }; // `still`: it has not come further than this
+function squeezes(game, e, dt) {
+  if (game.enemies.length > SQUEEZE.few || game.queue.length) return false;
+  if (e.slip > 0) { e.slip -= dt; return true; }
+  if (!(Math.abs(e.x - e.stoodX) < SQUEEZE.still && Math.abs(e.y - e.stoodY) < SQUEEZE.still)) { // also when it has not stood anywhere yet
+    Object.assign(e, { stoodX: e.x, stoodY: e.y, stood: 0 });
+    return false;
+  }
+  e.stood += dt;
+  if (e.stood < SQUEEZE.after) return false;
+  e.stood -= 1; // when it merely waits, look again in a second
+  if (!game.enemies.some((o) => o !== e && !o.def.flies && Math.cos(o.aim - e.aim) < -0.5 && Math.hypot(o.x - e.x, o.y - e.y) < (o.def.size + e.def.size) * 1.05)) return false;
+  e.slip = SQUEEZE.lasts;
+  return true;
 }
 
 // Under a standing wall it goes, and up again behind it.

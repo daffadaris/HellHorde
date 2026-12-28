@@ -740,3 +740,15 @@ test('every gate, road, build spot and the core lie inside the view that is alwa
 
 const { checkAnnex } = await import('./annex.js');
 checkAnnex();
+
+test('two big devils who meet head-on where the road forks get past each other', () => {
+  const game = createGame(1);
+  startWave(game);
+  while (game.enemies.length < 2) step(game);
+  game.queue = [];
+  game.enemies = game.enemies.slice(0, 2);
+  const brute = { takes: {}, ...ENEMIES.brute };
+  for (const [i, x, y, bridge] of [[0, 96.08, 251.71, 1], [1, 95.82, 244.09, 2]]) Object.assign(game.enemies[i], { type: 'brute', def: brute, x, y, px: x, py: y, bridge, over: false, hp: 1e9, maxHp: 1e9 });
+  for (let t = 0; t < 20 / STEP; t++) step(game);
+  for (const e of game.enemies) assert.ok(Math.hypot(e.x - 96, e.y - 248) > 60, `still at ${e.x}, ${e.y}`);
+});
