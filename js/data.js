@@ -69,10 +69,13 @@ export const SLOTS = [ // saved runs refer to these by number, so new spots of a
   ...place('plot', points(MAP.plots)),
   ...place('claim', points(MAP.claims)),
   ...MAP.relics.map(([kind, x, y]) => ({ place: kind, x, y })), // each takes only the work of its own name
+  ...MAP.annex.map(([x, y], i) => ({ place: 'plot', x, y, annex: i + 1 })), // open from this rank of Bigger town on
 ];
 /** Whether the lava has taken a spot by some wave. */
 export const sunk = (slot, wave) => SLOTS[slot]?.sinks <= wave;
-export const slotsOf = (kind) => SLOTS.flatMap((s, i) => (s.place === kind ? [i] : []));
+/** The spots every player has. */
+export const slotsOf = (kind) => SLOTS.flatMap((s, i) => (s.place === kind && !s.annex ? [i] : []));
+export const ANNEX = SLOTS.flatMap((s, i) => (s.annex ? [i] : []));
 export const GUIDE_SPOTS = { first: slotsOf('tower')[1], second: slotsOf('tower')[3], mine: slotsOf('plot')[0], gate: slotsOf('wall')[MAP.gates[0]] };
 
 // ---------- what you can build ----------
@@ -369,8 +372,8 @@ export const KINDS = {
   lodge: { place: 'lodge', name: "Rangers' lodge", offer: 'Hire the rangers', steps: [{ cost: 320, range: 92, men: 4, life: 260, dmg: 25, holds: 3, back: 12, shoots: 72, arrow: 75, unseen: true }] },
 };
 export const LURE = 60; // how far a camp draws passing hounds off their way, as walking distance
-/** Whether two slots are plots next door to each other: a Market lifts what stands there. */
-export const nextDoor = (a, b) => a !== b && SLOTS[a].place === 'plot' && SLOTS[b].place === 'plot' && Math.hypot(SLOTS[a].x - SLOTS[b].x, SLOTS[a].y - SLOTS[b].y) < 50;
+/** Whether two slots are plots next door to each other: a Market lifts what stands there. Those of Bigger town are nobody's neighbors, or Mines beside a Market would pay for everything. */
+export const nextDoor = (a, b) => a !== b && !SLOTS[a].annex && !SLOTS[b].annex && SLOTS[a].place === 'plot' && SLOTS[b].place === 'plot' && Math.hypot(SLOTS[a].x - SLOTS[b].x, SLOTS[a].y - SLOTS[b].y) < 50;
 /** The numbers of what stands on a slot at a level. Undefined past the last level, and for a form that does not exist. */
 export const gear = ({ kind, level, form }) => (level < FORM_LEVEL ? KINDS[kind].steps[level - 1] : KINDS[kind].forms[form]?.steps?.[level - FORM_LEVEL]);
 // Every section starts with a palisade.

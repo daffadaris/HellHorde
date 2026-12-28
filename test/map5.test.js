@@ -18,14 +18,14 @@ function fight(enemies, setup = () => {}) {
   return Object.assign(game, { queue: [], enemies });
 }
 const townOf = ({ x, y }) => (gap({ x, y }, CORES[0]) < gap({ x, y }, CORES[1]) ? 0 : 1);
-const plotsOf = (t) => SLOTS.flatMap((s, i) => (s.place === 'plot' && townOf(s) === t ? [i] : []));
+const plotsOf = (t) => SLOTS.flatMap((s, i) => (s.place === 'plot' && !s.annex && townOf(s) === t ? [i] : []));
 
 test('the plan is sound: free spots, both towns behind their own wall, no way around a wall', () => {
   assert.equal(MAP.id, 5);
   assert.equal(CORES.length, 2);
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
     if (place === 'plot') assert.ok(outside(x, y) < -10, `plot ${x},${y} is not in a town`);
     if (place === 'claim') assert.ok(outside(x, y) > 20 && overRift(x, y), `camp ${x},${y} is not on open land`);
     assert.ok(y > cliffs(x)[0] && y < cliffs(x)[1] && x > AREA.x0 && x < AREA.x1, `${place} ${x},${y} is off the field`);
@@ -148,3 +148,6 @@ test('the first Scorpions are few, and there is always something to do besides',
   for (let w = 1; w <= LAST_WAVE; w++) assert.ok(waveGroups(w).length <= 4);
   assert.ok(CORE.x > 700);
 });
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();

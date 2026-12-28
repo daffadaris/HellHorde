@@ -21,9 +21,9 @@ const FAR = PORTALS[0]; // nothing shoots there
 
 test('the plan is sound: spots are free, outposts out of reach, the town between the wall and the mountain', () => {
   assert.equal(MAP.id, 4);
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS, ...BONES]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
     if (place === 'plot') assert.ok(outside(x, y) < -10, `plot ${x},${y} is not in the town`);
     if (place === 'claim') assert.ok(outside(x, y) > 20 && overRift(x, y), `camp ${x},${y} is not between the wall and the rift`);
     assert.ok(y > cliffs(x)[0] && y < cliffs(x)[1], `${place} ${x},${y} is off the field`);
@@ -128,3 +128,6 @@ test('the first Bonecallers come in a small wave, and the wave with the new gate
   assert.ok(health(opening) < health(opening - 1) && health(opening) < health(opening + 1));
   assert.ok(CORE.x < 300 && CORE.y < 200);
 });
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();

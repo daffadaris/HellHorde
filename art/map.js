@@ -1,13 +1,16 @@
 // Paints the battlefield. Run through art/bake.html; the game only loads the finished pictures.
 // The ground is made of outlined shapes: the edges of the land are traced from functions of a point, then drawn in flat colors.
 // What stands on it is drawn with the brushes of js/paint.js.
-import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
+import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS as ALL_SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
 import { AREA, hash, noise, fbm, rnd, rgb, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, flag, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
 import { spot } from '../js/works.js';
 import { round, trace as traced } from './trace.js';
 
 const HEALED = new URLSearchParams(location.search).has('healed'); // the same land after the war: the light of the last victory uncovers it
+const SLOTS = ALL_SLOTS.filter((s) => !s.annex);
+const ANNEX = ALL_SLOTS.find((s) => s.annex === Number(new URLSearchParams(location.search).get('clear'))); // this plot of Bigger town is open, and what stood there is gone
+const makesWay = (x, y, r) => Boolean(ANNEX) && Math.hypot(x - ANNEX.x, y - ANNEX.y) <= 10 + r;
 const S = HEALED ? 2 : 3; // pixels per game unit; the healed land is only seen for a moment
 
 const W = (AREA.x1 - AREA.x0) * S;
@@ -368,7 +371,7 @@ export function paintMap() {
   for (const b of BRIDGES) if (!TIDAL.includes(b)) (b === BRIDGES[MAP.ribs] ? ribs : bridge)(g, q, b); // the game itself draws what the tide moves over
   if (!HEALED) PORTALS.forEach((p, i) => { if (!MAP.late?.[i] && !(BASALT && i === 0)) gate(g, q, p); }); // nor what opens later
   for (const o of OUTPOSTS) (o.sinks < Infinity ? HEALED ? tarn : hollow : knoll)(g, o, isHell(o.x, o.y));
-  for (const s of SLOTS) if (s.place !== 'wall') { g.save(); g.translate(s.x, s.y); spot(g, s.place, isHell(s.x, s.y)); g.restore(); }
+  for (const s of ANNEX ? [...SLOTS, ANNEX] : SLOTS) if (s.place !== 'wall') { g.save(); g.translate(s.x, s.y); spot(g, s.place, isHell(s.x, s.y)); g.restore(); }
 
   // Everything that stands, from the back to the front.
   const things = [];
@@ -401,7 +404,7 @@ export function paintMap() {
     else if (k % 29 === 2) stand(x, y, flower);
   }
   for (const [x, y, rx, ry] of ROCKS) stand(x, y + ry * 0.6, (c, u, v) => { rock(c, u, v, rx * 1.05, isHell(x, y) ? '#6d636e' : '#a8a29e', ry * 1.7); rock(c, u + rx * 0.9, v + 1.6, rx * 0.4, isHell(x, y) ? '#5a515c' : '#96908c'); });
-  HOUSES.forEach(([x, y, w, d, a], i) => stand(x, y + (Math.abs(Math.sin(a)) > 0.7 ? w : d) * 0.36, (c, u, v) => home(c, u, v, w, d, a, i)));
+  HOUSES.forEach(([x, y, w, d, a], i) => makesWay(x, y, Math.max(w, d) / 2) || stand(x, y + (Math.abs(Math.sin(a)) > 0.7 ? w : d) * 0.36, (c, u, v) => home(c, u, v, w, d, a, i)));
   const free = (x, y, r) => toStreet(x, y) > 5 + r && outside(x, y) < -9 - r && y > cliffs(x)[0] + 6 && y < cliffs(x)[1] - 4 && CORES.every((c) => Math.hypot(x - c.x, y - c.y) > 24 + r)
     && SLOTS.every((s) => Math.hypot(x - s.x, y - s.y) > (s.place === 'plot' ? 15 : 12) + r) && HOUSES.every(([hx, hy, w, h]) => Math.hypot(x - hx, y - hy) > Math.max(w, h) / 2 + r + 1.5);
   const planted = [];
@@ -411,7 +414,7 @@ export function paintMap() {
     const [x, y, r] = [west + rnd() * (east - west), north + rnd() * (south - north), 2.2 + rnd() * 1.4];
     if (!free(x, y, r) || planted.some((p) => Math.hypot(p[0] - x, p[1] - y) < 5.4)) continue;
     planted.push([x, y]);
-    stand(x, y, k % 4 === 0 ? barrel : k % 4 === 1 ? (c, u, v) => grown(c, u, v, r + 0.8) : (c, u, v) => bush(c, u, v, leaves(u, v)));
+    if (!makesWay(x, y, r + 5)) stand(x, y, k % 4 === 0 ? barrel : k % 4 === 1 ? (c, u, v) => grown(c, u, v, r + 0.8) : (c, u, v) => bush(c, u, v, leaves(u, v)));
   }
   for (const c of ends) stand(c.x, c.y, cornerTower); // the others carry the player's towers
   const trade = curve((MAP.trade ?? []).map(([x, y]) => ({ x, y })));
@@ -827,7 +830,7 @@ function home(g, x, y, w, d, a, i) {
   const wide = (end ? d : w) * 0.94;
   const roof = MAP.id !== 5 ? ROOFS[Math.floor(hash(i, 5) * ROOFS.length)] : (second(x, y) ? ['#5b7fa8', '#6c8fb4', '#4d6e96'] : ['#cf6440', '#bd5636', '#dc7a4e'])[i % 3];
   // Old families there build upward. Only where the tower hides nothing you can tap.
-  if (MAP.id === 5 && hash(i, 8) < 0.62 && [...SLOTS, ...CORES].every((s) => Math.abs(s.x - x) > 14 || s.y > y + 2 || s.y < y - 42)) {
+  if (MAP.id === 5 && hash(i, 8) < 0.62 && [...SLOTS, ...CORES, ...(ANNEX ? [ANNEX] : [])].every((s) => Math.abs(s.x - x) > 14 || s.y > y + 2 || s.y < y - 42)) {
     const [h, t] = [20 + hash(i, 3) * 13, Math.min(7.6, wide * 0.72)];
     const stone = ['#e0c99c', '#d3b98a', '#e9d8b4'][i % 3];
     shadow(g, x + 2, y + 0.4, t, 2.6);

@@ -21,9 +21,9 @@ function fight(spots, setup = () => {}) {
 
 test('the plan is sound: spots are free, outposts out of reach, the town inside the wall and the wall inside the rift', () => {
   assert.equal(MAP.id, 2);
-  for (const { place, x, y } of SLOTS) {
+  for (const { place, x, y, annex } of SLOTS) {
     for (const [rx, ry, w, h] of [...ROCKS, ...PITS]) assert.ok(((x - rx) / w) ** 2 + ((y - ry) / h) ** 2 > 1, `${place} ${x},${y} is on a boulder or over a pit`);
-    if (place === 'plot') for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
+    if (place === 'plot' && !annex) for (const [hx, hy, w, h] of HOUSES) assert.ok(Math.hypot(x - hx, y - hy) > 8 + Math.min(w, h) / 2, `plot ${x},${y} is under a house`);
     if (place === 'plot') assert.ok(outside(x, y) < -10, `plot ${x},${y} is not in the town`);
     if (place === 'claim') assert.ok(outside(x, y) > 20 && overRift(x, y), `camp ${x},${y} is not between the wall and the rift`);
   }
@@ -119,3 +119,6 @@ test('rangers keep their place and shoot at flyers', () => {
   assert.ok(game.enemies[0].hp < 1e9);
   assert.deepEqual(game.troops.map((t) => [t.x, t.y]), before);
 });
+
+const { checkAnnex } = await import('./annex.js');
+checkAnnex();

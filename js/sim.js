@@ -292,6 +292,9 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 export const discount = (game) => Math.max(0, ...boons(game, 'discount')); // only the best forge counts
 
+/** Whether a spot can't be used, now or in this battle: the lava took it, or Bigger town has not opened it. */
+export const isShut = (game, slot) => sunk(slot, game.wave) || (SLOTS[slot]?.annex ?? 0) > rank(game, 'annex');
+
 /** Whether the next tower costs nothing: the first one of a battle, with the Founding stone. */
 export const isGift = (game, kind) => KINDS[kind].place === 'tower' && !game.founded && rank(game, 'founding') > 0;
 
@@ -313,7 +316,7 @@ function pay(game, cost) {
 }
 
 export function build(game, slot, kind) {
-  if (game.built[slot] || SLOTS[slot]?.place !== KINDS[kind]?.place || !canUse(game, kind) || sunk(slot, game.wave)) return false;
+  if (game.built[slot] || SLOTS[slot]?.place !== KINDS[kind]?.place || !canUse(game, kind) || isShut(game, slot)) return false;
   const cost = price(game, kind);
   if (!pay(game, cost)) return false;
   if (KINDS[kind].place === 'tower') game.founded = true;

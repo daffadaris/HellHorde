@@ -3,6 +3,7 @@
 const CACHE = 'hellhorde'; // other sites on this address have caches of their own: touch only this one
 const FILES = [ // test/offline.test.js checks that nothing is missing
   './', 'index.html', 'manifest.webmanifest',
+  'assets/annex-1.webp', 'assets/annex-2.webp', 'assets/annex-3.webp', 'assets/annex-4.webp', 'assets/annex-5.webp', 'assets/annex-6.webp',
   'assets/bangers.woff2', 'assets/glow-1.webp', 'assets/glow-2.webp', 'assets/glow-3.webp', 'assets/glow-4.webp', 'assets/glow-5.webp',
   'assets/glow-6.webp', 'assets/healed-1.webp', 'assets/healed-2.webp', 'assets/healed-3.webp', 'assets/healed-4.webp', 'assets/healed-5.webp',
   'assets/healed-6.webp', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/map-1.webp', 'assets/map-2.webp', 'assets/map-3.webp',

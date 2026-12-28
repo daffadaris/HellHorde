@@ -214,6 +214,14 @@ test('the tree makes room for more kinds of towers and buildings, and forgetting
   assert.ok(p.kit.towers.length <= KIT.towers.max);
 });
 
+test('Bigger town needs Town guilds and the third battle', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  assert.deepEqual(missing(p, 'annex'), ['guilds', 3]);
+  p.stars[3] = 1;
+  assert.ok(learn(p, 'wagons') && learn(p, 'guilds') && learn(p, 'annex') && learn(p, 'annex') && !learn(p, 'annex'));
+  assert.equal(techOf(p).annex, 2);
+});
+
 test('souls are paid once for every kill, lost or won, and more in a trial', () => {
   const game = createGame(1);
   game.kills = 105;

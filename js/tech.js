@@ -172,6 +172,7 @@ group('base', [600, 330, 1], 'founding', { name: 'Founding stone', sign: 'star',
 group('base', [240, 310, 1], 'wagons', { name: 'Supply wagons', sign: 'tower', costs: [400, 800], text: (n) => `Take ${KIT.towers.max + n} kinds of tower into battle instead of ${KIT.towers.max}` }, {
   guilds: { name: 'Town guilds', sign: 'hammer', costs: [300, 600], text: (n) => `Take ${KIT.buildings.max + n} kinds of building into battle instead of ${KIT.buildings.max}` },
 });
+group('base', [350, 340, 1], 'annex', { name: 'Bigger town', sign: 'wall', needs: 'guilds', wins: 3, costs: [900, 1800], text: (n) => (n > 1 ? 'Two more building plots in every battle. Markets do not lift them' : 'One more building plot in every battle. Markets do not lift it') });
 group('base', [110, 330, 1], 'gather', { name: 'Soul nets', sign: 'soul', costs: climb(80, 4), text: (n) => `Slain devils leave ${percent(n * GAIN.gather)} more souls` });
 
 // ---------- what a battle asks ----------
