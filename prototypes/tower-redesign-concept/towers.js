@@ -204,25 +204,30 @@ const CREW = {
     before: (h) => { line(h, [[0.4, -2.4], [-3.6, -6.6]], 1.05); line(h, [[0.4, -2.4], [-3.6, -6.6]], 0.55, '#b98a58'); part(h, [[-5.2, -6.6], [-3.2, -8.8], [-1.9, -7.6], [-3.9, -5.4]], level > 2 ? BRASS : IRON, { w: 0.4 }); },
     after: (h) => arm(h, [[-1.4, -3.8], [-0.9, -2.4], [0.5, -2.5]], SKIN),
   }),
-  mage: (g, x, y, level) => { // an old wizard: wide hat, long beard, a robe down to the floor, one hand on his staff
-    const [coat, trim] = [town(level), ['#d8c79e', '#d9a8ea', BRASS][level - 1]];
+  mage: (g, x, y, level) => { // the keeper of the claw: a robe and hood of the tower's own colors, its eye as a clasp, a claw for a staff
+    const robe = ['#766b84', '#6a5a94', '#58498c'][level - 1];
+    const trim = ['#9d93aa', '#b7a4d8', BRASS][level - 1];
     soft(g, x + 0.3, y, 3, 1.4, 0.55);
     g.save(); g.translate(x, y);
-    const staff = [[2.6, 0.2], [2.5, -4], [2.7, -7.4], ...curve([2.7, -7.4], [2.8, -9.4], [1.7, -8.6], 5).slice(1)];
-    line(g, staff, 1.15); line(g, staff, 0.62, '#a8713f'); // the staff ends in a crook
-    part(g, [[-1.5, -4.9], [0, -5.4, 1.5, -4.9], [1.9, -2.6, 2.6, -0.2], [0, 0.9, -2.6, -0.2], [-1.9, -2.6, -1.5, -4.9]], coat, { round: true, w: 0.42, edge: 0.28 });
-    const hem = curve([-2.45, -0.55], [0, 0.45], [2.45, -0.55], 8); line(g, hem, 0.6, trim);
-    part(g, [[1, -4.7], [2.2, -4.5, 3, -3.4], [2.5, -2.3], [1.2, -3.1]], coat, { w: 0.36, edge: 0.22 }); // his sleeve, and the hand on the staff
-    ink(g, ellipse(2.5, -3.2, 0.62), SKIN, 0.28);
-    part(g, oval(0.1, -6, 1.85, 1.6, 16), SKIN, { w: 0.4, edge: 0.2, dark: 0.3 });
-    part(g, [[-1.75, -6], [-1.2, -5, -0.4, -5.1], [0.2, -5.3, 0.8, -5.1], [1.5, -5, 1.95, -6], [2.2, -3.6, 0.5, -1.5], [-1.9, -3.2, -1.75, -6]], '#f1edf2', { w: 0.34, edge: 0.2, dark: 0.22 });
-    for (const q of [[[-0.7, -4.4], [-0.4, -3.2], [0.1, -2.5]], [[0.7, -4.4], [0.7, -3.4], [0.5, -2.7]]]) line(g, q, 0.17, '#b9b0c4');
-    for (const e of [-0.5, 1.05]) { g.fillStyle = '#2b1a18'; g.fill(ellipse(e, -6.1, 0.26, 0.4)); }
-    part(g, oval(0.4, -5.4, 0.5, 0.42, 10), '#e9a878', { w: 0.2, edge: 0.14 });
-    g.translate(0, -0.7);
-    part(g, [[-1.8, -6.8], [-1.5, -9.2], [-0.5, -10.8], [-1.9, -11.8], [0.9, -12, 1.5, -9.4], [1.95, -6.8]], coat, { round: true, w: 0.42, edge: 0.3 }); // the hat: its cone with a bent tip, the band, the brim
-    line(g, curve([-1.65, -7.8], [0.1, -7.2], [1.8, -7.8], 6), 0.7, trim);
-    part(g, [[-2.7, -6.8], [-1.4, -7.5, 0.1, -7], [1.6, -7.5, 2.8, -6.8], [1.4, -6.1, 0.1, -6.35], [-1.4, -6.1, -2.7, -6.8]], coat, { w: 0.38, edge: 0.24 });
+    part(g, [[-1.5, -4.9], [0, -5.4, 1.5, -4.9], [1.9, -2.6, 2.6, -0.2], [0, 0.9, -2.6, -0.2], [-1.9, -2.6, -1.5, -4.9]], robe, { round: true, w: 0.42, edge: 0.28 });
+    line(g, curve([-2.45, -0.5], [0, 0.5], [2.45, -0.5], 8), 0.55, trim);
+    part(g, [[-1.05, -4.6], [1.05, -4.6], [1.2, -0.5], [0, 0.35], [-1.2, -0.5]], town(level), { w: 0.28, edge: 0.2 }); // a stole in the color of the kingdom
+    part(g, [[1, -4.7], [2.2, -4.5, 3, -3.4], [2.5, -2.3], [1.2, -3.1]], robe, { w: 0.36, edge: 0.22 });
+    // the hood: a lined opening, a point that bends back, and his face in its shade
+    part(g, [[-2.3, -4.6], [-2.8, -7.6, -1.5, -9.6], [-0.9, -11, -1.7, -12.6], [1, -11.6, 1.5, -9.2], [2.2, -7.4, 2, -4.6], [0, -3.7, -2.3, -4.6]], robe, { round: true, w: 0.44, edge: 0.32 });
+    part(g, [[-1.75, -5], [-2, -7.8, 0.1, -9.2], [2.1, -7.8, 1.8, -5], [0, -4.2, -1.75, -5]], trim, { w: 0.26, edge: 0.18 });
+    ink(g, shape([-1.35, -5], [-1.6, -7.4, 0.1, -8.4], [1.7, -7.4, 1.4, -5], [0, -4.4, -1.35, -5]), '#2a1c36', 0.2);
+    part(g, oval(0.05, -6, 1.3, 1.35, 14), '#d9a682', { w: 0.18, edge: 0.12, dark: 0.4 });
+    for (const [e, d] of [[-0.5, 1], [0.62, -1]]) { glow(g, e, -6.3, 0.75, '255,110,215', 0.5); g.fillStyle = '#3a1838'; g.fill(shape([e - 0.52, -6.3 - d * 0.18], [e, -6.75, e + 0.52, -6.3 + d * 0.18], [e, -5.85, e - 0.52, -6.3 - d * 0.18])); g.fillStyle = '#ffc4f0'; g.fill(ellipse(e, -6.28, 0.27, 0.2)); } // his eyes shine like the crystal
+    part(g, [[-1.35, -5.7], [-0.6, -5.2, 0.1, -5.3], [0.8, -5.2, 1.45, -5.7], [1.5, -3.6, 0.1, -2.2], [-1.4, -3.6, -1.35, -5.7]], '#e4dfea', { w: 0.3, edge: 0.18, dark: 0.26 });
+    line(g, [[-0.35, -4.5], [-0.1, -3.2]], 0.16, '#8f86a0'); line(g, [[0.55, -4.5], [0.35, -3.3]], 0.16, '#8f86a0');
+    part(g, oval(0.1, -5.55, 0.4, 0.34, 10), '#d08e6c', { w: 0.16, edge: 0.1 });
+    line(g, [[2.75, 0.2], [2.75, -4], [2.9, -7]], 1.15); line(g, [[2.75, 0.2], [2.75, -4], [2.9, -7]], 0.62, '#6f5a68');
+    glow(g, 2.95, -8.4, 2.2, '255,110,212', 0.8);
+    ink(g, ellipse(2.95, -8.4, 0.72, 0.85), '#ff86da', 0.26); g.fillStyle = '#ffe2f8'; g.fill(ellipse(2.75, -8.7, 0.25, 0.3));
+    for (const s of [-1, 1]) part(g, limbOf(curve([2.95 + s * 0.2, -6.8], [2.95 + s * 1.8, -8], [2.95 + s * 0.5, -10], 6), (q) => 0.5 * (1 - q * 0.9)), trim, { w: 0.28, edge: 0.14 });
+    ink(g, ellipse(2.7, -3.2, 0.62), SKIN, 0.28);
+    part(g, [[-1, -1.6], [0, -2.5], [1, -1.6], [0, -0.7]], trim, { w: 0.26, edge: 0.14 }); g.fillStyle = '#ff6fd0'; g.fill(ellipse(0, -1.6, 0.42, 0.36)); g.fillStyle = '#5a1450'; g.fill(ellipse(0, -1.6, 0.13, 0.34)); // the eye
     g.restore();
   },
 };
@@ -394,7 +399,7 @@ const FORT = {
       f('#dc78c0', [x - w * 0.86, lo + 0.4], [l, lo + 1], [x, base]); f('#b03a96', [l, lo + 1], [m, lo + 0.8], [x, base]); f('#74246a', [m, lo + 0.8], [x + w * 0.86, lo], [x, base]);
       line(g, [[x - w + 0.5, sh + 1.4], [x - w * 0.8 + 0.3, lo - 0.3]], 0.36, '#ffffff'); line(g, [[l + 0.4, sh + 2.4], [l + 0.4, lo - 1]], 0.26, '#ffc8f0'); line(g, [[m - 0.5, lo - 1.6], [l + 0.9, lo]], 0.2, '#ff9ee0');
     }
-    CREW.mage(g, -3.7, -3.3, level);
+    CREW.mage(g, -3.9, -3.3, level);
     g.restore();
     for (const s of [-1, 1]) { finger(curve([s * 8.4, 5.2], [s * 14.6, -6], [s * 6.6, -14.6], 16), 2.5, s < 0 ? lighter(rock, 0.08) : darker(rock, 0.12)); part(g, [[s * 8.8 - 2.9, 7], [s * 8.8 - 2.2, 4.2], [s * 8.8, 3.4], [s * 8.8 + 2.3, 4.4], [s * 8.8 + 2.8, 7], [s * 8.8, 7.9]], darker(rock, 0.1), { edge: 0.4 }); }
   },
