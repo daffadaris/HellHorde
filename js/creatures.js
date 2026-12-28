@@ -16,7 +16,7 @@ const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1, boss:
 /** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii. */
 export const STANCE = {
   hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], furnace: [0.1, 1.8], archfiend: [0.2, 1.9],
-  dog: [0, 1.7], warhound: [0, 1.7], knight: [0, 1.7], piglet: [0, 1.7], beastman: [0.2, 2.9],
+  knight: [0, 1.7],
 };
 export const PLAIN = [0, 1.25]; // everyone else
 const GROUND = 0.6; // how far above the lower edge of its frame it stands
@@ -315,8 +315,8 @@ const DEAD = {
 };
 
 // Your own soldiers are drawn the same way.
-const WALKERS = { ...ENEMIES, ...MEN, piglet: { size: 2.4 } }; // what a witch hut makes of a devil
-const men = paintMen({ strip, fang, leg, moved });
+const WALKERS = { ...ENEMIES, ...MEN };
+const men = paintMen({ strip });
 Object.assign(BODY, men.body);
 Object.assign(DEAD, men.dead);
 Object.assign(COLORS, MEN_COLORS);
@@ -366,34 +366,6 @@ function draw(g, type, frame) {
     for (const [front, c, bold = 1] of parts.slice(i + 1)) if (bold && c !== ACCENT) g.stroke(front);
     g.restore();
   });
-}
-
-/** How high up a cursed creature turns to gold, in body radii above the ground. Whatever flies has its feet up in the air. */
-export const goldTo = (type) => (WALKERS[type].flies ? 5.1 : 1.9);
-/** What a curse lays over a creature: one frame of its sheet, `n` across and `row` down, in gold from its feet up to its chest. `k` is pixels per game unit. One at a time, as all of a boss at once would hold up the game. */
-export function halfGold({ sheet, cell, foot }, type, k, n, row) {
-  const gold = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
-  const g = gold.getContext('2d');
-  const lay = (how) => { g.globalCompositeOperation = how; g.drawImage(sheet, n * cell, row * cell, cell, cell, 0, 0, cell, cell); };
-  const over = (how, color) => { g.globalCompositeOperation = how; g.fillStyle = color; g.fillRect(0, 0, cell, cell); };
-  lay('source-over');
-  over('saturation', '#808080'); // light and dark stay, so the lines and shades of the creature do too
-  over('color-dodge', '#8c8c8c');
-  over('multiply', '#ffc62e');
-  lay('destination-in');
-  const unit = WALKERS[type].size * k;
-  const edge = Array.from({ length: 9 }, (_, j) => [(j / 8) * cell, foot - unit * goldTo(type) + (j % 2 ? 0.3 : -0.16) * unit * (0.6 + ((j * 5) % 4) * 0.25)]); // ragged, and it shines
-  g.globalCompositeOperation = 'source-atop';
-  g.strokeStyle = '#fff3b4';
-  g.lineWidth = unit * 0.22;
-  g.beginPath();
-  for (const [x, y] of edge) g.lineTo(x, y);
-  g.stroke();
-  g.globalCompositeOperation = 'destination-out';
-  g.lineTo(cell, 0);
-  g.lineTo(0, 0);
-  g.fill();
-  return gold;
 }
 
 /** One frame of a sheet, `n` across and `row` down, as a flat dark shape, cut like a stencil: its lines are left open, or a small one would be a blot. The shadow at its feet is left out. */

@@ -1,25 +1,25 @@
 import {
-  MAP, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, nextDoor, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
+  MAP, FIELD, LINES, RING, TIDAL, highTide, sunk, opening, gatesAt, SECTIONS, SLOTS, HOUSES, PORTALS, GUIDE_SPOTS, KINDS, FORM_LEVEL, gear, WALL, POWERS, ENEMIES, MEN, HEROES, CORES, LAST_WAVE, waveGroups,
 } from './data.js';
 import { MAPS } from './maps.js';
 import {
   STEP, createGame, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
-  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, fenceTo, invite, manaCost, aimed,
+  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed,
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
 import { freeze, thaw } from './snapshot.js';
-import { GUIDE_KEY, PROFILES, backup, earned, erase, glance, left, loadProgress, nowKey, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, savedAt, store, techOf } from './progress.js';
+import { GUIDE_KEY, PROFILES, backup, crown, earned, erase, glance, left, loadProgress, nowKey, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, savedAt, store, techOf } from './progress.js';
 import { createAccount } from './account.js';
 import { CLOUD } from './cloud.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
 import { AREA, FLAT, INK, ellipse, hash, ink, shape } from './paint.js';
-import { paintCreatures, halfGold, goldTo, silhouette, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
-import { towerBase, towerPicture, deckHeight, saw, vine, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, cornerRoof, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
-import { aim, bush, claw, clawed, cracked, cursed, dripping, frosted, gilded, hurled, lance, leaf, pit, risen, star, swirl } from './magic.js';
-import { BOOM_FRAMES, CRUMBS, DOOR_LIFE, DOOR_SLAM, LOW, MARKS, PRINT_LIFE, SHATTER, bolt, boom, burn, charred, coinFall, crater, craterFront, craterGlow, doorPicture, embers, flame, fork, forkGlow, frostPatch, goldPrint, iceField, icePicture, meteor, paintPicture, patchPicture, pictureAt, printPicture, rimSliver, rime, rolled, smolder, snowflake, stormFloor, swept, trapdoor, warPaint, waveSpike, windStreak } from './vfx.js';
+import { paintCreatures, silhouette, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
+import { towerBase, towerPicture, deckHeight, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
+import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from './magic.js';
+import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
 import { causeway } from './tide.js';
 import { skull } from './skull.js';
@@ -93,13 +93,13 @@ function undo() {
   save();
   updateHud();
 }
-const OLD_TOWN = ['mine', 'treasury', 'forge', 'market', 'mason', 'infirmary'];
 function loadSave() {
   try {
     const run = { ...createGame(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; // fills in what older versions did not save
     run.kit ??= Object.values(progress.kit).flat(); // from before there was a choice
-    if (!run.kit.some((id) => KIT.buildings.all.includes(id))) run.kit.push(...OLD_TOWN); // from before buildings were chosen
+    if (!run.kit.some((id) => KIT.buildings.all.includes(id))) run.kit.push(...KIT.buildings.all); // from before buildings were chosen
     run.low = Math.min(run.low, run.coreHp); // from before there were stars
+    clearOut(run);
     while (run.built.length < SLOTS.length) run.built.push(null); // from before there were camps
     if (run.phase !== 'build' || run.built.length !== SLOTS.length || run.walls.length !== SECTIONS.length) return null;
     for (const b of run.built) if (b?.form && b.level < FORM_LEVEL) b.level = FORM_LEVEL; // forms came at level 3 for a day
@@ -110,6 +110,7 @@ function loadSave() {
 }
 
 const progress = loadProgress(); // stars, souls and the tech tree
+if (progress.kingdom) { dress(progress.kingdom); dressMen(); }
 
 // ---------- layout ----------
 
@@ -171,14 +172,13 @@ const base = (g, dx = 0, dy = 0) => {
 };
 
 const fineness = () => Math.max(1, Math.min(eye.z, (4 * quality) / k));
-let goldens = {}; // the horde in gold, each picture painted when the first of them needs it
-const golden = (type, n, row) => (goldens[`${type}${n},${row}`] ??= halfGold(horde[type], type, grain, n, row));
+let stencils = {}; // dark shapes of the horde, each painted when the first of them needs it
 function paintAnew() {
   crisp = fineness();
   sprites.clear();
   crowded.forget();
   horde = paintCreatures(grain = k * crisp);
-  goldens = {};
+  stencils = {};
 }
 let settled;
 /** Moves the eye. Once it rests, what has become too coarse is painted finer; it stays so, as painting takes a moment. */
@@ -343,7 +343,7 @@ function drawPeople() {
 let puffs = []; // soft blobs of fire, smoke and dust
 let bits = []; // flying crumbs
 let rings = [];
-let riders = []; // dragons of the stable on their way over the road
+let riders = []; // dragons on their way over the road
 let arrows = [];
 let flashes = []; // lightning
 let ice = [];
@@ -515,31 +515,8 @@ const onEvent = {
   },
   fire(e) {
     sound(e.kind);
-    if (e.kind === 'gale' && e.form !== 'whirl') { // wind racing out of the horn
-      play('gust', e.x + Math.cos(e.aim) * 6, e.y + Math.sin(e.aim) * 5, e.r * 0.54, 0.6, { turn: e.aim });
-      for (let i = 0; i < 6; i++) {
-        const [a, d] = [e.aim + between(-0.5, 0.5), between(0.1, 0.55) * e.r];
-        const speed = between(70, 150);
-        puff('dust', e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, between(4, 8), between(0.3, 0.55), { vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, alpha: 0.4 });
-      }
-    }
     if (e.kind === 'ship') for (let i = 0; i < 4; i++) play('muzzle', e.x - 11 + i * 7, e.y + 1, 7, 0.45, { turn: Math.sin(e.aim) < 0 ? -1.571 : 1.571, wait: i * 0.05 });
     if (e.kind === 'cannon') { const [dx, dy] = [Math.cos(e.aim), Math.sin(e.aim) * 0.62]; play('muzzle', e.x + dx * 12, e.y - deckHeight('cannon', 4) + dy * 12, e.form ? 11 : 9, 0.42, { turn: Math.atan2(dy, dx) }); }
-  },
-  blade(e) {
-    sound('blade');
-    const from = { x: e.x, y: e.y - deckHeight('blade', 3) };
-    saws.push({ at: [from, ...e.at.map((o) => ({ x: o.x, y: o.y - 4 }))], big: e.form === 'grinder', t: 0, life: Math.min(0.7, 0.12 + e.at.length * 0.06) });
-    const { life } = saws.at(-1);
-    e.at.forEach((o, i) => play('steel', o.x, o.y - 4, 5.5, 0.24, { wait: ((i + 1) / e.at.length) * life, turn: i * 2.1 }));
-  },
-  hex(e) {
-    sound('hex');
-    for (const at of e.at) {
-      strikeLine(e.x, e.y - 26, at.x, at.y - 4, '214,130,255', 1, 0.22);
-      play('hex', at.x, at.y - 4, 8, 0.6);
-    }
-    if (Math.random() < 0.35) shout('OINK!', e.at[0].x, e.at[0].y - 14, '#ffb3cc');
   },
   hook(e) {
     sound('hook');
@@ -553,12 +530,6 @@ const onEvent = {
     shout('SPLAT!', e.x, e.y - 14, '#ff9a3a');
     rumble(1.2);
   },
-  sprout(e) {
-    sound('sprout');
-    rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.5, color: '140,207,58' });
-    crumbs(['#8ccf3a', '#5f9a3a', '#b4e05a'], e.x, e.y, 12, 60, 2, 'leaf');
-    crumbs(['#7d5a3a', '#5a3f28'], e.x, e.y, 6, 50, 1.2);
-  },
   bell(e) {
     sound('toll'); sound('alarm');
     for (const r of [40, 90, 150]) rings.push({ x: e.x, y: e.y, r, t: 0, life: 0.5 + r / 200, color: '255,120,90' });
@@ -569,9 +540,7 @@ const onEvent = {
     sound('light');
     game.built.forEach((b, i) => { if (SLOTS[i].place === 'tower' && b) rings.push({ x: SLOTS[i].x, y: SLOTS[i].y + 2, r: 15, t: 0, life: 0.6, color: '120,215,255' }); if (SLOTS[i].place === 'tower' && b) for (let n = 0; n < 4; n++) mote('spark', '#8fe0ff', SLOTS[i].x + between(-9, 9), SLOTS[i].y - between(0, 18), 2.4); });
   },
-  powder(e) { sound('shell'); explode(e.x, e.y, e.r * 0.6); scorch(e.x, e.y, e.r * 0.5); if (Math.random() < 0.3) shout('BOOM!', e.x, e.y - 14); },
-  load(e) { play('muzzle', e.x, e.y - 27, 8, 0.45, { turn: -1.571 }); }, // a big load from the Siege yard
-  struck(e) { if (e.kind !== 'tomb') play(e.kind === 'bone' ? 'steel' : 'hit', e.x, e.y - e.size, e.form === 'impaler' ? 11 : 6, 0.26, { turn: e.aim }); },
+  struck(e) { if (e.kind !== 'tomb') play('hit', e.x, e.y - e.size, e.form === 'impaler' ? 11 : 6, 0.26, { turn: e.aim }); },
   ride(e) {
     sound('griffin'); sound('gale');
     riders.push({ at: e.at, t: -0.5 - (e.after ?? 0), life: e.seconds });
@@ -581,18 +550,7 @@ const onEvent = {
     play('slam', e.x, e.y, 14, 0.55);
     if (Math.random() < 0.3) shout('HICK!', e.x, e.y - 30, '#ffe27a');
   },
-  tune(e) {
-    sound('tune');
-    rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 1, color: '95,208,192' });
-    shout('FOLLOW ME!', e.x, e.y - 48, '#8ff0e0');
-  },
-  rage(e) { sound('rage'); shout('GRRR!', e.x, e.y - 12, '#ff8a6a'); },
   hit(e) {
-    if (e.kind === 'alchemist') {
-      sound('splash');
-      play(e.form === 'gilder' ? 'gilt' : 'acid', e.x, e.y, e.r * 0.85, 0.75);
-      return;
-    }
     if (e.kind === 'griffin') {
       const home = SLOTS.find((s) => s.place === 'griffin');
       [away, prey] = [BACK, { x: e.x, y: e.y, home }];
@@ -605,7 +563,6 @@ const onEvent = {
     if (e.kind === 'cannon' || e.kind === 'ship' || e.kind === 'mangonel') {
       sound('shell');
       explode(e.x, e.y, e.r * (e.form === 'hellfire' ? 0.7 : 1));
-      if (e.volt) for (let i = 0; i < 3; i++) play('zap', e.x + Math.cos(i * 2.1) * e.r * 0.7, e.y + Math.sin(i * 2.1) * e.r * 0.5, 12, 0.4, { wait: 0.08 + i * 0.06 });
       if (e.form === 'quake') shout('KRUNCH!', e.x, e.y - 12);
       else if (Math.random() < 0.3) shout('BLAM!', e.x, e.y - 12);
       if (e.form === 'quake') { // the ground jumps
@@ -663,46 +620,13 @@ const onEvent = {
       shout('WHAMM!', e.x, e.y - 20, '#ff8a3a');
       rumble(5);
       if (!calm.matches && !e.weak) strikeStill(e); // the Echo of one doesn't hold up the game again
-    } else if (e.power === 'firestorm') {
-      sound('blast');
-      scorch(e.x, e.y, e.r * 0.9);
-      shout('FWOOSH!', e.x, e.y - 16, '#ff8a3a');
-      rumble(2);
     } else if (e.power === 'blessing') {
       sound('heal');
       play('heal', e.x, e.y, e.r, 1.5);
       for (const at of blessed(e)) sprouts.push({ ...at, t: -0.1 - (Math.hypot(at.x - e.x, at.y - e.y) / e.r) * 0.35, life: 1.15 });
-    } else if (e.power === 'fury') {
-      sound('fury');
-      for (const i of hurried({ ...e, r: e.r })) fresh[i] = clock; // they jump
-      shout('RAAAH!', e.x, e.y - 20, '#ff7a4a');
-      rumble(1.5);
-    } else if (e.power === 'curse') {
-      sound('curse');
-      prints.push({ x: e.x, y: e.y, r: e.r, t: 0, life: PRINT_LIFE });
-      for (let i = 0; i < 14; i++) { const a = i * 0.449; coins(e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, 2, 60); crumbs(['#7d6a68', '#a89a90', '#5a4a48'], e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, 3, 70, 1.3); }
-      rumble(2.5);
-    } else if (e.power === 'hedge') {
-      sound('hedge');
-      crumbs(['#5f9c3c', '#7a4a34'], e.x, e.y, 24, 60, 1.1);
-      rumble(1);
     } else if (e.power === 'knights') {
       sound('charge');
       shout('CHARGE!', e.x, e.y - 22, '#bfe0ff');
-    } else if (e.power === 'hole') {
-      sound('hole');
-      rumble(2);
-    } else if (e.power === 'banish') {
-      sound('banish');
-      doors.push({ x: e.x, y: e.y, r: e.r * Math.sqrt(e.weak ?? 1), t: 0, life: DOOR_LIFE });
-      const gates = new Set();
-      for (const { x, y, type, aim, to } of e.at) {
-        if (!to) continue; // a boss is only dragged off
-        if (falls.length < 60) falls.push({ x, y, aim, enemy: type, t: 0, into: e });
-        const gate = PORTALS.reduce((a, b) => (Math.hypot(b.x - to.x, b.y - to.y) < Math.hypot(a.x - to.x, a.y - to.y) ? b : a));
-        if (!gates.has(gate)) { gates.add(gate); play('arrive', gate.x, gate.y, 15, 0.8, { wait: 0.1 }); } // where they come out
-      }
-      if (e.at.length) shout('BEGONE!', e.x, e.y - 22, '#a8dcff');
     } else if (e.power === 'freeze') {
       sound('freeze');
       const hold = powerOf(game, 'freeze').hold * (e.weak ?? 1);
@@ -716,19 +640,6 @@ const onEvent = {
     ghosts.push({ x: e.x, y: e.y, flip: Math.cos(e.aim) < 0, t: 0, life: 1.1 });
     lances.push({ x: e.x, y: e.y, flip: Math.cos(e.aim) < 0, t: 0, life: 4 });
   },
-  collapse(e) {
-    sound('collapse');
-    explode(e.x, e.y, e.r * 0.7, 'dark');
-    crumbs(['#7d7288', '#5a2a94', '#8a7f94'], e.x, e.y, 26, e.r * 3, 2.6); // the slabs around it fly
-    scorch(e.x, e.y, e.r * 0.6);
-    shout('FWOOOM!', e.x, e.y - 20, '#d9a8ff');
-    rumble(5);
-  },
-  hop(e) { flashes.push({ points: [[e.x, e.y - 4], [(e.x + e.to.x) / 2, (e.y + e.to.y) / 2 - 12], [e.to.x, e.to.y - 4]], color: '255,205,70', width: 0.7, life: 0.25, t: 0 }); },
-  hedgefall(e) {
-    sound('smash');
-    for (let i = 0; i <= 5; i++) crumbs(['#5f9c3c', '#7a4a34', '#f7d9ff'], e.a.x + ((e.b.x - e.a.x) * i) / 5, e.a.y + ((e.b.y - e.a.y) * i) / 5 - 4, 7, 50, 1.2);
-  },
   slash(e) {
     sound('slash');
     const [dx, dy, { size }] = [Math.cos(e.aim), Math.sin(e.aim), MEN[e.man]];
@@ -737,20 +648,13 @@ const onEvent = {
   },
   rise(e) {
     sound('rise');
-    for (let i = 0; i < (e.big ? 12 : 2); i++) puff('ghost', e.x + between(-1, 1) * (e.big ? 9 : 2), e.y - between(0, e.big ? 16 : 4), e.big ? 6 : 3, 0.5, { vy: -14, alpha: 0.7 });
-    if (!e.big) return;
-    shout('ARISE!', e.x, e.y - 30, '#7df5c2');
-    rumble(2);
+    for (let i = 0; i < 2; i++) puff('ghost', e.x + between(-2, 2), e.y - between(0, 4), 3, 0.5, { vy: -14, alpha: 0.7 });
   },
   fallen(e) {
     if (e.man === 'ghost') { for (let i = 0; i < 4; i++) puff('ghost', e.x + between(-3, 3), e.y - between(0, 8), between(3, 5), 0.6, { vy: -16, alpha: 0.7 }); return; }
-    const plagued = e.man === 'plagued';
-    sound(plagued ? 'pop' : 'death');
-    if (!plagued) return void layDown({ enemy: e.man, x: e.x, y: e.y, aim: e.aim, by: 'sword' });
-    for (let i = 0; i < 4; i++) puff('plague', e.x + between(-7, 7), e.y + between(-6, 4), between(4, 7), 0.5, { alpha: 0.7 });
-    rings.push({ x: e.x, y: e.y, r: 13, t: 0, life: 0.3, color: '185,255,77' });
+    sound('death');
+    layDown({ enemy: e.man, x: e.x, y: e.y, aim: e.aim, by: 'sword' });
   },
-  drum(e) { rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.6, color: e.dread ? '166,240,60' : '255,201,60' }); },
   stand(e) {
     sound('blast');
     explode(e.x, e.y, 26, 'dark');
@@ -868,24 +772,16 @@ const spark = (color, dx, dy, w = 8, h = 8) => (x, y) => mote('spark', color, x 
 const chimneys = (...at) => (x, y) => { const [dx, dy] = at[Math.floor(Math.random() * at.length)]; if (Math.random() < 0.6) smoke(x + dx, y + dy); else mote('chip', '#ffb43a', x + dx, y + dy, 1, { vy: -22 }); };
 const AT_WORK = {
   forge: [1.8, chimneys([-7, -16], [-2, -16])], guild: [2, chimneys([-7, -17], [0, -17], [7, -17])], war: [2.4, (x, y) => mote('chip', '#ffb43a', x + between(-6, 6), y - 4, 1.2, { vy: -24 })], runes: [1.4, spark('#8fe0ff', 0, -10)],
-  mine: [0.5, spark('#ffe27a', 0, -4)], vein: [0.9, spark('#ffe27a', 0, 0, 9, 5)], treasury: [0.5, spark('#ffe27a', 0, -14, 6, 6)], vault: [0.8, spark('#ffe27a', 0, -2, 5, 2)], bounty: [0.5, spark('#ffe27a', 5, 5, 4, 2)], bets: [0.7, spark('#ffe27a', 0, 3)],
-  market: [0.5, spark('#ffe27a', 0, 4, 9, 3)], bazaar: [0.7, spark('#ffe27a', 0, 0, 9, 8)], trader: [1.2, spark('#dca6ff', 0, -4, 9, 6)],
+  mine: [0.5, spark('#ffe27a', 0, -4)], vein: [0.9, spark('#ffe27a', 0, 0, 9, 5)],
   mason: [0.8, (x, y) => { puff('dust', x + between(-6, 4), y + 2, between(1.2, 2), 0.7, { vy: -5, alpha: 0.6 }); mote('chip', '#c8b8ac', x + between(-6, 4), y, 1.2); }],
-  infirmary: [0.8, spark('#b4f07a', 0, -4)], sanctum: [1.4, spark('#ffb3e0', 0, -8)], school: [1.1, spark('#a8c8ff', 0, -16, 8, 8)], frugal: [1, spark('#ffe27a', 0, -16, 6, 5)], echo: [1.6, spark('#dca6ff', 0, -18, 8, 6)],
-  powder: [3, (x, y) => mote('chip', '#ffd23a', x + 6.5, y - 22, 1, { vx: between(-12, 12), vy: between(-14, 4), life: 0.4 })], battery: [1.2, chimneys([0, -19])], thunderer: [0.9, (x, y) => play('zap', x + (Math.random() < 0.5 ? -9 : 9), y - 13, 4, 0.3)],
-  temple: [1.2, (x, y) => puff('ghost', x + between(-2, 2), y - 20, between(1.2, 2), 1, { vx: 0, vy: -14, alpha: 0.7 })], altar: [2, (x, y) => puff('ghost', x + between(-8, 8), y - 20, between(1.2, 2.2), 1, { vx: 0, vy: -14, alpha: 0.7 })], spring: [1.6, (x, y) => mote('chip', '#8fd0ff', x + between(-3, 3), y + 2, 1.3, { vx: between(-8, 8), vy: -8, life: 0.4 })],
-  stable: [0.8, (x, y) => smoke(x + 7, y - 6)], wing: [1.1, chimneys([-8, -5], [8, -5])], cinder: [1.8, (x, y) => mote('chip', '#ff8a2e', x + between(-7, 7), y - 3, 1.2, { vy: -18 })],
+  school: [1.1, spark('#a8c8ff', 0, -16, 8, 8)], frugal: [1, spark('#ffe27a', 0, -16, 6, 5)], echo: [1.6, spark('#dca6ff', 0, -18, 8, 6)],
   tavern: [1.1, (x, y) => smoke(x + 3.4, y - 22)], feast: [1, (x, y) => mote('chip', '#fffaf0', x + between(-4, 4), y - 22, 1.4, { vy: -8 })], heroes: [0.9, spark('#fff3c4', 0, -10, 4, 8)], fallen: [1.2, (x, y) => puff('ghost', x + between(-2, 2), y + 1, between(1.2, 2), 1, { vx: 0, vy: -12, alpha: 0.7 })],
   camp: [0.4, spark('#ffe27a', 0, 0)], keep: [0.6, spark('#ffe27a', 0, -10, 4, 3)], reaper: [0.8, spark('#ff8a6a', 0, 0)],
-  frost: [0.8, spark('#d8f5ff', 0, -4, 5, 4)], shatter: [1, spark('#dca6ff', 0, -4, 5, 4)], hellfire: [1.6, (x, y) => mote('chip', '#ff8a2e', x + between(-4, 4), y - 2, 1.2, { vy: -20 })], beam: [0.8, spark('#ff9ae0', 0, -4, 5, 4)], mirror: [0.8, spark('#fff3a0', 0, -10, 6, 6)],
-  bone: [0.8, (x, y) => puff('ghost', x + between(-4, 4), y - 4, between(1, 1.8), 0.9, { vx: 0, vy: -10, alpha: 0.6 })], alchemist: [1.3, (x, y) => mote('coin', '#b4f07a', x + between(-3, 3), y - 10, 1.2)], gilder: [1.2, spark('#ffe27a', 0, -10, 4, 4)],
-  witch: [1.2, (x, y) => puff('soul', x + between(-3, 3), y - 8, between(1.2, 2), 1.2, { vx: 3, vy: -9, alpha: 0.6 })], bramble: [0.8, (x, y) => mote('leaf', '#8ccf3a', x + between(-8, 8), y - between(0, 8), 1.8, { vx: between(-8, 8), vy: 5, life: 1.2 })], drum: [0, () => {}],
+  frost: [0.8, spark('#d8f5ff', 0, -4, 5, 4)], shatter: [1, spark('#dca6ff', 0, -4, 5, 4)], hellfire: [1.6, (x, y) => mote('chip', '#ff8a2e', x + between(-4, 4), y - 2, 1.2, { vy: -20 })], beam: [0.8, spark('#ff9ae0', 0, -4, 5, 4)],
 };
 
 const FALL = 0.5; // seconds until they are out of sight
-let falls = []; // over an edge, or `into` the doors of a Banish
-let prints = []; // of the coin of a Golden curse
-let doors = []; // of a Banish
+let falls = []; // over an edge
 const HIT_STOP = 0.08; // seconds the whole game stands still when a Meteor hits
 let held = 0; // what is left of that
 let frosts = []; // the big freeze of a Blizzard tower
@@ -964,28 +860,18 @@ function drawThrown() {
     ctx.translate(o.x + o.dx * far, o.y + o.dy * far - middle);
     if (o.fell) ctx.rotate((o.dx < 0 ? -1 : 1) * (0.28 + p * 0.9)); // head over heels, away from the blow
     ctx.globalAlpha = Math.min(1, (1 - p) * 2);
-    ctx.drawImage((goldens[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
+    ctx.drawImage((stencils[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
     ctx.restore();
   }
 }
 let rocks = []; // thrown by Scorpions
 let lights = []; // sweeps of the lighthouse
-let saws = []; // blades on their way from devil to devil
 function updateEffects(dt) {
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 4; b.vy *= 1 - dt * 4; if (b.up !== undefined) { b.z = Math.max(0, b.z + b.up * dt); b.up -= 260 * dt; } }
   const alive = (list, life) => { for (const o of list) o.t += dt; return list.filter((o) => o.t < (life ?? o.life)); };
-  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, shut, lights, saws, wrecks, prints, doors, thrown, frosts, winds, sprouts, ghosts, lances] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(shut), alive(lights), alive(saws), alive(wrecks), alive(prints), alive(doors), alive(thrown), alive(frosts), alive(winds), alive(sprouts), alive(ghosts), alive(lances)];
+  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, shut, lights, wrecks, thrown, frosts, winds, sprouts, ghosts, lances] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(shut), alive(lights), alive(wrecks), alive(thrown), alive(frosts), alive(winds), alive(sprouts), alive(ghosts), alive(lances)];
   for (const i of ice) if (!i.broke && i.t >= i.hold) { i.broke = true; crumbs(SHARDS, i.x, i.y, 26, i.r * 2.4, 1.7, 'shard'); }
-  for (const d of doors) if (!d.shut && d.t >= DOOR_SLAM) {
-    d.shut = true;
-    rumble(2);
-    for (let i = 0; i < 12; i++) { const a = i * 0.524; crumbs(['#7d6a68', '#8fdcff', '#5a4a48'], d.x + Math.cos(a) * d.r, d.y + Math.sin(a) * d.r, 3, 55, 1.1); }
-  }
-  for (const e of game.enemies) { // the gold flakes off once the curse is over
-    if (e.gild > 0 && e.marked > 0) { e.gilt ??= clock; if (!calm.matches && Math.random() < dt * 0.5) mote('spark', '#fff0a8', e.x + between(-1, 1) * e.def.size, e.y - e.def.size * between(0.3, 1.6), 1.6, { vx: 0, vy: 0, life: 0.4 }); }
-    else if (e.gilt !== undefined) { delete e.gilt; crumbs(GOLD, e.x, e.y - e.def.size, 3, 34, 0.6 + e.def.size * 0.1); }
-  }
   for (const e of game.enemies) { // the ice bursts off whoever thaws
     if (e.iced && e.frozen <= 0) crumbs(SHARDS, e.x, e.y - e.def.size, 3, 38, 0.6 + e.def.size * 0.12, 'shard');
     e.iced = e.frozen > 0;
@@ -1005,17 +891,11 @@ function updateEffects(dt) {
     if (work && Math.random() < dt * work[0]) work[1](SLOTS[i].x, SLOTS[i].y - (WEAPONS[b.kind] ? deckHeight(b.kind, b.level) : 0));
   });
   for (const s of game.strikes) if (s.power === 'meteor') { const p = s.in / POWERS.meteor.delay; puff('smoke', s.x + 90 * p + 22 + between(-5, 5), s.y - 150 * p - 36, between(5, 8), 0.45, { alpha: 0.7 }); }
-  for (const w of game.whirls) if (w.kind === 'hole') for (let i = 0; i < 2 && bits.length < MAX_BITS; i++) { // the dark drinks dust
-    const a = Math.random() * 6.283;
-    bits.push({ x: w.x + Math.cos(a) * w.r, y: w.y + Math.sin(a) * w.r * 0.8, vx: -Math.cos(a + 0.6) * w.r * 3.4, vy: -Math.sin(a + 0.6) * w.r * 2.7, t: 0, life: 0.5, color: w.gathers ? '#ffb45a' : '#c79aff', size: 1.1 });
-  }
-  for (const f of game.furies) for (const i of hurried(f)) if (Math.random() < dt * 2) mote('spark', '#ffb62e', SLOTS[i].x + between(-7, 7), SLOTS[i].y - (WEAPONS[game.built[i].kind] ? deckHeight(game.built[i].kind, game.built[i].level) : 6), 1.8, { vy: -18 });
   for (const t of game.troops) if (t.rides && Math.random() < dt * 16) puff('dust', t.x - Math.cos(t.aim) * 6, t.y - Math.sin(t.aim) * 6, between(2.5, 4), 0.45);
   for (const f of game.fires) {
     if (f.wait > 0) continue; // the dragon is still on its way
     const [a, d] = [Math.random() * 6.283, f.r * Math.sqrt(Math.random())];
     const [x, y] = [f.x + Math.cos(a) * d, f.y + Math.sin(a) * d];
-    if (f.kind) { if (f.kind === 'alchemist' && Math.random() < dt * 5) puff('plague', x, y, between(1.5, 3), 0.45, { vx: 0, vy: -10 }); continue; }
     const wide = Math.max(0.12, (f.r / 40) ** 2);
     if (Math.random() < dt * 14 * wide) mote('spark', '#ffb62e', x, y - 6, 1.5, { vy: -14 }); // sparks while it burns, wisps of smoke as it goes out
     if (f.left < 1 && Math.random() < dt * 16 * wide) play('wisp', x, y, between(9, 14), 0.9);
@@ -1109,47 +989,6 @@ function drawLights() {
   }
 }
 
-// What towers leave lying on the road, `r` wide.
-const PATCHES = {
-  alchemist(g, r) { // a puddle with bubbles
-    const edge = (size) => shape(...Array.from({ length: 12 }, (_, i) => { const d = r * size * (0.84 + 0.14 * Math.sin(i * 2.6)); return [[(i - 0.5) / 12, d * 1.08], [i / 12, d]].flatMap(([a, w]) => [Math.cos(a * 6.283) * w, Math.sin(a * 6.283) * w * 0.7]); }));
-    ink(g, edge(1), '#5d8a1c', 0.5);
-    ink(g, edge(0.86), '#a8e83a', 0);
-    for (let i = 0; i < 9; i++) { const [a, d] = [i * 2.4, r * 0.7 * Math.sqrt(i / 9)]; ink(g, ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.7, 1 + (i % 3) * 0.5), '#dcff8a', 0.3, '#5d8a1c'); }
-  },
-  bramble(g, r) { // roots that crawl out from the middle, thorns up
-    const n = Math.round(r / 2.2);
-    for (let i = 0; i < n; i++) {
-      const [a, d, bend] = [i * 2.4, r * (0.62 + 0.3 * ((i * 7) % 5) / 5), i % 2 ? 0.7 : -0.7];
-      const at = (t, turn) => [Math.cos(a + turn) * d * t, Math.sin(a + turn) * d * t * 0.72];
-      vine(g, [at(0.12, 0), at(0.5, bend * 0.5), at(0.8, 0), at(1, bend * 0.4)], 1.5, i % 3 ? '#5f9a3a' : '#8ccf3a');
-    }
-  },
-};
-function drawSpells() { // what lies on the ground
-  const flat = (x, y, turn, alpha, picture, scale = 1, squash = 0.8) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, squash);
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    put(picture, 0, 0, calm.matches ? 0 : turn, scale);
-    ctx.restore();
-  };
-  for (const f of game.furies) { const n = paintPicture(f.lasts - f.left, f.left); put(sprite(`paint${f.r}${n}`, f.r * 1.22, (g) => warPaint(g, f.r, n)), f.x, f.y); }
-  for (const w of game.whirls) if (w.kind === 'hole') {
-    put(sprite(`pit${w.r}${w.gathers}`, w.r + 3, (g) => pit(g, w.r, w.gathers)), w.x, w.y, 0, gaping(w));
-    flat(w.x, w.y, -clock * 3.4, 1, sprite(`swirl${w.r}${w.gathers}`, w.r * 0.6, (g) => swirl(g, w.r, w.gathers)), gaping(w));
-  }
-}
-const gaping = (w) => Math.min(1, (w.lasts - w.left) * 4, w.left * 5); // how far a Black hole is open
-// Its arms, around the heap in its middle: those behind reach over the devils' heads, those in front hold them.
-function clawsOf(w) {
-  const [open, k] = [gaping(w), w.r / 44];
-  return [[-0.4, -0.16, 0.9], [0.42, -0.2, 0.85], [-0.44, 0.3, 1], [0.42, 0.34, 0.95]].map(([dx, dy, size], i) => {
-    const beat = calm.matches ? 2 : [0, 1, 2, 2, 1][Math.floor(clock * 7 + i * 1.7) % 5];
-    return { y: w.y + dy * w.r, draw: () => put(sprite(`claw${beat}${w.gathers}`, 26, (g) => claw(g, beat, w.gathers)), w.x + dx * w.r * open, w.y + dy * w.r * open + 3, 0, size * k * open, dx > 0) };
-  });
-}
 // The leaves of a Blessing shoot up on both sides, fold over whom they heal and shrink away.
 function sproutLeaves(o) {
   if (o.t < 0) return [];
@@ -1166,17 +1005,6 @@ function lanceOf(o) { // it drops, stands trembling and sinks away
   const p = o.t / o.life;
   const shake = calm.matches ? 0 : Math.sin(o.t * 50) * 0.12 * Math.max(0, 1 - o.t * 3);
   return { y: o.y + 1, draw: () => put(sprite('lance', 33, lance), o.x, o.y - Math.max(0, 0.12 - o.t) * 160, (o.flip ? -0.16 : 0.16) + shake, 0.8 * Math.min(1, (1 - p) * 6), o.flip) };
-}
-const BUSH = 7.5; // from one bush of a hedge to the next
-function hedgeRow(h) { // upright, so each bush stands before or behind the devils around it
-  h.seen ??= clock;
-  const n = Math.max(1, Math.round(Math.hypot(h.b.x - h.a.x, h.b.y - h.a.y) / BUSH));
-  const grown = Math.min(1, calm.matches ? 1 : (clock - h.seen) * 4) * (0.62 + 0.38 * Math.min(1, h.hp / h.life)) * Math.min(1, h.left * 3 + 0.2);
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const [x, y] = [h.a.x + ((h.b.x - h.a.x) * i) / n, h.a.y + ((h.b.y - h.a.y) * i) / n];
-    const jitter = h.hurt > 0 && !calm.matches ? Math.sin(clock * 50 + i * 2) * 0.05 : 0;
-    return { y: y + 1, draw: () => put(sprite(`bush${i % 3}`, 19, (g) => bush(g, i % 3)), x, y + 2, jitter, grown) };
-  });
 }
 const PRINTS = { burn: [burn, 28, embers, 18, 1.8], fork: [fork, 32, forkGlow, 32, 1.4], hole: [crater, 44, craterGlow, 16, 7] }; // the mark, what glows in it, and for how long
 function drawMarks() {
@@ -1202,29 +1030,7 @@ function rimeRing({ x, y, r, t, hold }) {
     return { y: py, draw: () => { if (up) put(sprite(`rime${i % 3}`, 15, (g) => rime(g, i % 3)), px, py + 1, shaking, (0.55 + h * 0.6) * (up + Math.sin(up * 3.14) * 0.25), i % 2 > 0); } };
   });
 }
-// Every Firestorm, with the seconds since it landed; below 0 it still rolls out from the middle.
-const storms = () => [
-  ...game.strikes.filter((s) => s.power === 'firestorm').map((s) => ({ x: s.x, y: s.y, r: powerOf(game, 'firestorm').radius, t: owed - s.in, left: 9 })),
-  ...game.fires.filter((f) => f.storm).map((f) => ({ x: f.x, y: f.y, r: f.r, t: f.lasts - f.left + owed, left: f.left })),
-];
-// Its flames: tall ones ride the wave outwards and stay on the edge, low ones come up behind them, so that the devils inside stay in sight.
-function flames({ x, y, r, t, left }) {
-  const out = rolled(t);
-  if (!out) return [];
-  const flare = 1 + Math.sin(out * 3.14) * 0.5;
-  const [n, m] = [Math.round(r / 1.25), Math.round((r * r) / 95)];
-  return Array.from({ length: n + m }, (_, i) => {
-    const [edge, h] = [i < n, hash(i, 8)];
-    const [a, far] = edge ? [(i / n) * 6.283 + h * 0.12, 0.92 + hash(8, i) * 0.07] : [i * 2.4 + h * 0.6, 0.8 * Math.sqrt((i - n + 0.5) / m)];
-    const up = edge ? flare * (0.42 + h * h * 0.75) : (0.32 + h * 0.2) * Math.min(1, Math.max(0, (out - far) * 7));
-    const size = up * Math.min(1, Math.max(0, (left - h * 0.7) * 2.6)); // they go out one by one
-    const d = r * (edge ? far * out : far);
-    const [px, py] = [x + Math.cos(a) * d, y + Math.sin(a) * d];
-    const [kind, beat] = [i % 3, calm.matches ? 0 : Math.floor(clock * 9 + h * 9) % 3];
-    return { y: py, draw: () => { if (size > 0.05) put(sprite(`flame${kind}${beat}`, 23, (g) => flame(g, kind, beat)), px, py + 1, 0, size, i % 2 > 0); } };
-  });
-}
-// Flames of every other fire: a dragon's, a burning crater, what a tower sets alight. They flare up as they catch.
+// Flames of a fire: a dragon's, a burning crater, what a tower sets alight. They flare up as they catch.
 function smallFlames(f) {
   f.seen ??= clock;
   const [n, salt, age] = [Math.max(3, Math.min(14, Math.round((f.r * f.r) / 60))), Math.round(f.x * 3 + f.y), clock - f.seen];
@@ -1239,27 +1045,11 @@ function smallFlames(f) {
     return { y: py, draw: () => { if (size > 0.05) put(sprite(`flame${kind}${beat}`, 23, (g) => flame(g, kind, beat)), px, py + 1, 0, size, i % 2 > 0); } };
   });
 }
-const smallFires = () => game.fires.filter((f) => !f.kind && !f.storm && !(f.wait > 0));
-const door = (x, y, r, t) => { const n = doorPicture(t); put(sprite(`door${r}${n}`, r + 3, (g) => trapdoor(g, r, n)), x, y); };
-/** What shoots faster in a Fury: the numbers of its places. */
-const hurried = (f) => SLOTS.flatMap((s, i) => { const arms = game.built[i] && armsOf(game, game.built[i]); return arms?.range && !arms.men && !arms.haste && Math.hypot(s.x - f.x, s.y - f.y) <= f.r ? [i] : []; });
-// Small flames on whatever a Fury drives on, each `[x, y, size]` from its foot.
-function heat(i, spots) {
-  const s = SLOTS[i];
-  const f = game.furies.filter((o) => Math.hypot(s.x - o.x, s.y - o.y) <= o.r).sort((a, b) => b.left - a.left)[0];
-  if (!f) return;
-  spots.forEach(([x, y, size], j) => {
-    const h = hash(j, i + 9);
-    const up = Math.min(1, Math.max(0, (f.lasts - f.left - 0.1 - h * 0.15) * 6), Math.max(0, (f.left - h * 0.3) * 3));
-    const [kind, beat] = [(i + j) % 3, calm.matches ? 0 : Math.floor(clock * 9 + h * 9) % 3];
-    if (up > 0.05) put(sprite(`flame${kind}${beat}`, 23, (g) => flame(g, kind, beat)), s.x + x, s.y + y, 0, size * up * (0.8 + h * 0.4), j % 2 > 0);
-  });
-}
+const smallFires = () => game.fires.filter((f) => !(f.wait > 0));
 function drawGround() { // what the horde walks over or around
   drawMarks();
   drawIce(); // over old burns
   drawFrosts();
-  for (const p of prints) { const n = printPicture(p.t); put(sprite(`print${p.r}${n}`, p.r * 1.25, (g) => goldPrint(g, p.r, n)), p.x, p.y); }
   const burning = smallFires();
   for (const f of burning) if (!f.crater) { ctx.globalAlpha = Math.min(1, f.left * 2); put(sprite(`charred${f.r}`, f.r * 1.1, (g) => charred(g, f.r)), f.x, f.y); }
   for (const f of burning) { // on top of all the black, so that a row of them runs together
@@ -1268,41 +1058,17 @@ function drawGround() { // what the horde walks over or around
     put(sprite(`smolder${f.r}${beat}`, f.r * 1.1, (g) => smolder(g, f.r, beat)), f.x, f.y);
   }
   ctx.globalAlpha = 1;
-  for (const f of game.fires) {
-    if (!f.kind) continue;
-    ctx.globalAlpha = Math.min(1, f.left);
-    if (f.kind === 'blade') { // spins where it landed, flat over the ground
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.scale(1, 0.62);
-      put(sprite(`saw${f.r}`, f.r + 1, (g) => saw(g, 0, 0, f.r * 0.9, 12, '#dfe5ee', '#c8352c')), 0, 0, calm.matches ? 0 : clock * 22);
-      ctx.restore();
-    } else put(sprite(`${f.kind}patch${f.r}`, f.r + 4, (g) => PATCHES[f.kind](g, f.r)), f.x, f.y);
-    ctx.globalAlpha = 1;
-  }
-  for (const { x, y, r, t, left } of storms()) {
-    ctx.globalAlpha = Math.min(1, left * 3);
-    const cool = Math.max(0, Math.min(3, Math.ceil((1 - left) / 0.3))); // the embers go out before the black fades
-    const beat = calm.matches || cool ? 0 : Math.floor(clock * 5) % 3;
-    put(sprite(`storm${r}${beat}${cool}`, r + 3, (g) => stormFloor(g, r, beat, cool)), x, y, 0, rolled(t));
-    ctx.globalAlpha = 1;
-  }
-  const { radius } = powerOf(game, 'banish');
-  for (const s of game.strikes) if (s.power === 'banish' && s.in < POWERS.banish.delay) door(s.x, s.y, radius * Math.sqrt(s.weak ?? 1), -s.in);
-  for (const d of doors) door(d.x, d.y, d.r, d.t);
   for (const f of falls) { // tumbling down, smaller and smaller
-    const { sheet, cell, foot } = horde[f.enemy];
-    const p = f.into ? Math.max(0, f.t / FALL - 0.15) / 0.85 : f.t / FALL; // over an open door they hang for a moment
-    const size = (cell / grain) * (1 - (f.into ? p * p : p)) * (f.into ? 1 : 0.9);
+    const { sheet, cell } = horde[f.enemy];
+    const p = f.t / FALL;
+    const size = (cell / grain) * (1 - p) * 0.9;
     ctx.save();
-    const down = f.into ? p * 0.4 : 0;
-    ctx.translate(f.x + ((f.into?.x ?? 0) - f.x) * down, f.y + ((f.into?.y ?? 0) - f.y) * down - (f.into ? (foot - cell / 2) / grain - ENEMIES[f.enemy].size * 0.4 : 0));
-    ctx.rotate(f.into ? Math.sin(p * 5 + f.x) * p * 1.4 : f.aim + f.t * 9);
-    ctx.globalAlpha = f.into ? 1 : 1 - (f.t / FALL) * 0.6;
-    ctx.drawImage(sheet, (f.into ? FRAMES.windup : FRAMES.dead) * cell, f.into && Math.cos(f.aim) < 0 ? cell : 0, cell, cell, -size / 2, -size / 2, size, size);
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.aim + f.t * 9);
+    ctx.globalAlpha = 1 - p * 0.6;
+    ctx.drawImage(sheet, FRAMES.dead * cell, 0, cell, cell, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
-  drawSpells();
   SECTIONS.forEach((_, i) => drawWall(i, false));
   game.built.forEach((b, i) => {
     const { x, y } = SLOTS[i];
@@ -1319,12 +1085,8 @@ function drawTower(b, i, dt) {
   const what = b.form ?? b.kind;
   put(sprite(`base${b.kind}${b.level}${b.form}`, TALL, (g) => towerBase(g, b.kind, b.level, b.form)), x, y);
   const top = y - deckHeight(b.kind, b.level) - 2;
-  const hot = game.furies.length && !armsOf(game, b).men && !armsOf(game, b).haste;
-  const deck = top - y + 1;
-  if (hot) heat(i, [[-7.4, deck, 0.4], [-3, deck - 3.4, 0.5], [3, deck - 3.4, 0.46], [7.6, deck, 0.42]]); // behind the weapon
   const weapon = sprite(`${b.kind}${b.level}${b.form}`, 24, (g) => WEAPONS[what](g, b.level));
-  const front = () => { if (hot) heat(i, [[-6.6, deck + 3, 0.3], [6.8, deck + 3, 0.32]]); };
-  if (!TURNS.has(what)) { put(weapon, x + (what === 'whirl' && !calm.matches ? Math.sin(clock * 7) * 0.8 : 0), top + (what === 'eater' && !calm.matches ? Math.sin(clock * 2) * 0.7 : 0)); front(); return; }
+  if (!TURNS.has(what)) { put(weapon, x, top + (what === 'eater' && !calm.matches ? Math.sin(clock * 2) * 0.7 : 0)); return; }
   let turn = b.aim - (aims[i] ?? Math.PI);
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   aims[i] = (aims[i] ?? Math.PI) + turn * Math.min(1, dt * 14);
@@ -1343,7 +1105,6 @@ function drawTower(b, i, dt) {
     ctx.drawImage(part, -20, -20, 40, 40);
     ctx.restore();
   }
-  front();
 }
 
 // Ruins and huts stand there from the start; paid for, they look alive. The dragon looks where it last breathed.
@@ -1372,25 +1133,11 @@ function standing(dt) {
     list.push({ y: at.y, draw: () => put(sprite(`cart${beat}${back}`, 26, (g) => { g.scale(back ? -1.05 : 1.05, 1.05); caravan(g, beat); }), at.x, at.y) });
   }
   for (const o of wrecks) list.push({ y: o.y + 7, draw: () => drawWreck(o) });
-  for (const h of game.hedges) list.push(...hedgeRow(h));
   for (const i of ice) if (i.t < i.hold) list.push(...rimeRing(i));
   for (const f of frosts) list.push(...wave(f));
-  for (const s of storms()) list.push(...flames(s));
   for (const f of smallFires()) list.push(...smallFlames(f));
-  for (const w of game.whirls) if (w.kind === 'hole') list.push(...clawsOf(w));
   for (const o of sprouts) list.push(...sproutLeaves(o));
   list.push(...ghosts.map(ghostOf), ...lances.map(lanceOf));
-  for (const f of game.furies) for (const i of hurried(f)) { // archers on a wall, and what shoots without being a tower
-    const s = SLOTS[i];
-    if (WEAPONS[game.built[i].kind]) continue;
-    const wall = s.place === 'wall' && SECTIONS[s.section];
-    const [n, high] = wall ? [Math.max(1, Math.round(Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y) / 16)), WALL_TOP[game.walls[s.section].level - 1]] : [2, 0];
-    for (let j = 0; j < n; j++) {
-      const t = 0.24 + (0.52 * (j + 0.5)) / n; // clear of the towers on its corners
-      const at = wall ? [wall.a.x + (wall.b.x - wall.a.x) * t - s.x, wall.a.y + (wall.b.y - wall.a.y) * t - s.y] : [j ? 11 : -11, 7];
-      list.push({ y: s.y + at[1] + 4, draw: () => heat(i, [[at[0], at[1] - high + 1, wall ? 0.34 : 0.45]]) });
-    }
-  }
   for (const at of CORES) list.push({ y: at.y + 6, draw: () => {
     put(sprite('core', 30, core), at.x, at.y);
     ctx.globalAlpha = 0.3 + (calm.matches ? 0 : Math.sin(clock * 2.4) * 0.2);
@@ -1474,8 +1221,7 @@ function mark(key, r, paint, x, y, size) {
 }
 
 function drawEnemy(e) {
-  const piglet = e.pig > 0;
-  const { sheet, cell, foot } = horde[piglet ? 'piglet' : e.type];
+  const { sheet, cell, foot } = horde[e.type];
   const { size, flies, heals } = e.def;
   if (e.aloft) { // tumbling through the air
     put(sprite('shade', 10, (g) => { g.fillStyle = 'rgba(30,14,20,.3)'; g.fill(ellipse(0, 0, 9, 9 * FLAT)); }), e.sx, e.sy, 0, (size * 1.2) / 9);
@@ -1494,12 +1240,6 @@ function drawEnemy(e) {
   }
   const ahead = Math.cos(e.aim);
   if (Math.abs(ahead) > 0.2) e.facesLeft = ahead < 0; // keeps facing one way while it walks straight up or down
-  if (piglet) { // the bigger the devil, the fatter the pig
-    const wide = (cell / grain) * Math.max(1, size / 3.4);
-    ctx.drawImage(sheet, (e.hurt > 0 ? FRAMES.hurt : Math.floor(stride(e)) % 4) * cell, e.facesLeft ? cell : 0, cell, cell, x - wide / 2, y - flies - (foot / cell) * wide, wide, wide);
-    if (size > 4 && e.hp < e.maxHp) bar(x, y - size * 3 - 2, size * 2, e.hp / e.maxHp);
-    return;
-  }
   if (heals) put(sprite(`heals${size}`, size * 2.2 + 1, (g) => { g.fillStyle = 'rgba(140,240,90,.28)'; g.strokeStyle = '#a5f06a'; g.lineWidth = 0.7; const ring = ellipse(0, 0, size * 2.2, size); g.fill(ring); g.stroke(ring); }), x, y); // easy to find in the crowd
   if (e.wet) { // a Salamander swims: only what is above its belly shows
     const cut = Math.round(foot - size * grain);
@@ -1509,21 +1249,11 @@ function drawEnemy(e) {
   // Wide bodies get wide marks. The middle of a wide body is not over its feet.
   const [mid, wide] = STANCE[e.type] ?? PLAIN;
   const [cx, over, top] = [x + mid * size * (e.facesLeft ? -1 : 1), (size * Math.sqrt(wide)) / 5, y - size * (e.def.rouses ? 8 : 3.6)];
-  if (e.gild > 0 && e.marked > 0) { // a Golden curse: it turns to gold from the feet up
-    const up = calm.matches ? 1 : Math.min(1, Math.max(0.1, (clock - (e.gilt ?? clock)) * 4));
-    const from = Math.round(foot - size * grain * (goldTo(e.type) + 0.4) * up);
-    const to = e.wet ? Math.round(foot - size * grain) : cell;
-    if (to > from) ctx.drawImage(golden(e.type, pose(e), e.facesLeft ? 1 : 0), 0, from, cell, to - from, x - cell / grain / 2, y - (e.wet ? 1 + (to - from) / grain : (foot - from) / grain), cell / grain, (to - from) / grain);
-  }
   if (e.frozen > 0) put(sprite('iceblock', 6, (g) => { ink(g, shape([-3.8, 5], [-4.6, 0], [-2.8, -4.4], [0.6, -5.4], [3.8, -3.6], [4.6, 1], [3.6, 5]), 'rgba(150,215,245,.4)', 0.6, '#2b6f9e'); g.fillStyle = 'rgba(240,252,255,.85)'; g.fill(shape([-3.5, 0], [-2.3, -3.6], [-0.9, -4.3], [-2.2, 0.4])); }), x, middle, 0, size * 0.42);
   else if (e.slowLeft > 0) for (const side of wide > 1.5 ? [-1, 1] : [0]) mark('frosted', 7, frosted, cx + side * (wide - 0.9) * size, y - flies, size * 0.21);
-  if (e.gild > 0 && !(e.marked > 0)) mark('gilded', 7, gilded, cx, middle, over);
-  if (e.acid > 0) mark('dripping', 7, dripping, cx, middle, over);
-  if (e.tune > 0) put(sprite('note', 4, (g) => { ink(g, shape([0.4, -3.4], [2.8, -2.2], [2.6, -0.8], [1.2, -1.5], [1.2, 2], [0.4, 2]), '#8ff0e0', 0.5); ink(g, ellipse(-0.3, 2, 1.5, 1.1), '#8ff0e0', 0.5); }), x, y - size * 3.6 - 3 - (calm.matches ? 0 : Math.abs(Math.sin(clock * 6 + e.rhythm * 9)) * 2.5));
   if (e.burnLeft > 0) put(sprite('burning', 6, (g) => { ink(g, shape([-2.4, 4], [-3.8, 0.4, -1.4, -1.6], [-0.8, -0.2], [0.4, -5], [1.4, -1], [4, 0.6, 2.4, 4]), '#ff7a1e', 0.5, '#8a2410'); g.fillStyle = '#ffe27a'; g.fill(shape([-1.2, 4], [-1.6, 1.6, 0.2, -1], [2, 1.6, 1.2, 4])); }), x + size * 0.3, middle - size * 0.3, 0, size * (0.3 + (calm.matches ? 0 : Math.sin(clock * 14 + e.sx) * 0.04)));
   if (e.brittleLeft > 0) mark('cracked', 7, cracked, cx, middle, over);
-  if (e.marked > 0 && e.gild > 0) put(sprite('cursed', 5, cursed), x, top - 3 + (calm.matches ? 0 : Math.sin(clock * 5 + e.rhythm * 9) * 0.8), 0, Math.max(0.8, size * 0.28));
-  else if (e.marked > 0) mark('clawed', 7, clawed, cx, middle, over);
+  if (e.marked > 0) mark('clawed', 7, clawed, cx, middle, over);
   if (e.stun > 0) for (let i = 0; i < 3; i++) { // stars around the head
     const a = (calm.matches ? 0.5 : clock * 5) + i * 2.09;
     mark('star', 4, star, x + Math.cos(a) * size * 1.3, top - flies + Math.sin(a) * size * 0.45, Math.min(1.4, size * 0.2));
@@ -1574,50 +1304,6 @@ function drawBeams() {
   ctx.lineCap = 'butt';
 }
 
-// The rays of Sun mirrors, seen only while they burn someone, and the standing light of Burning fences.
-function drawSunlight() {
-  game.built.forEach((b, i) => {
-    if (b?.kind !== 'mirror') return;
-    const [arms, s] = [armsOf(game, b), SLOTS[i]];
-    const top = s.y - deckHeight(b.kind, b.level) - 10;
-    if (arms.fence) {
-      const flicker = calm.matches ? 1 : 0.85 + Math.random() * 0.3;
-      ctx.lineCap = 'round';
-      for (const to of fenceTo(game, i).map((o) => SLOTS[o])) for (const up of [2, 8, 14]) for (const [width, color] of [[5, 'rgba(255,138,42,.28)'], [2, 'rgba(255,180,60,.9)'], [0.7, '#fffbe0']]) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width * flicker;
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y - up);
-        ctx.lineTo(to.x, to.y - up);
-        ctx.stroke();
-      }
-      ctx.lineCap = 'butt';
-    }
-    const since = game.time - (b.shone ?? -9);
-    if (since > 0.3) return;
-    const rays = arms.rays ?? 1;
-    const [core, glow] = b.form === 'scorcher' ? ['255,190,90', '255,110,30'] : ['255,252,220', '255,222,90'];
-    for (let n = 0; n < rays; n++) {
-      const aim = b.aim + arms.sweeps * (Math.min(0.1, since) + owed) + (n * 2 * Math.PI) / rays;
-      const end = (turn) => [s.x + Math.cos(aim + turn) * arms.range, s.y + Math.sin(aim + turn) * arms.range];
-      for (const [back, color] of [[0.3, `rgba(${glow},.3)`], [0.16, `rgba(${glow},.4)`], [0.045, `rgba(${core},.9)`]]) { ctx.fillStyle = color; ctx.fill(shape([s.x, top], end(-back), end(0.02))); }
-    }
-  });
-}
-
-function drawWhirls() { // tornadoes: rings that sway, wider towards the top
-  for (const w of game.whirls) {
-    if (w.kind === 'hole') continue; // lies on the ground
-    ctx.globalAlpha = Math.min(1, w.left * 2) * 0.85;
-    for (let i = 0; i < 8; i++) {
-      const r = w.r * (0.16 + i * 0.075);
-      const x = w.x + (calm.matches ? 0 : Math.sin(clock * 8 + i * 0.9) * w.r * 0.07);
-      ink(ctx, ellipse(x, w.y + 4 - i * w.r * 0.15, r, r * 0.3 + 0.6), i % 2 ? '#a7cfc8' : '#f2fffb', 0.45, '#34585a');
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
 const BOLT = [[14, 1, 'rgba(255,255,255,.4)'], [9.4, 1.9, INK], [9, 0.9, '#e2b27a'], [3.4, 2.4, INK], [3, 1.4, '#f4f1ea']]; // [length, width, color]
 const IMPALER = [[34, 2, 'rgba(255,255,255,.45)'], [19.6, 3, INK], [19, 1.8, '#c98a4a'], [6.6, 4, INK], [6, 2.8, '#ffffff']];
 function drawShots() {
@@ -1644,28 +1330,13 @@ function drawShots() {
       ctx.globalAlpha = 1;
       continue;
     }
-    if (s.kind === 'bone') { // a tumbling bone in a trail of soul light
-      const y = ground - 3 - 13 * (s.go / (s.arms.range * 1.1));
-      const glow = s.form === 'plague' ? '185,255,77' : '125,245,194';
-      for (const [back, r] of [[9, 1.2], [5, 1.8], [0, 3.2]]) { ctx.fillStyle = `rgba(${glow},.35)`; circle(x - s.dx * back, y - s.dy * back, r); ctx.fill(); }
-      put(sprite('bone', 5, (g) => { for (const [color, fat] of [[INK, 0.55], ['#fdf6e3', 0]]) { g.fillStyle = color; g.fillRect(-2.6 - fat, -0.7 - fat, 5.2 + fat * 2, 1.4 + fat * 2); for (const sx of [-2.8, 2.8]) for (const sy of [-0.9, 0.9]) g.fill(ellipse(sx, sy, 1.15 + fat)); } }), x, y, calm.matches ? 0 : clock * 14);
-      continue;
-    }
-    if (s.kind === 'alchemist') { // a flask, end over end
-      const p = Math.min(1, s.go / s.whole);
-      const brew = { mire: '#a8e83a', gilder: '#ffd34a' }[s.form] ?? '#5fd08a';
-      ctx.fillStyle = 'rgba(30,14,20,.3)';
-      ctx.fill(ellipse(x, ground, 2.6, 2.6 * FLAT));
-      put(sprite(`flask${s.form}`, 6, (g) => { ink(g, shape([-0.9, -4.4], [0.9, -4.4], [0.9, -1.6], [2.9, 0.4, 2.4, 2.4], [0, 4.4, -2.4, 2.4], [-2.9, 0.4, -0.9, -1.6]), '#dff6f2', 0.6); g.fillStyle = brew; g.fill(ellipse(0, 1.5, 2.1, 1.7)); ink(g, ellipse(0, -4.4, 1.4, 0.7), '#a86f3c', 0.4); }), x, ground - p * deckHeight(s.kind, 3) - Math.sin(Math.PI * p) * Math.min(34, s.whole * 0.32), calm.matches ? 0 : clock * 12);
-      continue;
-    }
     if (s.kind === 'griffin') { drawGriffin(x, ground - 16 - Math.sin(Math.PI * Math.min(1, s.go / s.whole)) * 14, Math.atan2(s.dy, s.dx), ground); continue; }
     const [left, ball, big] = [Math.min(1, s.go / s.whole), s.kind !== 'frost', s.kind === 'mangonel'];
     const y = ground - left * (s.kind === 'ship' ? 4 : big ? 24 : deckHeight(s.kind, 3)) - Math.sin(Math.PI * left) * Math.min(big ? 60 : 34, s.whole * 0.32); // it flies in an arc from the deck to the ground
     ctx.fillStyle = 'rgba(30,14,20,.3)';
     ctx.fill(ellipse(x, ground, 2.6, 2.6 * FLAT));
     if (s.form === 'hellfire') drawPuff('fire', x, y, 5.4);
-    const r = (big ? 4.6 : s.form === 'quake' ? 3.8 : 2.6) * (s.arms.heaviest ? 1.6 : 1);
+    const r = (big ? 4.6 : s.form === 'quake' ? 3.8 : 2.6);
     ink(ctx, ball ? ellipse(x, y, r) : shape([x, y - r * 1.5], [x + r, y], [x, y + r * 1.5], [x - r, y]), big ? '#8f8a88' : ball ? '#4a4654' : s.form === 'shatter' ? '#b77af0' : '#7fd6f8', 0.5);
     ctx.fillStyle = ball ? '#a9a4b6' : '#ffffff';
     circle(x - r * 0.35, y - r * 0.35, r * 0.28);
@@ -1688,19 +1359,6 @@ function drawShots() {
     ink(ctx, ellipse(x, y, 1.6), '#c4ccd8', 0.5);
   }
   ctx.lineCap = 'butt';
-  for (const o of saws) {
-    const far = (o.t / o.life) * (o.at.length - 1);
-    const i = Math.min(o.at.length - 2, Math.floor(far));
-    const [a, b, f] = [o.at[i], o.at[i + 1], far - i];
-    const [x, y] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f];
-    ctx.strokeStyle = 'rgba(232,240,250,.55)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    for (const p of o.at.slice(Math.max(0, i - 1), i + 1)) ctx.lineTo(p.x, p.y);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    put(sprite(`flying${o.big}`, 8, (g) => saw(g, 0, 0, o.big ? 6.6 : 4.4, 9, '#eef4fb', o.big ? '#c8352c' : '#5a3a30')), x, y, calm.matches ? 0 : o.t * 40);
-  }
   if (away > 0) { // on its way home
     const p = 1 - away / BACK;
     drawGriffin(prey.x + (prey.home.x - prey.x) * p, prey.y + (prey.home.y - prey.y) * p - 16 - Math.sin(Math.PI * p) * 24, Math.atan2(prey.home.y - prey.y, prey.home.x - prey.x), prey.y + (prey.home.y - prey.y) * p);
@@ -1754,7 +1412,6 @@ function drawRiders(dt) { // a dragon along the road it burns, wings beating
     const [behind, ahead] = [o.at[Math.max(0, i - 4)], o.at[Math.min(n, i + 6)]];
     const turn = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
     aloft('flier', 44, flier, beatNow(), x, y - 8, turn, x + 9, y + 14);
-    const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
     if (o.t > 0 && o.t < o.life - 0.12) for (const [side, far, size] of [[-0.24, 25, 0.95], [0.24, 25, 0.95], [0, 24, 1.5]]) { // its breath
       const [at, beat] = [turn + side, calm.matches ? 0 : Math.floor(clock * 16 + side * 9 + 3) % 3];
       put(sprite(`flame0${beat}`, 23, (g) => flame(g, 0, beat)), x + Math.cos(at) * far, y - 8 + Math.sin(at) * far, at + 1.571, size);
@@ -1815,14 +1472,6 @@ function drawEffects() {
       for (const [x, y] of f.points) ctx.lineTo(x, y);
       ctx.stroke();
     }
-  }
-  for (const s of game.strikes) { // the coin of a Golden curse comes down
-    if (s.power !== 'curse' || s.in > POWERS.curse.delay || calm.matches) continue;
-    const [p, { radius: r }] = [s.in / POWERS.curse.delay, powerOf(game, 'curse')];
-    ctx.fillStyle = `rgba(30,14,20,${0.4 - p * 0.3})`;
-    ctx.fill(ellipse(s.x, s.y, r * (1 - p * 0.5)));
-    const n = Math.min(2, Math.floor((1 - p) * 3));
-    put(sprite(`coinfall${r}${n}`, r * 1.25, (g) => coinFall(g, r, n)), s.x + 14 * p, s.y - 150 * p * p - 6 * p, 0, 1 + p * 0.25);
   }
   for (const s of game.strikes) {
     if (s.power !== 'meteor') continue;
@@ -1907,11 +1556,6 @@ function drawSelection() {
   const range = b ? reachOf(b) : seen ? reachOf(seen) : s.place === 'tower' ? KINDS.bolt.steps[0].range : RELICS[s.place] ? KINDS[s.place].steps[0].range : 0;
   ctx.lineWidth = 0.8;
   ctx.strokeStyle = '#fff3e0';
-  if (s.place === 'plot') { // the neighbors a Market would lift
-    ctx.setLineDash([2, 2]);
-    SLOTS.forEach((o, i) => { if (nextDoor(selected, i)) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(o.x, o.y); ctx.stroke(); } });
-    ctx.setLineDash([]);
-  }
   if (range) {
     ctx.fillStyle = 'rgba(255,240,215,.1)';
     circle(s.x, s.y, range);
@@ -1956,27 +1600,27 @@ function drawTarget() {
   }
   const beat = calm.matches ? 0 : Math.sin(clock * 8) * 0.8;
   const { x, y } = armed;
-  const { radius, thorns, long, men } = powerOf(game, armed.power);
+  const { radius, long, men } = powerOf(game, armed.power);
   const at = aimed(game, armed.power, x, y, armed.to);
-  if (at?.a) { // a line: how a hedge will stand, or where the dragon will fly
+  if (at?.a) { // a line: where the dragon will fly
     const [dx, dy] = [at.b.x - at.a.x, at.b.y - at.a.y];
     const d = Math.hypot(dx, dy) || 1;
-    const w = (thorns ? 5 : radius) + beat * 0.5;
+    const w = radius + beat * 0.5;
     const turn = Math.atan2(dy, dx);
     const lane = new Path2D();
     lane.arc(at.a.x, at.a.y, w, turn + Math.PI / 2, turn - Math.PI / 2);
     lane.arc(at.b.x, at.b.y, w, turn - Math.PI / 2, turn + Math.PI / 2);
     lane.closePath();
-    ctx.fillStyle = thorns ? 'rgba(110,190,70,.3)' : 'rgba(255,110,40,.28)';
+    ctx.fillStyle = 'rgba(255,110,40,.28)';
     ctx.fill(lane);
-    outline(lane, thorns ? '#a8e06a' : '#ff9a3a');
+    outline(lane, '#ff9a3a');
     if (long) for (let far = 14 + (calm.matches ? 0 : (clock * 40) % 22); far < d; far += 22) { // the way it flies
       const [px, py, ux, uy] = [at.a.x + (dx / d) * far, at.a.y + (dy / d) * far, (dx / d) * 5, (dy / d) * 5];
       ink(ctx, shape([px + ux, py + uy], [px - ux - uy, py - uy + ux], [px - ux * 0.3, py - uy * 0.3], [px - ux + uy, py - uy - ux]), '#ffe08a', 0.6);
     }
     return;
   }
-  if ((thorns || men) && !at) { outline(new Path2D(`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`), '#ff5a46'); return; } // not there
+  if (men && !at) { outline(new Path2D(`M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`), '#ff5a46'); return; } // not there
   if (men) drawFlag(at);
   put(sprite(`aim${armed.power}${radius}`, radius + 4, (g) => aim(g, radius, powerColor(armed.power))), x, y, 0, 1 + beat / radius);
 }
@@ -2020,9 +1664,7 @@ function draw(dt) {
   drawBooms(true);
   drawField(dt);
   drawPeople();
-  drawWhirls();
   drawWinds();
-  drawSunlight();
   drawBeams();
   drawLights();
   drawShots();
@@ -2030,7 +1672,6 @@ function draw(dt) {
   drawRiders(dt); // above its own fire
   game.built.forEach((b, i) => { if (b?.hp && b.hp < maxHp(b)) bar(SLOTS[i].x, SLOTS[i].y - 21, 20, b.hp / maxHp(b)); });
   game.walls.forEach((w, i) => { const full = wallMax(game, w.level); if (w.hp && w.hp < full) bar(SECTIONS[i].x, SECTIONS[i].y - WALL_TOP[w.level - 1] - 9, 14, w.hp / full); });
-  for (const h of game.hedges) if (h.hp < h.life) bar(h.x, Math.min(h.a.y, h.b.y) - 20, 20, h.hp / h.life);
   drawSelection();
   drawTarget();
   drawHint();
@@ -2233,36 +1874,13 @@ function updateHud() {
 }
 
 const percent = (share) => `${Math.round(share * 100)}%`;
-const nth = (n) => ({ 3: 'third', 5: 'fifth' }[n]);
 function stats(kind, level, form, of = game) {
   const t = armsOf(of, { kind, level, form });
-  const pack = `${t.men} dog${t.men > 1 ? 's' : ''}, ${t.dmg} damage a bite`;
   return {
-    kennel: () => `${pack}. They hunt Scorpions, Shamans, Bonecallers and Raiders first`,
-    pack: () => `${pack}, far from home`,
-    warhound: () => `One huge hound, ${t.dmg} damage a bite, stops ${t.holds} at once`,
-    beasts: () => `${t.men} men with a dog each, ${t.dmg} damage a blow. When one falls, his dog fights on in rage for ${t.rage} seconds: ${t.bite} a bite`,
-    alchemist: () => `${t.dmg} damage to a group. For ${t.acid} seconds their armor counts for nothing`,
-    mire: () => `${t.dmg} damage, no armor for ${t.acid} seconds, and a pool that eats ${t.pool} a second for ${t.lasts} seconds`,
-    gilder: () => `${t.dmg} damage, no armor for ${t.acid} seconds. Whoever dies in that time pays ${percent(t.gilds)} more`,
     hook: () => `Drags the toughest devil in reach far back, ${t.dmg} damage. Hell Kings are too heavy`,
     chains: () => `Drags ${t.hooks} of them far back at once, ${t.dmg} damage each`,
     crusher: () => `Drags the toughest far back and crushes it: ${t.dmg} damage`,
     slinger: () => `Throws the toughest devil into the crowd: ${t.dmg} damage and ${percent(t.slings)} of its health to all it lands on`,
-    mirror: () => `Its ray turns like the hand of a clock and burns all it touches, flyers too: ${t.dmg} damage`,
-    twin: () => `${t.rays} rays turn around it, each burns for ${t.dmg}`,
-    scorcher: () => `Its ray burns for ${t.dmg}, then ${t.burn} a second for 3 seconds`,
-    fence: () => `The ray goes on, and walls of light run to ${t.lines} other towers in reach, over the most road. They burn whoever crosses: ${t.sears} a second, then ${t.burn} for 3 seconds`,
-    witch: () => `Turns ${t.hexes > 1 ? `${t.hexes} devils` : 'a devil'} into a harmless piglet for ${t.pig} seconds. It loses ${percent(t.saps)} of its health and armor doesn't help it. Slows Hell Kings`,
-    coven: () => `Turns ${t.hexes} devils at once into piglets for ${t.pig} seconds, and each loses ${percent(t.saps)} of its health`,
-    swine: () => `Turns ${t.hexes} devils into piglets, and each loses ${percent(t.saps)} of its health. Dead piglets pay ${percent(t.fattens)} more`,
-    blade: () => `Its blade jumps from devil to devil, up to ${t.bounces}, ${t.dmg} damage each`,
-    ricochet: () => `Its blade jumps through ${t.bounces} of them, ${t.dmg} damage each`,
-    grinder: () => `${t.dmg} damage to ${t.bounces}. The blade stays and spins on the road: ${t.saw} a second for ${t.lasts} seconds`,
-    bramble: () => `Thorns grow over the road: they hold for ${t.hold} seconds, slow ${percent(t.slow)} and cost ${t.dmg} a second`,
-    thicket: () => `A wide thicket holds for ${t.hold} seconds, slows ${percent(t.slow)} and costs ${t.dmg} a second`,
-    balm: () => `Thorns that cost ${t.dmg} a second. Soldiers in reach heal ${percent(t.balm)} a second`,
-    piper: () => `Every ${t.every} seconds up to ${t.lures} devils follow the tune over the nearest edge, or back where they came from. Towers in reach shoot ${percent(t.haste)} faster`,
     bolt: () => `${t.dmg} damage to ${t.pierce} in a line`,
     storm: () => `${t.fan} bolts at once, ${t.dmg} damage to ${t.pierce} each`,
     impaler: () => `${t.dmg}${t.share ? ` + ${percent(t.share)} of full health` : ''} damage to ${t.pierce} in a line, ignores armor`,
@@ -2272,9 +1890,6 @@ function stats(kind, level, form, of = game) {
     frost: () => `${percent(t.slow)} slower, ${t.dmg} damage`,
     blizzard: () => `All in reach ${percent(t.slow)} slower, ${t.dmg * t.rate} damage a second${t.hold ? `, frozen ${t.hold} of every ${t.every / t.rate} seconds` : ''}`,
     shatter: () => `${percent(t.slow)} slower, take ${percent(t.brittle - 1)} more damage from everything${t.burst ? ', burst when they die' : ''}`,
-    gale: () => `Blows ${t.catches} back, over edges too`,
-    tempest: () => `Blows ${t.catches} far back, Brutes too`,
-    whirl: () => `Drags a crowd together, ${t.dmg} damage a second`,
     beam: () => `${t.dmg} a second on the biggest, soon ${t.dmg * t.most}`,
     prism: () => `${t.rays} beams, each soon ${t.dmg * t.most} a second`,
     eater: () => `Soon ${t.dmg * t.most} a second, +${percent(t.feeds)} per kill${t.keeps ? ', stays hot' : ''}`,
@@ -2282,15 +1897,6 @@ function stats(kind, level, form, of = game) {
     shields: () => `${t.men} soldiers, each stops ${t.holds} and takes ${percent(t.armor)} less damage`,
     hunters: () => `${t.men} hunters, ${t.dmg} damage a blow, biggest first`,
     crossbow: () => `${t.men} men who hold the road and shoot a bolt a second, ${t.arrow} damage, at flyers too`,
-    drum: () => `Towers in reach shoot ${percent(t.haste)} faster. Drums don't add up`,
-    march: () => `Towers in reach shoot ${percent(t.haste)} faster`,
-    dread: () => `Towers in reach shoot ${percent(t.haste)} faster, and devils walk ${percent(t.slow)} slower`,
-    infirmary: () => `Soldiers heal ${percent(t.cures)} a second, the fallen return ${percent(t.swift)} sooner`,
-    academy: () => `Soldiers hit ${percent(t.valor)} harder, heal ${percent(t.cures)} a second, return ${percent(t.swift)} sooner`,
-    sanctum: () => `The core heals ${t.soothes} after each wave. Soldiers heal ${percent(t.cures)} a second`,
-    bone: () => `${t.dmg} damage. Every ${t.per} dead raise a skeleton, up to ${t.most}`,
-    colossus: () => `${t.dmg} damage. Every ${t.per} dead raise a giant of bones, up to ${t.most}`,
-    plague: () => `${t.dmg} damage, up to ${t.most} skeletons that burst for ${t.pops}`,
     archers: () => `${t.arrows} arrows a volley, ${t.dmg} damage each`,
     marksmen: () => `${t.arrows} arrows, ${t.dmg} damage, ignore armor${t.finish ? `, kill anyone left under ${percent(t.finish)} health` : ''}`,
     torch: () => `${t.arrows} arrows, ${t.dmg} damage, then ${t.burn} a second for 3 seconds${t.catching ? ', fire spreads from the dead' : ''}`,
@@ -2303,12 +1909,6 @@ function stats(kind, level, form, of = game) {
     mine: () => `+${t.pay} gold each wave`,
     vein: () => `+${t.pay} gold each wave`,
     well: () => `+${t.pay} gold each wave, +${t.mana} mana a second in fights`,
-    treasury: () => `${percent(t.interest)} interest, up to ${t.cap}`,
-    vault: () => `${percent(t.interest)} interest, up to ${t.cap}`,
-    bounty: () => `${percent(t.interest)} interest, up to ${t.cap}. Kills pay ${percent(t.bounty)} more`,
-    market: () => `+${t.pay} gold, next plots earn ${percent(t.share)} more`,
-    bazaar: () => `+${t.pay} gold, next plots earn ${percent(t.share)} more`,
-    trader: () => `+${t.pay} gold, next plots ${percent(t.share)} more, ${t.buys} per unused mana`,
     mason: () => `Mends walls by ${t.mends} a second`,
     raiser: () => `Mends ${t.mends} a second, rebuilds fallen walls`,
     thorn: () => `Mends ${t.mends}, each blow costs them ${t.thorns}`,
@@ -2330,7 +1930,6 @@ function stats(kind, level, form, of = game) {
     forge: () => `Towers and archers cost ${percent(t.discount)} less`,
     guild: () => `Towers and archers cost ${percent(t.discount)} less`,
     runes: () => `Towers and archers ${percent(t.discount)} cheaper. After every spell all your towers and soldiers hit ${percent(t.runs)} harder for ${t.holds} seconds`,
-    bets: () => `Bets on the wave: ${percent(t.interest)} interest, up to ${t.cap}, times ${t.bets} if no wall fell and nothing in town was hit. Otherwise nothing at all`,
     school: () => `Spells cost ${percent(t.thrift)} less mana and hit ${percent(t.might)} harder`,
     frugal: () => `Spells cost ${percent(t.thrift)} less mana and hit ${percent(t.might)} harder`,
     echo: () => `Every spell strikes a second time at ${percent(t.echoes)} strength. Spells cost ${percent(t.thrift)} less and hit ${percent(t.might)} harder`,
@@ -2338,18 +1937,6 @@ function stats(kind, level, form, of = game) {
     eagle: () => `Towers and archers reach ${percent(t.sight)} further`,
     marker: () => `The strongest devil on the field takes ${percent(t.marks)} more damage from everything. Towers reach ${percent(t.sight)} further`,
     alarm: () => `When a wall falls, all towers shoot twice as fast for ${Math.round(t.rings)} seconds. Towers reach ${percent(t.sight)} further`,
-    trapper: () => `Tar slows and pits hold ${percent(t.snares)} more`,
-    crew: () => `Clears ${t.clears} devils a second out of every pit during a fight. Traps work ${percent(t.snares)} better`,
-    powder: () => `Every trap blows up under them: ${t.blows} damage all around, every ${t.every} seconds. Traps work ${percent(t.snares)} better`,
-    siege: () => `Every ${nth(t.every)} shot of a tower hits ${t.big} times as hard. Rays and beams have no shots`,
-    battery: () => `Every ${nth(t.every)} shot of a tower hits ${t.big} times as hard`,
-    thunderer: () => `Every ${nth(t.every)} shot of a tower hits ${t.big} times as hard, and what bolts and shells hit is stunned for ${t.jolts} seconds`,
-    temple: () => `The dead leave ${percent(t.reaps)} more souls for the tech tree`,
-    altar: () => `The dead leave ${percent(t.reaps)} more souls for the tech tree`,
-    spring: () => `Every dead devil gives ${t.sips} mana. The dead leave ${percent(t.reaps)} more souls`,
-    stable: () => `Every ${t.every} seconds a dragon burns the fullest stretch of road for ${t.lasts} seconds`,
-    wing: () => `Every ${t.every} seconds ${t.riders} dragons burn the fullest stretches of road for ${t.lasts} seconds`,
-    cinder: () => `Every ${t.every} seconds a dragon burns the fullest stretch of road, and it goes on burning for ${t.lasts} seconds`,
     tavern: () => `${t.brawlers} brawlers fight at the gates, ${t.dmg} damage a blow. Whoever falls is back for the next wave`,
     feast: () => `${t.brawlers} brawlers fight at the gates, ${t.dmg} damage a blow. Whoever falls is back for the next wave`,
     heroes: () => `A hero fights for you and is back for every wave. You choose which of the three sits at the table`,
@@ -2358,23 +1945,19 @@ function stats(kind, level, form, of = game) {
   }[form ?? kind]();
 }
 const GOOD_AT = { // a few words each: they have to fit on a card
-  kennel: 'Hunts helpers', pack: 'Hunts in a pack', warhound: 'One huge dog', beasts: 'Men with dogs',
-  alchemist: 'Eats armor', mire: 'Acid on the road', gilder: 'Gold from the dead', hook: 'Drags one back', chains: 'Drags many back', crusher: 'Crushes the biggest', slinger: 'Throws devils',
-  mirror: 'Burns all around', twin: 'More rays', scorcher: 'Sets them on fire', fence: 'Wall of light', witch: 'Makes piglets', coven: 'A herd of piglets', swine: 'Pigs of gold', piper: 'Leads them astray',
-  blade: 'Jumps around', ricochet: 'Cuts a whole crowd', grinder: 'Blades that stay', bramble: 'Holds with thorns', thicket: 'A wide thicket', balm: 'Heals soldiers',
-  bolt: 'Hits a line', cannon: 'Hits a crowd', frost: 'Slows them', gale: 'Blows back', beam: 'Melts one', barracks: 'Holds a road', bone: 'Raises dead',
-  archers: 'Arrows from above', tar: 'Slows them', spikes: 'Swallows', mine: 'Steady gold', treasury: 'Pays interest', market: 'Lifts plots', mason: 'Mends walls', forge: 'Cuts prices', camp: 'Gold every wave',
+  hook: 'Drags one back', chains: 'Drags many back', crusher: 'Crushes the biggest', slinger: 'Throws devils',
+  bolt: 'Hits a line', cannon: 'Hits a crowd', frost: 'Slows them', beam: 'Melts one', barracks: 'Holds a road', 
+  archers: 'Arrows from above', tar: 'Slows them', spikes: 'Swallows', mine: 'Steady gold', mason: 'Mends walls', forge: 'Cuts prices', camp: 'Gold every wave',
   storm: 'Against swarms', impaler: 'Against the big ones', quake: 'Stops a rush', hellfire: 'Holds a road',
   blizzard: 'Holds an area', shatter: 'Helps other towers', marksmen: 'Against the toughest', torch: 'Against swarms',
-  shields: 'Holds firm', hunters: 'Big game', colossus: 'Against Brutes', plague: 'Against swarms',
-  tempest: 'Clears a bridge', whirl: 'Bunches them up', prism: 'Against many Brutes', eater: 'Against Hell Kings',
-  crossbow: 'Holds and shoots', drum: 'Faster towers', march: 'Even faster', dread: 'Slows the horde', infirmary: 'Heals soldiers', academy: 'Stronger soldiers', sanctum: 'Heals the core',
+  shields: 'Holds firm', hunters: 'Big game', 
+  prism: 'Against many Brutes', eater: 'Against Hell Kings',
+  crossbow: 'Holds and shoots', 
   shrine: 'Lightning that jumps', nest: 'Fire in a long line', cave: 'Blocks a whole road', lodge: 'Archers on the road', light: 'Weakens a line', ship: 'Far-off guns', chapel: 'Breaks the dead', tomb: 'Ghosts that charge', mangonel: 'Against giants', griffin: 'Dives on crowds', sluice: 'Lava on a road', caravan: 'Gold from the road',
-  keep: 'Holds its ground', reaper: 'For killing grounds', bazaar: 'Rich neighbors', trader: 'For misers', raiser: 'Never stays down', thorn: 'Walls that bite',
+  keep: 'Holds its ground', reaper: 'For killing grounds', raiser: 'Never stays down', thorn: 'Walls that bite',
   pitch: 'Against swarms', grasp: 'Stops a rush', maw: 'Against swarms', grave: 'Against giants',
-  vein: 'Steady gold', well: 'More powers', bets: 'All or nothing', runes: 'Spells rouse towers', school: 'Better spells', frugal: 'Cheap spells', echo: 'Spells hit twice', lookout: 'More range', eagle: 'Longest reach', marker: 'Marks the strongest', alarm: 'When a wall falls',
-  trapper: 'Better traps', crew: 'Empties the pits', powder: 'Traps that explode', siege: 'Big fifth shots', battery: 'Big third shots', thunderer: 'Big shots stun', temple: 'More souls', altar: 'Many more souls', spring: 'Mana from the dead',
-  stable: 'Road fire', wing: 'Burns two roads', cinder: 'Fire that stays', tavern: 'Brawlers', feast: 'A crowd at gates', heroes: 'One of 3 heroes', fallen: 'Ghosts of the fallen', vault: 'For savers', bounty: 'For big waves', guild: 'Cheaper to build', war: 'More punch',
+  vein: 'Steady gold', well: 'More powers', runes: 'Spells rouse towers', school: 'Better spells', frugal: 'Cheap spells', echo: 'Spells hit twice', lookout: 'More range', eagle: 'Longest reach', marker: 'Marks the strongest', alarm: 'When a wall falls',
+  tavern: 'Brawlers', feast: 'A crowd at gates', heroes: 'One of 3 heroes', fallen: 'Ghosts of the fallen', guild: 'Cheaper to build', war: 'More punch',
 };
 // What the next level brings: one upgrade, or the two forms to choose from.
 function upgradesOf(slot, b) {
@@ -2657,20 +2240,35 @@ function soundButton() {
     sound('build');
   }];
 }
-/** A flag to press for every color the kingdom can wear. */
-function kingdomRow() {
-  const row = el('div', { className: 'kingdom', role: 'group', ariaLabel: 'Kingdom color' }, el('h2', { textContent: 'Kingdom color' }), ...Object.entries(KINGDOMS).map(([id, { name }]) => el('button', {
+/** Asks a profile without a color for one before its first battle, then goes on with `then`. It is never asked again. */
+function kingdomScreen(then) {
+  const back = () => { dress('blue'); bigMap(); };
+  const flag = (id) => icon(30, 10.4, (g) => { ink(g, shape([-7.6, -9.6], [-5.4, -9.6], [-5.4, 9.8], [-7.6, 9.8]), '#c08a50', 0.8); ink(g, shape([-5, -9], [8.6, -9], [5.4, -3.4], [8.6, 2.2], [-5, 2.2]), worn('#4b8cf2', id), 0.8); });
+  const sample = el('div', { ariaHidden: 'true' });
+  const row = el('div', { className: 'kingdom', role: 'group', ariaLabel: 'Colors' }, ...Object.entries(KINGDOMS).map(([id, { name }]) => el('button', {
     ariaPressed: `${id === kingdom}`,
     onclick: (event) => {
-      dress(id);
-      dressMen();
-      paintAnew();
-      land.repaint();
       for (const b of row.querySelectorAll('button')) b.ariaPressed = `${b === event.currentTarget}`;
+      wear(id);
       sound('build');
     },
-  }, icon(30, 10.4, (g) => { ink(g, shape([-7.6, -9.6], [-5.4, -9.6], [-5.4, 9.8], [-7.6, 9.8]), '#c08a50', 0.8); ink(g, shape([-5, -9], [8.6, -9], [5.4, -3.4], [8.6, 2.2], [-5, 2.2]), worn('#4b8cf2', id), 0.8); }), name)));
-  return row;
+  }, flag(id), name)));
+  cover('Your color', [line('Your soldiers, archers, flags and towers wear it. You can choose only once.'), sample, row], [['', () => {
+    if (!crown(progress, kingdom)) return;
+    saveProgress(progress);
+    dressMen();
+    paintAnew();
+    land.repaint();
+    sound('cleared');
+    then();
+  }], ['Back', back]]);
+  const take = $('cover').querySelector('.primary');
+  function wear(id) {
+    dress(id);
+    sample.replaceChildren(icon(108, 24, (g) => { g.translate(-9, 14); cornerWall(g, 0, 0); cornerRoof(g, 0, 0); g.translate(20, 3); g.scale(1.5, 1.5); archer(g, 1); }));
+    take.textContent = `Choose ${KINGDOMS[id].name.toLowerCase()}`;
+  }
+  wear(kingdom);
 }
 function autoButton() {
   const label = () => `Auto-start: ${auto ? 'on' : 'off'}`;
@@ -2696,6 +2294,7 @@ function enter(id, how) {
 }
 function begin(how) { // 'new', 'hard', 'now' to go on where it was left, or 'saved' for the start of that wave
   land.close();
+  if (!progress.kingdom) { kingdomScreen(() => begin(how)); return; }
   const now = how === 'now' && loadNow();
   const run = now || ((how === 'now' || how === 'saved') && loadSave());
   if (!run) return newRun(how === 'hard');
@@ -2714,6 +2313,7 @@ function keepNow() {
 function loadNow() {
   try {
     const run = thaw(localStorage.getItem(NOW_KEY));
+    if (clearOut(run)) return null; // the start of the wave will do
     return run.built.length === SLOTS.length && run.walls.length === SECTIONS.length ? { ...createGame(), ...run } : null; // fills in what an older version did not have
   } catch { return null; }
 }
@@ -2770,7 +2370,7 @@ function menuScreen() {
   ]);
 }
 function settingsScreen(back) {
-  cover('Settings', [kingdomRow(), line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton(), ...(keyboard.matches ? [['Keys', () => keysScreen(() => settingsScreen(back))]] : [])]);
+  cover('Settings', [line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton(), ...(keyboard.matches ? [['Keys', () => keysScreen(() => settingsScreen(back))]] : [])]);
 }
 const KEYS = [
   ['← →', 'Choose a spot'], ['Enter', 'Open its menu, press a card'], ['1 to 9', 'Take a card of the open menu'], ['1 2', 'Ready a spell, with no menu open'],
@@ -2902,7 +2502,7 @@ function onPhaseChange() {
   armed = null;
   if (moment) endMoment();
   if (game.phase === 'build') {
-    const { total, wave, town, interest } = game.payout;
+    const { total, wave, town } = game.payout;
     sound('cleared');
     if (auto) hornIn = BREAK;
     game.built.forEach((b, i) => { if (b?.hp && gear(b).pay) coins(SLOTS[i].x, SLOTS[i].y - 6, 6 + b.level * 2, 55); }); // the town pays
@@ -2911,7 +2511,7 @@ function onPhaseChange() {
     if (rises.has(game.wave)) sound('lava');
     const lavaNews = rises.has(game.wave) ? 'The lava rises: it took spots by the road' : rises.has(game.wave + 1) ? `The ground cracks: lava rises after wave ${game.wave}` : '';
     const skullNews = opening && { [opening - 2]: `The skull stirs: it opens with wave ${opening}`, [opening]: 'The skull is open: guard your side of the rift' }[game.wave];
-    toast(`Wave ${game.wave - 1} cleared: +${total} gold, +${souls} souls`, turned ? `${tideAt(game.wave).name}: ${highTide(game.wave) ? 'the sea covers the causeways' : 'the causeways lie dry again'}` : skullNews || lavaNews || `Wave ${wave}, town ${town}, interest ${interest}`);
+    toast(`Wave ${game.wave - 1} cleared: +${total} gold, +${souls} souls`, turned ? `${tideAt(game.wave).name}: ${highTide(game.wave) ? 'the sea covers the causeways' : 'the causeways lie dry again'}` : skullNews || lavaNews || `Wave ${wave}, town ${town}`);
   } else if (game.phase === 'won') {
     const first = !progress.stars[MAP.id];
     if (first) land.freed(MAP.id);

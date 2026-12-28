@@ -2,8 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMIES, HEROES, KINDS, SECTIONS, SLOTS, slotsOf } from '../js/data.js';
-import { SOULS } from '../js/tech.js';
-import { STEP, armsOf, build, cast, createGame, harvest, income, invite, manaCost, previewRoute, startWave, step, upgrade } from '../js/sim.js';
+import { STEP, armsOf, build, cast, createGame, invite, manaCost, previewRoute, startWave, step, upgrade } from '../js/sim.js';
 import { PORTALS } from '../js/data.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -76,57 +75,6 @@ test('the Alarm bell doubles the pace of the towers when a wall falls', () => {
   assert.ok(shots(true) >= shots(false) * 1.8);
 });
 
-test('the Trap workshop: deeper pits, a crew that empties them, powder under all of them', () => {
-  const room = (works) => { const game = town(works, [FAR]); return armsOf(game, game.built[TRAP]).room; };
-  assert.ok(room([['spikes'], ['trapper']]) > room([['spikes']]));
-  const crew = town([['spikes'], ['trapper', 'crew']], [FAR], () => {});
-  crew.built[TRAP].full = 20;
-  run(crew, 2);
-  assert.ok(Math.abs(crew.built[TRAP].full - (20 - 2 * KINDS.trapper.forms.crew.steps[1].clears)) < 0.5);
-  const at = { x: SLOTS[TRAP].x, y: SLOTS[TRAP].y };
-  const powder = town([['tar'], ['trapper', 'powder']], [{ ...at, speed: 0 }, { x: at.x + 20, y: at.y, ...still }]);
-  let bangs = 0;
-  run(powder, 1, () => { bangs += powder.events.filter((e) => e.type === 'powder').length; });
-  assert.ok(bangs === 1 && lost(powder.enemies[1]) > 50, `${bangs} bangs, ${lost(powder.enemies[1])}`);
-});
-
-test('every fifth shot under a Siege yard is a big one, and Thunder shots stun', () => {
-  const hits = (works) => {
-    const game = town(works, [{ ...open, x: open.x + 30 }]);
-    game.built[TOWER].loads = 0;
-    const [e] = game.enemies;
-    const all = [];
-    let was = e.hp;
-    run(game, 8, () => { if (e.hp < was) all.push(Math.round(was - e.hp)); was = e.hp; });
-    return [all.slice(0, 5), e.stun];
-  };
-  const { dmg } = KINDS.bolt.steps[0];
-  const [five] = hits([['bolt'], ['siege']]);
-  assert.deepEqual(five.map((n) => n > dmg * 1.5), [false, false, false, false, true]);
-  assert.ok(hits([['bolt'], ['siege', 'thunderer']])[1] > -9);
-});
-
-test('a Soul temple draws more souls out of the dead, a Soul spring mana too', () => {
-  const die = (works) => { const game = town(works, [FAR, ...Array.from({ length: 200 }, () => ({ ...open, hp: 0.001 }))]); Object.assign(game, { mana: 14, kills: 0, reaped: 0 }); cast(game, 'smite', open.x, open.y); run(game, 0.5); return [harvest(game), game.mana]; };
-  const [plain, temple, spring] = [die([]), die([['temple']]), die([['temple', 'spring']])];
-  assert.equal(plain[0], 200 * SOULS.perKill);
-  assert.ok(temple[0] > plain[0] && Math.abs(temple[1] - plain[1]) < 0.01);
-  assert.ok(spring[1] > plain[1] + 10);
-});
-
-test('the dragon burns the fullest road, and two riders burn two', () => {
-  const mid = ROAD[Math.floor(ROAD.length * 0.3)];
-  const crowd = Array.from({ length: 60 }, (_, i) => ({ ...ROAD[Math.floor(ROAD.length * 0.3) + (i % 12)], ...still }));
-  const flight = (form) => { const game = town([['stable', form]], [...crowd, { ...open }]); let rides = []; run(game, 12, () => { rides.push(...game.events.filter((e) => e.type === 'ride')); }); return [rides, game]; };
-  const [[first], game] = flight('cinder');
-  assert.ok(first.at.some((p) => gap(p, mid) < 25));
-  assert.ok(game.enemies.slice(0, 60).filter((e) => lost(e) > 0).length > 40 && lost(game.enemies[60]) === 0);
-  const [none] = [town([['stable']], [{ ...open }])];
-  let rides = 0;
-  run(none, 15, () => { rides += none.events.filter((e) => e.type === 'ride').length; });
-  assert.equal(rides, 0); // not for one little devil
-});
-
 test('the Tavern sends brawlers to the gates, who stay away once they fall and are back next wave', () => {
   const game = town([['tavern']], [FAR]);
   const { brawlers } = KINDS.tavern.steps[0];
@@ -170,20 +118,6 @@ test('the Hall of the fallen brings back as ghosts who fell in the wave before',
   Object.assign(game.enemies[0], { x: man.x + 3, y: man.y, frozen: 0 });
   run(game, 3);
   assert.equal(game.fell.length, 1);
-});
-
-test('the Betting house pays well after a clean wave and nothing after a breach', () => {
-  const game = town([['treasury', 'bets']], [FAR]);
-  game.gold = 300;
-  const { interest, bets } = KINDS.treasury.forms.bets.steps[1];
-  assert.equal(income(game).interest, Math.round(300 * interest * bets));
-  game.walls[0].hp = 1;
-  game.rocks.push({ section: 0, dmg: 99, x: 0, y: 0, in: 0.01 });
-  run(game, 0.1);
-  assert.equal(income(game).interest, 0);
-  game.enemies = [];
-  step(game);
-  assert.ok(game.phase === 'build' && income(game).interest > 0); // the next bet
 });
 
 test('a spell charges everything beside a Rune forge for a while', () => {

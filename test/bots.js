@@ -1,17 +1,17 @@
 // Simple players for the balance checks. They build between waves and call down powers during them.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { SLOTS, sunk, PITS, KINDS, FORM_LEVEL, gear, ENEMIES, PORTALS, gatesAt, BRIDGES, POWERS, LAST_WAVE, slotsOf, waveGroups } from '../js/data.js';
+import { SLOTS, sunk, KINDS, FORM_LEVEL, gear, ENEMIES, PORTALS, gatesAt, BRIDGES, POWERS, LAST_WAVE, slotsOf, waveGroups } from '../js/data.js';
 import { STEP, starsOf, enemyHp, createGame, step, startWave, build, upgrade, upgradeWall, wallPrice, repairAll, price, previewRoute, cast } from '../js/sim.js';
 import { allOpen, canUse, isKnown } from '../js/tech.js';
 
 const PLOTS = slotsOf('plot');
 const CLAIMS = slotsOf('claim');
-const PLAN = ['mine', 'mine', 'forge', 'mine', 'treasury', 'mine'];
-const ARMS = ['bolt', 'cannon', 'frost', 'gale', 'beam', 'barracks', 'bone', 'archers', 'tar', 'spikes'];
+const PLAN = ['mine', 'mine', 'mason', 'mine', 'forge', 'mine'];
+const ARMS = ['bolt', 'cannon', 'frost', 'beam', 'barracks', 'archers', 'tar', 'spikes'];
 
 // How many enemies one shot of a kind usually hits, by how tightly they pack.
 const CROWD = { mite: 1.5, imp: 1, hound: 0.8, raider: 0.7, brute: 0.45, boss: 0.1, bomber: 0.7, shaman: 0.4, winged: 0.7, brood: 0.45, furnace: 0.1, digger: 0.55, caller: 0.4, risen: 1, scorpion: 0.5, salamander: 0.5, archfiend: 0.1 };
-const reach = (g) => (g.sweeps ? 20 : g.bounces ?? g.hexes) || Math.min(g.pierce, 9) * 0.6 * (1 + ((g.fan ?? 1) - 1) * 0.6) || g.arrows || ((g.splash ?? g.range * 0.35) / 6) ** 2;
+const reach = (g) => Math.min(g.pierce, 9) * 0.6 * (1 + ((g.fan ?? 1) - 1) * 0.6) || g.arrows || ((g.splash ?? g.range * 0.35) / 6) ** 2;
 
 // How well a kind works on the enemies of the next three waves, weighted by their health.
 function fit(game, kind, g) {
@@ -59,24 +59,15 @@ function worth(game, way, slot, kind, level, form) {
   const swallows = (g) => (g ? g.room + 20 * (g.eats ?? 0) + 400 * (g.wound ?? 0) : 0);
   if (arms.room) return Math.min(1, near * 12) * (swallows(arms) - swallows(level ? gear({ kind, level, form }) : null)) * 0.5;
   const chills = game.built.filter((b) => b?.kind === 'frost').length; // the first one or two are worth most
-  const squads = game.built.filter((b, i) => (b?.kind === 'barracks' || b?.kind === 'kennel') && i !== slot).length; // soldiers hold them for the other towers, so they need some
+  const squads = game.built.filter((b, i) => b?.kind === 'barracks' && i !== slot).length; // soldiers hold them for the other towers, so they need some
   const power = (g) => {
     if (!g) return 0;
     if (g.men) return g.men * (g.dmg * g.holds * (g.as ? tough(game) * 2 : 0.6) + g.life * 0.15) / (1 + squads * 0.5);
-    if (g.push) { // worth most where there is an edge to throw them over
-      const edge = [...BRIDGES, ...PITS.map(([x, y]) => ({ x, y }))].some((p) => Math.hypot(p.x - SLOTS[slot].x, p.y - SLOTS[slot].y) < g.range * 0.6);
-      return g.catches * g.rate * enemyHp('imp', game.wave) * (edge ? 0.6 : 0.2);
-    }
-    if (g.lasts && g.splash && kind === 'gale') return g.dmg * g.lasts * g.rate * 8;
-    // Towers without plain damage: what they undo or hold up counts as if it were killed.
-    if (g.haste) return 0;
-    if (g.hexes) return g.hexes * g.rate * enemyHp('imp', game.wave) * 1.2;
+    // What a hook drags back counts as if some of it were killed.
     if (g.pulls || g.slings) return ((g.hooks ?? 1) * (g.dmg + enemyHp('brute', game.wave) * (g.slings ? 1 : 0.25))) * g.rate * (g.slings ? 4 : 1);
-    if (g.sweeps) return (g.dmg + (g.burn ?? 0) * 2) * g.sweeps * (g.rays ?? 1) * 0.16 * fit(game, kind, g) + (g.sears ?? 0) * 2;
-    if (kind === 'bramble') return g.dmg * g.lasts * g.rate * fit(game, kind, g) * 3;
     if (g.warm) return g.dmg * g.most * (g.rays ?? 1) * (1 + (g.feeds ?? 0) * 8) * tough(game) * 2;
-    const dmg = g.dmg + ((g.fire ?? 0) + (g.pool ?? 0) + (g.saw ?? 0)) * (g.lasts ?? 0) * 0.5 + (g.burn ?? 0) * 2;
-    return (g.per ? g.most * g.cut * g.holds : 0) + dmg * g.rate * fit(game, kind, g) * (g.slow ? 4 / (1 + chills) : 1) * (g.brittle ?? 1) * (g.stun ? 1.3 : 1);
+    const dmg = g.dmg + (g.fire ?? 0) * (g.lasts ?? 0) * 0.5 + (g.burn ?? 0) * 2;
+    return dmg * g.rate * fit(game, kind, g) * (g.slow ? 4 / (1 + chills) : 1) * (g.brittle ?? 1) * (g.stun ? 1.3 : 1);
   };
   return near * (power(arms) - power(level ? gear({ kind, level, form }) : null));
 }
@@ -155,7 +146,7 @@ export function caster(game) {
 /** What someone has researched who won the first battles: every door open, and a little of everything better. */
 export const SOME_TECH = allOpen({ 'bolt+': 2, 'cannon+': 2, 'frost+': 1, 'beam+': 2, 'archers+': 2, drill: 2, blades: 1, chest: 3 });
 /** The two spells, five towers and six buildings they take along. */
-export const SOME_KIT = ['smite', 'meteor', 'bolt', 'cannon', 'frost', 'beam', 'barracks', 'mine', 'treasury', 'forge', 'market', 'mason', 'infirmary'];
+export const SOME_KIT = ['smite', 'meteor', 'bolt', 'cannon', 'frost', 'beam', 'barracks', 'mine', 'forge', 'mason', 'school', 'lookout', 'tavern'];
 
 /** Plays a whole game. `early` calls every wave as soon as the game allows it. */
 export function play(bot, seed, { early = false, hands = caster, setup } = {}) {

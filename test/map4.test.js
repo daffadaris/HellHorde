@@ -70,14 +70,14 @@ test('a Bonecaller raises the dead around it once, and they are worth nothing', 
   const near = (n) => Array.from({ length: n }, (_, i) => Object.assign(devil('imp', FAR.x - 20 - i * 4, FAR.y + 14, 1), { burn: 0 }));
   const game = fight([devil('caller', FAR.x, FAR.y), ...near(3)]);
   for (const e of game.enemies.slice(1)) Object.assign(e, { shove: 0 });
-  game.shots.push({ kind: 'bone', arms: { dmg: 1e3, splash: 40 }, x: FAR.x - 24, y: FAR.y + 14, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
+  game.shots.push({ kind: 'cannon', arms: { dmg: 1e3, splash: 40 }, x: FAR.x - 24, y: FAR.y + 14, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
   step(game);
   const { gold } = game;
   let most = 0;
   run(game, 2.5, (g) => { most = Math.max(most, g.enemies.filter((e) => e.type === 'risen').length); });
   assert.equal(most, 3);
   for (const e of game.enemies) if (e.type === 'risen') e.hp = 0.001;
-  game.shots.push({ kind: 'bone', arms: { dmg: 10, splash: 60 }, x: FAR.x - 24, y: FAR.y + 14, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
+  game.shots.push({ kind: 'cannon', arms: { dmg: 10, splash: 60 }, x: FAR.x - 24, y: FAR.y + 14, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
   run(game, 5);
   assert.equal(game.enemies.filter((e) => e.type === 'risen').length, 0, 'they got up a second time');
   assert.equal(game.gold, gold);
@@ -90,7 +90,7 @@ test('burnt bodies, and those far away, stay down', () => {
   run(burnt, 5);
   assert.deepEqual(burnt.enemies.map((e) => e.type), ['caller']);
   const away = fight([devil('caller', FAR.x, FAR.y), devil('imp', x - 90, y, 1)]);
-  away.shots.push({ kind: 'bone', arms: { dmg: 1e3, splash: 20 }, x: x - 90, y, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
+  away.shots.push({ kind: 'cannon', arms: { dmg: 1e3, splash: 20 }, x: x - 90, y, px: 0, py: 0, dx: 1, dy: 0, go: 0.1 });
   Object.assign(away.enemies[0], { frozen: 0, slow: 1, slowLeft: 99 });
   run(away, 5);
   assert.deepEqual(away.enemies.map((e) => e.type), ['caller']);

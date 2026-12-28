@@ -11,7 +11,7 @@ const checked = (extra = {}) => new Proxy(extra, {
   set: (o, name, value) => { sound(String(name), [value]); o[name] = value; return true; },
 });
 globalThis.Path2D = function Path2D() { return checked(); };
-const { BOOM_FRAMES, BRUSH, DOOR_LIFE, DOOR_SLAM, PRINT_LIFE, SHATTER, STRIPS, WORN, boom, coinFall, doorPicture, flame, frostPatch, goldPrint, iceField, icePicture, paintPicture, patchPicture, pictureAt, printPicture, rimSliver, rime, rolled, snowflake, stormFloor, swept, trapdoor, warPaint, waveSpike, windStreak } = await import('../js/vfx.js');
+const { BOOM_FRAMES, SHATTER, STRIPS, boom, flame, frostPatch, iceField, icePicture, patchPicture, pictureAt, rimSliver, rime, snowflake, swept, waveSpike, windStreak } = await import('../js/vfx.js');
 const { sway } = await import('../js/camera.js');
 
 const TONES = ['fire', 'volt', 'dark', ...Object.keys(STRIPS)];
@@ -61,46 +61,13 @@ test('a Freeze runs through its pictures in order: needles before it lands, whol
   }
 });
 
-test('a Firestorm rolls from its middle to its edge without going back', () => {
-  const out = Array.from({ length: 101 }, (_, i) => rolled(-0.4 + i * 0.01));
-  assert.equal(out[0], 0);
-  assert.equal(out.at(-1), 1);
-  assert.ok(out.every((o, i) => !i || o >= out[i - 1]));
-  assert.ok(rolled(0.25) === 1, 'it is at the edge by the first bite of the fire');
-});
-
-test('every picture of both spells can be painted', () => {
+test('every picture of a Freeze and of flames can be painted', () => {
   for (const r of [30, 46, 60]) for (let i = 0; i < 18; i++) assert.doesNotThrow(() => iceField(checked(), r, i), `ice ${i}`);
-  for (let n = 0; n < 3; n++) for (let beat = 0; beat < 3; beat++) assert.doesNotThrow(() => { rime(checked(), n); stormFloor(checked(), 40, beat, n); flame(checked(), n, beat); });
+  for (let n = 0; n < 3; n++) for (let beat = 0; beat < 3; beat++) assert.doesNotThrow(() => { rime(checked(), n); flame(checked(), n, beat); });
 });
 
 const shown = (from, to, picture) => { const seen = []; for (let t = from; t < to; t += 0.004) if (picture(t) !== seen.at(-1)) seen.push(picture(t)); return seen; };
 const upTo = (n) => Array.from({ length: n + 1 }, (_, i) => i);
-
-test('a Golden curse shows its coin, then the print, then the gold leaf', () => {
-  assert.deepEqual(shown(0, PRINT_LIFE, printPicture), upTo(7));
-});
-
-test('the doors of a Banish are open when it strikes and close the way they opened', () => {
-  assert.deepEqual(shown(-0.4, DOOR_LIFE, doorPicture), [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0]);
-  assert.ok(doorPicture(0) >= 5);
-  assert.equal(doorPicture(DOOR_SLAM + 0.01), 2);
-});
-
-test('the circle of a Fury is whole for all but its first and last moment', () => {
-  const lasts = 8;
-  assert.deepEqual(shown(0, lasts, (t) => paintPicture(t, lasts - t)), upTo(8));
-  for (let t = BRUSH; t < lasts - WORN; t += 0.1) assert.equal(paintPicture(t, lasts - t), 4);
-});
-
-test('every picture of a curse, a Banish and a Fury can be painted', () => {
-  for (const r of [18, 42, 70]) {
-    for (const n of upTo(2)) coinFall(checked(), r, n);
-    for (const n of upTo(7)) goldPrint(checked(), r, n);
-    for (const n of upTo(6)) trapdoor(checked(), r, n);
-    for (const n of upTo(8)) warPaint(checked(), r, n);
-  }
-});
 
 test('the frost of a Blizzard is whole, cracks just before the thaw and then flies apart', () => {
   const hold = 2;

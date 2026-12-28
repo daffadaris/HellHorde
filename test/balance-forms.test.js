@@ -8,7 +8,7 @@ const SEED = 2; // seeds 1 to 4 win seven of eight of these games
 for (const n of [0, 1]) {
   test(`a rich town wins with the ${['first', 'second'][n]} form of everything`, () => {
     const avoid = Object.values(KINDS).map((k) => Object.keys(k.forms ?? {}).filter((_, i) => i !== n)).flat();
-    const plan = ['mine', 'mine', 'market', 'forge', 'treasury', 'mason'];
+    const plan = ['mine', 'mine', 'mine', 'forge', 'lookout', 'mason'];
     const { game } = play((g) => planner({ until: 19, econ: g.wave > 9 ? 2 : 1, plan, avoid })(g), SEED);
     assert.equal(game.phase, 'won');
     assert.ok(game.built.filter((b) => KINDS[b?.kind]?.place === 'plot' && b.level >= FORM_LEVEL).length >= 3);

@@ -98,7 +98,7 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
       starRow(m.id, 30),
       el('p', { textContent: NEXT[starsWon(m.id)] }),
       el('div', { className: 'cast' }, ...castOf(m.id).map((type) => { const c = icon(29, 10.4, (g) => head(g, type)); c.title = ENEMIES[type].name; c.role = 'img'; c.ariaLabel = ENEMIES[type].name; return c; })),
-      ...(crowded() ? [el('button', { className: 'kit', ariaLabel: 'Choose spells, towers and buildings', onclick: () => { packing = true; show(); root.querySelector('.choices button').focus(); } }, el('span', { textContent: 'Spells, towers and buildings' }), ...Object.values(progress.kit).flat().map((id) => nodePicture(NODES[id], 26)))] : []),
+      ...(crowded() ? [el('button', { className: 'kit', ariaLabel: 'Choose spells and towers', onclick: () => { packing = true; show(); root.querySelector('.choices button').focus(); } }, el('span', { textContent: 'Spells and towers' }), ...Object.values(progress.kit).flat().map((id) => nodePicture(NODES[id], 26)))] : []),
       el('div', { className: 'row' },
         ...(run ? [el('button', { className: 'primary', textContent: `Continue ${run.hard ? 'trial, ' : ''}wave ${run.wave}`, onclick: () => resume(m.id) })] : []),
         el('button', { className: run ? '' : 'primary', textContent: run ? 'New battle' : 'Fight', onclick: () => fight(m.id, { hard: false, run }) }),
@@ -110,9 +110,9 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   const crowded = () => Object.keys(KIT).some((part) => known(part).length > KIT[part].max);
   function kitPage() {
     const done = () => { packing = false; choose(chosen); };
-    return el('section', { className: 'panel wide', ariaLabel: 'Choose spells, towers and buildings' },
+    return el('section', { className: 'panel wide', ariaLabel: 'Choose spells and towers' },
       el('header', {}, 'Prepare for battle', el('button', { ariaLabel: 'Close', onclick: done }, signs('cross', 20))),
-      ...Object.entries(KIT).flatMap(([part, { name, max }]) => {
+      ...Object.entries(KIT).filter(([, { all, max }]) => all.length > max).flatMap(([part, { name, max }]) => {
         const along = progress.kit[part];
         return [el('h3', { ariaLive: 'polite' }, name, el('b', { textContent: `${along.length} of ${max}` })),
           el('div', { className: 'choices' }, ...known(part).map((id) => {

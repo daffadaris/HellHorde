@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRIDGES, CORE, ENEMIES, GUARD, KINDS, LAST_WAVE, MANA, OUTPOSTS, PITS, PORTALS, POWERS, ROADS, ROCKS, SECTIONS, SLOTS, WALL, HOUSES, cliffs, highGround, nextDoor, onBridge, outside, slotsOf, waveGroups } from '../js/data.js';
+import { BRIDGES, CORE, ENEMIES, GUARD, KINDS, LAST_WAVE, MANA, OUTPOSTS, PITS, PORTALS, POWERS, ROADS, ROCKS, SECTIONS, SLOTS, WALL, HOUSES, cliffs, highGround, onBridge, outside, slotsOf, waveGroups } from '../js/data.js';
 import {
   STEP, createGame, step, startWave, earlyBonus, enemiesLeft, build, upgrade, sell, sellValue, repair, repairAll, repairCost, repairPlan,
   price, income, maxHp, chooseBridge, previewRoute, upgradeWall, wallPrice, cast, rally,
@@ -165,8 +165,6 @@ test('buildings pay by their health', () => {
   assert.equal(full.town, KINDS.mine.steps[0].pay);
   game.built[PLOT].hp /= 2;
   assert.equal(income(game).town, KINDS.mine.steps[0].pay / 2);
-  build(game, PLOT2, 'treasury');
-  assert.equal(income(game).interest, KINDS.treasury.steps[0].cap);
 });
 
 test('walls hold the horde back, get upgraded, and break', () => {
@@ -360,7 +358,6 @@ test('every form of a trap does something the plain trap can not', () => {
 test('every form of a building does something the plain building can not', () => {
   const town = (kind, form, level) => { const g = createGame(1); g.gold = 1e5; raise(g, PLOT, kind, level, form); return g; };
   assert.ok(income(town('mine', 'vein', 4)).town > income(town('mine', undefined, 3)).town);
-  assert.ok(income(town('treasury', 'vault', 4)).interest > income(town('treasury', undefined, 3)).interest);
   assert.ok(price(town('forge', 'guild', 4), 'bolt') < price(town('forge', undefined, 3), 'bolt'));
 
   const gain = (kind, form, health = 1) => { // mana, gold for a kill and damage of a Bolt over half a second
@@ -376,7 +373,6 @@ test('every form of a building does something the plain building can not', () =>
   assert.ok(plain.gold > 0 && plain.dmg > 0);
   assert.ok(Math.abs(gain('mine', 'well').mana - plain.mana - KINDS.mine.forms.well.steps[0].mana / 2) < 0.05);
   assert.ok(Math.abs(gain('mine', 'well', 0.5).mana - plain.mana - KINDS.mine.forms.well.steps[0].mana / 4) < 0.05, 'a damaged building gives less');
-  assert.ok(Math.abs(gain('treasury', 'bounty').gold / plain.gold - 1.2) < 1e-6);
   assert.ok(Math.abs(gain('forge', 'war').dmg / plain.dmg - 1.1) < 1e-6);
 });
 
@@ -467,36 +463,7 @@ test('nobody is left behind: every wave ends', () => {
   }
 });
 
-// ---------- gale, soul beam, market and masons ----------
-
-// A spot near a ravine or the rift where a gale from this tower throws an imp over the edge, found by trying.
-function overTheEdge(kind, form, level, type) {
-  for (const slot of slotsOf('tower')) {
-    const { x, y } = SLOTS[slot];
-    for (let k = 0; k < 24; k++) {
-      const [ex, ey] = [x + Math.cos(k / 3.82) * 45, y + Math.sin(k / 3.82) * 45];
-      const game = fight([[type, ex, ey]], (g) => raise(g, slot, kind, level, form));
-      let fell = false;
-      run(game, 0.5, () => { fell ||= game.events.some((e) => e.type === 'fall'); });
-      if (fell) return game;
-    }
-  }
-  return null;
-}
-
-test('a gale throws devils over the edge, a Tempest Brutes too, and nothing moves a Hell King', () => {
-  assert.equal(overTheEdge('gale', undefined, 3, 'imp')?.kills, 1);
-  assert.equal(overTheEdge('gale', 'tempest', 5, 'brute')?.kills, 1);
-  assert.equal(overTheEdge('gale', 'tempest', 5, 'boss'), null);
-});
-
-test('a whirlwind drags a crowd together', () => {
-  const spread = ({ all }) => { const mid = all.reduce((s, e) => s + e.y, 0) / all.length; return all.reduce((s, e) => s + Math.abs(e.y - mid), 0); };
-  const spots = [-24, -16, -8, 0, 8, 16, 24].map((dy) => ['imp', -40, dy]);
-  const [pulled, free] = [versus('gale', 'whirl', 4, spots, 1), versus('frost', undefined, 1, spots, 1)];
-  assert.ok(spread(pulled) < spread(free) * 0.7, `${spread(pulled)} against ${spread(free)}`);
-  assert.ok(pulled.lost().every((l) => l > 0));
-});
+// ---------- soul beam and masons ----------
 
 test('a soul beam picks the toughest and burns hotter; its forms split it or feed it', () => {
   const plain = versus('beam', undefined, 3, [['imp', -40, 0, 1e6], ['boss', -44, 0]], 1);
@@ -516,28 +483,6 @@ test('a soul beam picks the toughest and burns hotter; its forms split it or fee
   run(fed.game, 1);
   assert.ok(fed.game.kills > 0);
   assert.ok(fed.game.built[TOWER].fed > 0, 'every kill makes a Soul eater stronger');
-});
-
-test('a Market lifts the plots next to it, only the best one counts, and a Soul trader buys mana', () => {
-  const plots = slotsOf('plot');
-  const mine = plots.find((p) => plots.filter((o) => nextDoor(p, o)).length >= 2);
-  const [near, near2] = plots.filter((o) => nextDoor(mine, o));
-  const far = plots.find((o) => o !== mine && !nextDoor(mine, o));
-  const town = (...works) => { const g = createGame(1); g.gold = 1e5; g.mana = 0; for (const w of works) raise(g, ...w); return income(g).town; };
-  const { pay } = KINDS.mine.steps[0];
-  const [one, , three] = KINDS.market.steps;
-  assert.equal(town([mine, 'mine', 1], [far, 'market', 1]), pay + one.pay);
-  assert.equal(town([mine, 'mine', 1], [near, 'market', 3]), Math.round(pay * (1 + three.share)) + three.pay);
-  const both = [[near, 'market', 3], [near2, 'market', 1]];
-  assert.equal(town([mine, 'mine', 1], ...both) - town(...both), Math.round(pay * (1 + three.share)));
-
-  const g = createGame(1);
-  g.gold = 1e5;
-  raise(g, near, 'market', 4, 'trader');
-  g.mana = 0;
-  const poor = income(g).town;
-  g.mana = 50;
-  assert.equal(income(g).town - poor, Math.round(50 * KINDS.market.forms.trader.steps[0].buys));
 });
 
 test('Masons mend the worst wall, Wall raisers rebuild a fallen one, and Spiked walls hurt attackers', () => {
@@ -627,33 +572,7 @@ test('a Shieldwall takes less, Demon hunters cut down Brutes', () => {
   assert.equal(KINDS.barracks.forms.shields.steps[0].armor, 0.3);
 });
 
-test('a Bone tower raises skeletons from the dead, a Colossus from many, and the plagued burst', () => {
-  const { x, y } = SLOTS[ROADSIDE];
-  const { post } = garrison(1, undefined, () => [['imp', -40, 0]]);
-  const dying = (level, form, count) => {
-    const g = fight([['imp', -40, 0], ...Array.from({ length: count }, (_, i) => ['imp', post.x + (i % 5) - 2, post.y, 0.01])], (o) => { raise(o, ROADSIDE, 'bone', level, form); });
-    cast(g, 'smite', post.x, post.y);
-    run(g, 1.2);
-    return g;
-  };
-  const [one] = KINDS.bone.steps;
-  assert.equal(dying(1, undefined, one.per - 1).troops.length, 0);
-  const g = dying(1, undefined, one.per * 3);
-  assert.ok(g.troops.length >= 2 && g.troops.length <= one.most);
-  assert.ok(g.troops.every((t) => t.type === 'bones' && Math.hypot(t.x - x, t.y - y) < one.range + 20));
-  run(g, one.lasts);
-  assert.equal(g.troops.length, 0, 'they crumble in the end');
-  assert.deepEqual(dying(4, 'colossus', 40).troops.map((t) => t.type), ['giant']);
-
-  const plague = dying(4, 'plague', 3);
-  const [t] = plague.troops;
-  plague.enemies.push({ ...plague.enemies[0], x: t.x + 6, y: t.y, over: true });
-  Object.assign(t, { left: 0.01, cooldown: 9 });
-  run(plague, 0.1);
-  assert.ok(1e9 - plague.enemies.at(-1).hp >= KINDS.bone.forms.plague.steps[0].pops);
-});
-
-test('between waves the squads stand at their posts in full health, and the skeletons are gone', () => {
+test('between waves the squads stand at their posts in full health', () => {
   const { game } = garrison(1, undefined, () => [['imp', -40, 0, 1]]);
   game.troops[0].hp = 0;
   game.troops[0].back = 99;

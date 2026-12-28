@@ -150,13 +150,7 @@ test('the lava rises in light waves, Salamanders start small, and only the last 
   assert.ok(KINDS.griffin.steps[0].cost + KINDS.sluice.steps[0].cost < 5 * income(createGame(1)).total + 1000);
 });
 
-test('the Piper drowns no Salamander, and the Devil slinger throws nobody into the lava', () => {
-  const spot = slotsOf('tower').find((i) => !(SLOTS[i].sinks < Infinity));
-  const raise = (kind, form) => (game) => { game.gold = 1e6; build(game, spot, kind); while (upgrade(game, spot, form)); Object.assign(game.built[spot], { cooldown: 0, song: 1e9 }); };
-  const at = (type, dx) => devil(type, SLOTS[spot].x + dx, SLOTS[spot].y + 10);
-  const [swimmer, walker] = [at('salamander', 8), at('imp', -8)];
-  step(fight([swimmer, walker], raise('drum', 'piper')));
-  assert.ok(walker.tune > 0 && !(swimmer.tune > 0));
+test('the Devil slinger throws nobody into the lava who swims in it', () => {
   const lone = devil('salamander', PORTALS[1].x, PORTALS[1].y);
   let pool; // somewhere it swims, in reach of a tower that stays dry
   run(fight([lone]), 60, () => { const near = slotsOf('tower').find((i) => !(SLOTS[i].sinks < Infinity) && gap(SLOTS[i], lone) < 60); if (lone.wet && near !== undefined) pool ??= { x: lone.x, y: lone.y, near }; });

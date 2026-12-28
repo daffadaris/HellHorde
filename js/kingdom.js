@@ -1,4 +1,4 @@
-// The color of your side: soldiers, archers, flags and the roofs of the town. Chosen in the settings, for the whole device like the sound.
+// The color of your side: soldiers, archers, flags and the roofs of the town. Every profile chooses it once, before its first battle, see js/progress.js.
 // Everything is drawn in the blue it had first, and `worn` turns that blue into the color of the kingdom.
 
 /** Hue in degrees, then how strong and how light it is beside the blue. None is red: that is the horde's. */
@@ -9,16 +9,12 @@ export const KINGDOMS = {
   green: { name: 'Green', hue: 116, strong: 0.55, light: -0.15 },
   white: { name: 'White', hue: 40, strong: 0.2, light: 0.24 },
 };
-const KEY = 'hellhorde-kingdom';
 /** The id of the one that is worn. */
 export let kingdom = 'blue';
-try { const kept = localStorage.getItem(KEY); if (Object.hasOwn(KINGDOMS, kept)) kingdom = kept; } catch { /* storage blocked: starts blue */ }
 
-/** Dresses the kingdom in `id` and remembers it. What is painted already stays as it is. */
+/** Dresses the kingdom in `id`. What is painted already stays as it is. */
 export function dress(id) {
-  if (!Object.hasOwn(KINGDOMS, id)) return;
-  kingdom = id;
-  try { localStorage.setItem(KEY, id); } catch { /* until the page closes */ }
+  if (Object.hasOwn(KINGDOMS, id)) kingdom = id;
 }
 
 const BLUE_HUE = 215;

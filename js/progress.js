@@ -1,4 +1,5 @@
 // What stays between battles: the stars won on every map, the souls earned and what they were spent on.
+import { KINGDOMS } from './kingdom.js';
 import { MAPS } from './maps.js';
 import { KIT, NODES, SOULS, kitPart } from './tech.js';
 
@@ -23,19 +24,21 @@ const whole = (n) => Math.max(0, Math.floor(Number(n)) || 0);
 
 /** Reads what was saved; anything odd in it counts as nothing. `won` is the furthest map won, from before there were stars. */
 export function readProgress(text, won = 0) {
-  const p = { stars: {}, trials: {}, souls: 0, tech: {}, kit: { powers: [], towers: [], buildings: [] } };
+  const p = { stars: {}, trials: {}, souls: 0, tech: {}, kit: { powers: [], towers: [], buildings: [] }, kingdom: null };
   let old = {};
   try { old = JSON.parse(text) ?? {}; } catch { /* unreadable: start afresh */ }
   for (const { id } of MAPS) {
     p.stars[id] = Math.min(3, whole(old.stars?.[id]) || (id <= won ? 1 : 0));
     p.trials[id] = p.stars[id] === 3 && old.trials?.[id] === true;
   }
+  if (Object.hasOwn(KINGDOMS, old.kingdom)) p.kingdom = old.kingdom; // else it is still to choose: a new profile, or one from before there were colors
   p.souls = old.souls === undefined ? earned(p) * GIFT : Math.min(1e9, whole(old.souls));
   for (const [id, { costs }] of Object.entries(NODES)) { const n = Math.min(costs.length, whole(old.tech?.[id])); if (n) p.tech[id] = n; }
-  if (left(p) < 0 || Object.keys(p.tech).some((id) => !isReady(p, id))) p.tech = {};
+  for (let odd; (odd = Object.keys(p.tech).find((id) => !isReady(p, id)));) delete p.tech[odd]; // what hung on something the game no longer has: its souls come back
+  if (left(p) < 0) p.tech = {};
   for (const part of Object.keys(KIT)) if (Array.isArray(old.kit?.[part])) p.kit[part] = [...new Set(old.kit[part])].filter((id) => KIT[part].all.includes(id) && rankIn(p, id)).slice(0, KIT[part].max);
   if (!p.kit.towers.length) fillKit(p);
-  else if (!Array.isArray(old.kit.buildings)) fillKit(p, ['buildings']); // from before they were chosen
+  else fillKit(p, Object.keys(KIT).filter((part) => { const { all, max } = KIT[part]; return all.length <= max || old.kit[part]?.some?.((id) => !all.includes(id)); })); // where there is nothing to choose, or something the game no longer has
   return p;
 }
 // Takes along what is known, as far as there is room.
@@ -100,6 +103,13 @@ export function pack(p, id) {
   }
   if (!rankIn(p, id) || along.length >= KIT[part].max) return false;
   along.push(id);
+  return true;
+}
+
+/** Gives the kingdom its color, once and for good. False when it has one already. */
+export function crown(p, color) {
+  if (p.kingdom || !Object.hasOwn(KINGDOMS, color)) return false;
+  p.kingdom = color;
   return true;
 }
 

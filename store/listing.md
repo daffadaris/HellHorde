@@ -18,16 +18,16 @@ TAKE THE LAND BACK
 Every battle is a flag on a burning land. Win, and the country around it turns green again. Hold The Three Gates to open The Ring of Fire: a town in a lake of lava, with hordes from every side. Next, The Drowned Harbor, where the high tide swallows two roads. The Bone Fields, where a dead giant's skull is a gate. The Twin Towns, two walled towns with one heart. And last The Mouth of Hell, where rising lava swallows the ground under your towers.
 
 GROW A TECH TREE
-Every slain devil leaves a soul behind, won or lost. Spend them on a tree of over 190 nodes: new spells, towers and buildings, new forms, tougher soldiers, thicker walls, a core that won't die. Change your mind for free. Three stars wait in every battle, and a fourth in its hard trial.
+Every slain devil leaves a soul behind, won or lost. Spend them on a tree of over 100 nodes: new spells, towers and buildings, new forms, tougher soldiers, thicker walls, a core that won't die. Change your mind for free. Three stars wait in every battle, and a fourth in its hard trial.
 
 BUILD YOUR DEFENSE
-Raise towers on the wall, behind it, or on rocks beside the roads. A Gale throws devils off the bridges. A Hook tower drags the biggest one back down the road. A Witch hut turns them into piglets. Dig tar and spike pits where the horde has to pass. A Barracks sends soldiers to hold a road, a Kennel sends war dogs. A Bone tower raises the horde's own dead for you. Post archers on the wall, and rebuild it in stone.
+Raise towers on the wall, behind it, or on rocks beside the roads. A Hook tower drags the biggest devil back down the road. A Soul beam burns hotter the longer it holds one. Frost slows the whole crowd. Dig tar and spike pits where the horde has to pass. A Barracks sends soldiers to hold a road. Post archers on the wall, and rebuild it in stone.
 
 EVERYTHING BECOMES SOMETHING
-After three upgrades everything you build takes another form, for good. Turn a Bolt into a Stormbow or an Impaler. Make a Cannon shake the earth. Raise one towering Colossus of bones, or a crowd of skeletons that burst. Set a tar pit alight. Two towers can open one more: a Piper who leads the horde over the edge.
+After three upgrades everything you build takes another form, for good. Turn a Bolt into a Stormbow or an Impaler. Make a Cannon shake the earth. Let Frost freeze everyone at once, or teach your soldiers to hunt demons. Set a tar pit alight. Two towers can open one more: a Devil slinger that throws them back at the horde.
 
 A TOWN WORTH DEFENDING
-Mines pay every wave. Forges make towers cheaper. Markets lift whatever stands next to them, and Masons patch your walls in the middle of a fight. A Dragon stable burns the road where the crowd is thickest. A Tavern sends brawlers to the gate, or the hero you pick. Take six kinds into battle. When the wall breaks, the horde smashes them all, then the core.
+Mines pay every wave. Forges make towers cheaper. Masons patch your walls in the middle of a fight, and from a Watchtower your towers shoot further. A Tavern sends brawlers to the gate, or the hero you pick. When the wall breaks, the horde smashes them all, then the core.
 
 GOLD OUTSIDE THE WALL
 Gold fields lie beside the roads. Claim one and it pays better than any mine, but Hounds and Raiders come for it. Guard it with towers, turn it into a keep that shoots back, or make every kill nearby pay extra.
@@ -36,14 +36,14 @@ RUINS AND HIRED HELP
 Every map has its own. Restore a storm shrine, a dragon's nest or an old mangonel, open a lava sluice, hire a giant, a pirate ship or a griffin. You pay once.
 
 CAST SPELLS
-Take two into battle. Drop a meteor, freeze the gate, or draw a line and a dragon burns it. Call knights, grow a wall of thorns, open a black hole. Learn a pair and they do something new together.
+Take two into battle. Drop a meteor, freeze the gate, or draw a line and a dragon burns it. Call knights, or bless your walls and towers. Learn a pair and they do something new together.
 
 KNOW YOUR ENEMY
 Armored brutes shrug off bolts. Hounds and the Hell King shrug off cannons. Raiders run for your most valuable building. Bombers blow holes in walls, Shamans heal the crowd, Winged devils fly over everything, Diggers tunnel under your walls, Broodmothers burst into Mites, Bonecallers raise the dead, Scorpions hurl rocks from afar, and Salamanders swim through lava. The Furnace shuts your towers down. And the Archfiend is the last thing out of the Mouth.
 
 QUICK TO PLAY
 - Six maps of 20 waves, 20 to 25 minutes each, with double and triple speed
-- 15 towers, archers, 2 traps, 13 town buildings and gold camps, with 73 final forms, plus 12 spells
+- 6 towers, archers, 2 traps, 6 town buildings and gold camps, with 37 final forms, plus 6 spells
 - Sixteen kinds of enemies, up to a thousand on screen
 - Call the next wave early for bonus gold, if you dare
 - Pick up where you left off at the start of the wave

@@ -79,8 +79,8 @@ export const GUIDE_SPOTS = { first: slotsOf('tower')[1], second: slotsOf('tower'
 
 // Everything has three plain levels in `steps`. After those you choose one of two `forms` for good, and a last level masters it.
 // `as` is what the damage counts as against `takes`: anything not listed there ignores armor.
-/** Your soldiers and the skeletons: `size` in game units, `speed` in units a second. */
-export const MEN = { footman: { size: 2.8, speed: 40 }, shield: { size: 3, speed: 34 }, hunter: { size: 3, speed: 54 }, bones: { size: 2.4, speed: 30 }, plagued: { size: 2.4, speed: 34 }, giant: { size: 7.5, speed: 22 }, titan: { size: 7.5, speed: 24 }, ranger: { size: 3, speed: 38 }, crossbow: { size: 3, speed: 36 }, dog: { size: 2.7, speed: 66 }, warhound: { size: 6.2, speed: 54 }, beastman: { size: 3, speed: 40 }, brawler: { size: 3, speed: 42 }, slayer: { size: 4, speed: 62 }, maiden: { size: 3.8, speed: 44 }, drunkard: { size: 6.4, speed: 34 }, ghost: { size: 3, speed: 46 }, knight: { size: 3.3, speed: 44 } };
+/** Your soldiers and the ghosts: `size` in game units, `speed` in units a second. */
+export const MEN = { footman: { size: 2.8, speed: 40 }, shield: { size: 3, speed: 34 }, hunter: { size: 3, speed: 54 }, titan: { size: 7.5, speed: 24 }, ranger: { size: 3, speed: 38 }, crossbow: { size: 3, speed: 36 }, brawler: { size: 3, speed: 42 }, slayer: { size: 4, speed: 62 }, maiden: { size: 3.8, speed: 44 }, drunkard: { size: 6.4, speed: 34 }, ghost: { size: 3, speed: 46 }, knight: { size: 3.3, speed: 44 } };
 /** Who can sit at the Heroes' table, one at a time. Their numbers grow with the `fame` of the table; `throws` is how far a blow sends them back. */
 export const HEROES = {
   slayer: { name: 'Old demon hunter', short: 'Duels the biggest', life: 1100, dmg: 260, holds: 1, seek: 130, as: 'hunters' },
@@ -113,14 +113,6 @@ export const KINDS = {
       shatter: { name: 'Shatterglass', steps: [{ cost: 190, range: 108, rate: 0.8, dmg: 13, splash: 32, slow: 0.5, brittle: 1.4 }, { cost: 240, range: 114, rate: 0.8, dmg: 17, splash: 35, slow: 0.5, brittle: 1.5, burst: 0.12 }] },
     },
   },
-  gale: {
-    place: 'tower', name: 'Gale',
-    steps: [{ cost: 80, range: 72, rate: 0.4, dmg: 5, push: 22, catches: 7 }, { cost: 120, range: 78, rate: 0.45, dmg: 10, push: 26, catches: 11 }, { cost: 170, range: 84, rate: 0.5, dmg: 16, push: 30, catches: 16 }],
-    forms: {
-      tempest: { name: 'Tempest', steps: [{ cost: 230, range: 92, rate: 0.5, dmg: 24, push: 44, catches: 26, heavy: true }, { cost: 280, range: 100, rate: 0.55, dmg: 34, push: 54, catches: 38, heavy: true }] },
-      whirl: { name: 'Whirlwind', steps: [{ cost: 230, range: 96, rate: 0.2, dmg: 14, splash: 30, lasts: 3 }, { cost: 280, range: 102, rate: 0.22, dmg: 20, splash: 35, lasts: 3.5 }] },
-    },
-  },
   beam: { // `dmg` a second at first, `most` times that after `warm` seconds on the same enemy
     place: 'tower', name: 'Soul beam',
     steps: [{ cost: 100, range: 96, rate: 5, dmg: 22, most: 4, warm: 4 }, { cost: 150, range: 102, rate: 5, dmg: 42, most: 4, warm: 4 }, { cost: 210, range: 108, rate: 5, dmg: 68, most: 4, warm: 4 }],
@@ -135,41 +127,7 @@ export const KINDS = {
     forms: {
       shields: { name: 'Shieldwall', steps: [{ cost: 230, range: 92, men: 6, life: 420, dmg: 34, holds: 8, back: 9, armor: 0.3 }, { cost: 280, range: 96, men: 7, life: 600, dmg: 48, holds: 10, back: 8, armor: 0.5 }] },
       hunters: { name: 'Demon hunters', steps: [{ cost: 230, range: 100, men: 3, life: 300, dmg: 160, holds: 3, back: 9, as: 'hunters' }, { cost: 280, range: 110, men: 4, life: 420, dmg: 240, holds: 3, back: 8, as: 'hunters' }] },
-      beasts: { name: 'Beast masters', steps: [{ cost: 260, range: 100, men: 4, life: 330, dmg: 54, holds: 4, back: 10, bite: 120, grit: 260, rage: 12 }, { cost: 320, range: 108, men: 5, life: 450, dmg: 78, holds: 4, back: 9, bite: 190, grit: 380, rage: 16 }] },
       crossbow: { name: 'Crossbowmen', steps: [{ cost: 230, range: 96, men: 4, life: 230, dmg: 24, holds: 3, back: 9, shoots: 62, arrow: 60 }, { cost: 280, range: 104, men: 5, life: 320, dmg: 34, holds: 3, back: 8, shoots: 70, arrow: 90 }] },
-    },
-  },
-  drum: { // `haste` makes the towers in reach shoot that much faster; it never shoots itself
-    place: 'tower', name: 'War drum',
-    steps: [{ cost: 110, range: 74, haste: 0.15 }, { cost: 160, range: 80, haste: 0.22 }, { cost: 220, range: 86, haste: 0.3 }],
-    forms: {
-      march: { name: 'Battle march', steps: [{ cost: 260, range: 92, haste: 0.42 }, { cost: 320, range: 100, haste: 0.55 }] },
-      piper: { name: 'Piper', steps: [{ cost: 280, range: 94, haste: 0.2, lures: 9, every: 9 }, { cost: 340, range: 102, haste: 0.25, lures: 15, every: 8 }] },
-      dread: { name: 'Dread drum', steps: [{ cost: 260, range: 92, haste: 0.3, slow: 0.3 }, { cost: 320, range: 100, haste: 0.35, slow: 0.45 }] },
-    },
-  },
-  bone: { // every `per` devils that die in range, one of up to `most` skeletons gets up to fight for `lasts` seconds
-    place: 'tower', name: 'Bone tower',
-    steps: [{ cost: 90, range: 88, rate: 1, dmg: 9, pierce: 2, per: 6, most: 5, life: 25, cut: 4, holds: 2, lasts: 14 }, { cost: 130, range: 94, rate: 1.1, dmg: 15, pierce: 3, per: 5, most: 8, life: 40, cut: 8, holds: 2, lasts: 15 }, { cost: 190, range: 100, rate: 1.2, dmg: 24, pierce: 3, per: 4, most: 12, life: 60, cut: 14, holds: 2, lasts: 16 }],
-    forms: {
-      colossus: { name: 'Colossus', steps: [{ cost: 250, range: 104, rate: 1.2, dmg: 28, pierce: 3, per: 30, most: 1, life: 900, cut: 45, holds: 14, lasts: 30 }, { cost: 310, range: 110, rate: 1.3, dmg: 34, pierce: 4, per: 24, most: 2, life: 1300, cut: 65, holds: 18, lasts: 34 }] },
-      plague: { name: 'Plague crypt', steps: [{ cost: 250, range: 104, rate: 1.2, dmg: 28, pierce: 3, per: 3, most: 16, life: 60, cut: 16, holds: 2, lasts: 14, pops: 45 }, { cost: 310, range: 110, rate: 1.3, dmg: 34, pierce: 4, per: 3, most: 24, life: 75, cut: 22, holds: 2, lasts: 14, pops: 75 }] },
-    },
-  },
-  kennel: { // dogs run up to `seek` from their post, for those who do the most harm first
-    place: 'tower', name: 'Kennel',
-    steps: [{ cost: 90, range: 88, men: 3, life: 60, dmg: 16, holds: 1, back: 8, seek: 58 }, { cost: 130, range: 94, men: 4, life: 100, dmg: 28, holds: 1, back: 8, seek: 64 }, { cost: 190, range: 100, men: 4, life: 160, dmg: 50, holds: 2, back: 7, seek: 70 }],
-    forms: {
-      pack: { name: 'Hunting pack', steps: [{ cost: 240, range: 106, men: 7, life: 280, dmg: 84, holds: 2, back: 6, seek: 80 }, { cost: 300, range: 114, men: 10, life: 360, dmg: 110, holds: 2, back: 5, seek: 88 }] },
-      warhound: { name: 'Great hound', steps: [{ cost: 240, range: 106, men: 1, life: 2700, dmg: 330, holds: 12, back: 14, seek: 80 }, { cost: 300, range: 114, men: 1, life: 4300, dmg: 520, holds: 16, back: 12, seek: 90 }] },
-    },
-  },
-  alchemist: { // for `acid` seconds armor counts for nothing; `pool` is what a second in the puddle costs them, `gilds` the extra share of their bounty
-    place: 'tower', name: 'Alchemist',
-    steps: [{ cost: 80, range: 98, rate: 0.6, dmg: 12, splash: 17, acid: 4 }, { cost: 120, range: 103, rate: 0.65, dmg: 21, splash: 20, acid: 5 }, { cost: 170, range: 108, rate: 0.7, dmg: 33, splash: 23, acid: 6 }],
-    forms: {
-      mire: { name: 'Acid pools', steps: [{ cost: 230, range: 112, rate: 0.6, dmg: 36, splash: 25, acid: 6, pool: 24, lasts: 5 }, { cost: 290, range: 116, rate: 0.6, dmg: 46, splash: 28, acid: 7, pool: 38, lasts: 6 }] },
-      gilder: { name: 'Gilding brew', steps: [{ cost: 230, range: 112, rate: 0.75, dmg: 42, splash: 25, acid: 6, gilds: 0.6 }, { cost: 290, range: 116, rate: 0.8, dmg: 56, splash: 28, acid: 7, gilds: 1.2 }] },
     },
   },
   hook: { // `pulls` is how far it drags one back along its way; `slings` the share of a devil's health that hits whoever it lands on
@@ -179,39 +137,6 @@ export const KINDS = {
       chains: { name: 'Many hooks', steps: [{ cost: 240, range: 116, rate: 0.45, dmg: 115, pulls: 68, hooks: 3 }, { cost: 300, range: 122, rate: 0.5, dmg: 150, pulls: 74, hooks: 5 }] },
       crusher: { name: 'Crushing claw', steps: [{ cost: 240, range: 116, rate: 0.45, dmg: 430, pulls: 66 }, { cost: 300, range: 122, rate: 0.5, dmg: 700, pulls: 72 }] },
       slinger: { name: 'Devil slinger', steps: [{ cost: 270, range: 122, rate: 0.35, dmg: 70, splash: 24, slings: 0.3 }, { cost: 340, range: 130, rate: 0.4, dmg: 100, splash: 28, slings: 0.45 }] },
-    },
-  },
-  mirror: { // a ray that turns `sweeps` radians a second and burns everyone once on its way round
-    place: 'tower', name: 'Sun mirror',
-    steps: [{ cost: 110, range: 90, rate: 10, dmg: 22, sweeps: 1.3 }, { cost: 160, range: 95, rate: 10, dmg: 38, sweeps: 1.45 }, { cost: 220, range: 100, rate: 10, dmg: 60, sweeps: 1.6 }],
-    forms: {
-      twin: { name: 'Twin suns', steps: [{ cost: 260, range: 104, rate: 10, dmg: 62, sweeps: 1.7, rays: 2 }, { cost: 320, range: 110, rate: 10, dmg: 74, sweeps: 1.8, rays: 3 }] },
-      scorcher: { name: 'Burning glass', steps: [{ cost: 260, range: 104, rate: 10, dmg: 66, sweeps: 1.7, burn: 22 }, { cost: 320, range: 110, rate: 10, dmg: 90, sweeps: 1.8, burn: 40 }] },
-      fence: { name: 'Burning fence', steps: [{ cost: 280, range: 115, rate: 10, dmg: 62, sweeps: 1.7, sears: 300, fence: 6, lines: 2, burn: 30 }, { cost: 350, range: 128, rate: 10, dmg: 80, sweeps: 1.8, sears: 480, fence: 7, lines: 3, burn: 55 }] },
-    },
-  },
-  witch: { // `hexes` devils at a time are piglets for `pig` seconds, which costs them the share `saps` of their health for good; `fattens` is the extra share of the bounty for a dead piglet
-    place: 'tower', name: 'Witch hut',
-    steps: [{ cost: 100, range: 92, rate: 0.45, hexes: 1, pig: 5, saps: 0.15 }, { cost: 140, range: 97, rate: 0.5, hexes: 2, pig: 5.5, saps: 0.2 }, { cost: 200, range: 102, rate: 0.55, hexes: 3, pig: 6, saps: 0.25 }],
-    forms: {
-      coven: { name: 'Coven', steps: [{ cost: 250, range: 106, rate: 0.55, hexes: 14, pig: 7, saps: 0.35 }, { cost: 310, range: 112, rate: 0.6, hexes: 24, pig: 8, saps: 0.4 }] },
-      swine: { name: 'Golden piglets', steps: [{ cost: 250, range: 106, rate: 0.6, hexes: 8, pig: 7, saps: 0.35, fattens: 1.5 }, { cost: 310, range: 112, rate: 0.65, hexes: 12, pig: 8, saps: 0.4, fattens: 2.5 }] },
-    },
-  },
-  blade: { // `saw` is what a second under a blade costs them that stays and spins
-    place: 'tower', name: 'Blade thrower',
-    steps: [{ cost: 80, range: 98, rate: 0.75, dmg: 13, bounces: 6 }, { cost: 120, range: 103, rate: 0.8, dmg: 23, bounces: 8 }, { cost: 170, range: 108, rate: 0.85, dmg: 36, bounces: 10 }],
-    forms: {
-      ricochet: { name: 'Thousand cuts', steps: [{ cost: 230, range: 112, rate: 0.9, dmg: 38, bounces: 18 }, { cost: 290, range: 118, rate: 0.95, dmg: 46, bounces: 28 }] },
-      grinder: { name: 'Grinder', steps: [{ cost: 230, range: 112, rate: 0.6, dmg: 40, bounces: 8, saw: 60, splash: 12, lasts: 4 }, { cost: 290, range: 118, rate: 0.65, dmg: 50, bounces: 10, saw: 95, splash: 14, lasts: 5 }] },
-    },
-  },
-  bramble: { // a thicket `splash` wide grows under the front of the horde; `balm` is the share of their health soldiers in reach get back a second
-    place: 'tower', name: 'Bramble grove',
-    steps: [{ cost: 90, range: 88, rate: 0.24, dmg: 8, splash: 15, lasts: 4.5, slow: 0.4, hold: 0.7 }, { cost: 130, range: 93, rate: 0.26, dmg: 13, splash: 17, lasts: 4.5, slow: 0.45, hold: 0.8 }, { cost: 180, range: 98, rate: 0.28, dmg: 20, splash: 19, lasts: 5, slow: 0.5, hold: 1 }],
-    forms: {
-      thicket: { name: 'Great thicket', steps: [{ cost: 240, range: 104, rate: 0.28, dmg: 34, splash: 31, lasts: 6, slow: 0.7, hold: 1.3 }, { cost: 300, range: 110, rate: 0.3, dmg: 46, splash: 38, lasts: 6.5, slow: 0.75, hold: 1.5 }] },
-      balm: { name: 'Healing roots', steps: [{ cost: 240, range: 108, rate: 0.28, dmg: 36, splash: 23, lasts: 6, slow: 0.65, hold: 1.2, balm: 0.05 }, { cost: 300, range: 118, rate: 0.3, dmg: 50, splash: 26, lasts: 6.5, slow: 0.7, hold: 1.4, balm: 0.1 }] },
     },
   },
   archers: {
@@ -240,19 +165,10 @@ export const KINDS = {
   },
   mine: {
     place: 'plot', name: 'Mine',
-    steps: [{ cost: 60, pay: 26, hp: 60 }, { cost: 90, pay: 58, hp: 100 }, { cost: 150, pay: 110, hp: 150 }],
+    steps: [{ cost: 60, pay: 30, hp: 60 }, { cost: 90, pay: 66, hp: 100 }, { cost: 150, pay: 124, hp: 150 }],
     forms: {
       vein: { name: 'Deep vein', steps: [{ cost: 200, pay: 170, hp: 220 }, { cost: 260, pay: 255, hp: 300 }] },
       well: { name: 'Soul well', steps: [{ cost: 200, pay: 110, mana: 0.9, hp: 220 }, { cost: 260, pay: 130, mana: 2, hp: 300 }] },
-    },
-  },
-  treasury: { // a Betting house pays its interest `bets` times over after a clean wave, and none after any other
-    place: 'plot', name: 'Treasury',
-    steps: [{ cost: 70, interest: 0.15, cap: 40, hp: 60 }, { cost: 90, interest: 0.22, cap: 85, hp: 100 }, { cost: 140, interest: 0.3, cap: 150, hp: 150 }],
-    forms: {
-      vault: { name: 'Grand vault', steps: [{ cost: 190, interest: 0.35, cap: 240, hp: 220 }, { cost: 240, interest: 0.4, cap: 360, hp: 300 }] },
-      bounty: { name: 'Bounty hall', steps: [{ cost: 190, interest: 0.3, cap: 150, bounty: 0.2, hp: 220 }, { cost: 240, interest: 0.3, cap: 150, bounty: 0.4, hp: 300 }] },
-      bets: { name: 'Betting house', steps: [{ cost: 200, interest: 0.3, cap: 150, bets: 2, hp: 220 }, { cost: 250, interest: 0.32, cap: 190, bets: 2.5, hp: 300 }] },
     },
   },
   forge: { // `edge` is extra damage, `runs` the same for `holds` seconds after a spell
@@ -264,28 +180,12 @@ export const KINDS = {
       runes: { name: 'Rune forge', steps: [{ cost: 210, discount: 0.25, runs: 0.5, holds: 5, hp: 220 }, { cost: 270, discount: 0.25, runs: 0.9, holds: 6, hp: 300 }] },
     },
   },
-  market: {
-    place: 'plot', name: 'Market',
-    steps: [{ cost: 70, pay: 12, share: 0.2, hp: 60 }, { cost: 100, pay: 26, share: 0.3, hp: 100 }, { cost: 150, pay: 48, share: 0.4, hp: 150 }],
-    forms: {
-      bazaar: { name: 'Grand bazaar', steps: [{ cost: 200, pay: 65, share: 0.6, hp: 220 }, { cost: 260, pay: 90, share: 0.8, hp: 300 }] },
-      trader: { name: 'Soul trader', steps: [{ cost: 200, pay: 48, share: 0.4, buys: 0.8, hp: 220 }, { cost: 260, pay: 60, share: 0.4, buys: 1.6, hp: 300 }] },
-    },
-  },
   mason: {
     place: 'plot', name: 'Masons',
     steps: [{ cost: 70, mends: 5, hp: 60 }, { cost: 100, mends: 12, hp: 100 }, { cost: 150, mends: 22, hp: 150 }],
     forms: {
       raiser: { name: 'Wall raisers', steps: [{ cost: 200, mends: 30, raises: 0.3, hp: 220 }, { cost: 260, mends: 42, raises: 0.6, hp: 300 }] },
       thorn: { name: 'Spiked walls', steps: [{ cost: 200, mends: 26, thorns: 15, hp: 220 }, { cost: 260, mends: 34, thorns: 32, hp: 300 }] },
-    },
-  },
-  infirmary: { // soldiers get back `cures` of their health a second, and the fallen return `swift` sooner; `valor` is extra damage, `soothes` core health after a wave
-    place: 'plot', name: 'Infirmary',
-    steps: [{ cost: 80, cures: 0.03, swift: 0.15, hp: 60 }, { cost: 110, cures: 0.05, swift: 0.25, hp: 100 }, { cost: 160, cures: 0.07, swift: 0.35, hp: 150 }],
-    forms: {
-      academy: { name: 'War academy', steps: [{ cost: 200, cures: 0.08, swift: 0.4, valor: 0.3, hp: 220 }, { cost: 260, cures: 0.1, swift: 0.5, valor: 0.6, hp: 300 }] },
-      sanctum: { name: 'Sanctuary', steps: [{ cost: 200, cures: 0.1, swift: 0.4, soothes: 6, hp: 220 }, { cost: 260, cures: 0.14, swift: 0.5, soothes: 14, hp: 300 }] },
     },
   },
   school: { // spells cost `thrift` less and do `might` more; `echoes` is how strong they are when they strike again
@@ -303,38 +203,6 @@ export const KINDS = {
       eagle: { name: 'Eagle nest', steps: [{ cost: 210, sight: 0.17, hp: 220 }, { cost: 270, sight: 0.22, hp: 300 }] },
       marker: { name: 'Spotters', steps: [{ cost: 200, sight: 0.12, marks: 0.3, hp: 220 }, { cost: 260, sight: 0.12, marks: 0.5, hp: 300 }] },
       alarm: { name: 'Alarm bell', steps: [{ cost: 210, sight: 0.12, rings: 8, hp: 220 }, { cost: 260, sight: 0.12, rings: 14, hp: 300 }] },
-    },
-  },
-  trapper: { // tar and pits do `snares` more; pits empty by `clears` a second; every trap blows up for `blows`, at most once in `every` seconds
-    place: 'plot', name: 'Trap workshop',
-    steps: [{ cost: 70, snares: 0.1, hp: 60 }, { cost: 100, snares: 0.18, hp: 100 }, { cost: 150, snares: 0.25, hp: 150 }],
-    forms: {
-      crew: { name: 'Pit crew', steps: [{ cost: 190, snares: 0.25, clears: 2.5, hp: 220 }, { cost: 250, snares: 0.3, clears: 5, hp: 300 }] },
-      powder: { name: 'Powder traps', steps: [{ cost: 200, snares: 0.25, blows: 60, every: 3.5, hp: 220 }, { cost: 260, snares: 0.25, blows: 110, every: 3, hp: 300 }] },
-    },
-  },
-  siege: { // every `every`th shot of a tower is a big one, `big` times as strong
-    place: 'plot', name: 'Siege yard',
-    steps: [{ cost: 100, every: 5, big: 1.6, hp: 60 }, { cost: 130, every: 5, big: 1.8, hp: 100 }, { cost: 180, every: 5, big: 2, hp: 150 }],
-    forms: {
-      battery: { name: 'Siege masters', steps: [{ cost: 220, every: 3, big: 1.8, hp: 220 }, { cost: 280, every: 3, big: 2, hp: 300 }] },
-      thunderer: { name: 'Thunder shot', steps: [{ cost: 220, every: 5, big: 2, jolts: 0.8, hp: 220 }, { cost: 280, every: 5, big: 2.3, jolts: 1.2, hp: 300 }] },
-    },
-  },
-  temple: { // the dead leave `reaps` more souls, and `sips` of mana each
-    place: 'plot', name: 'Soul temple',
-    steps: [{ cost: 80, reaps: 0.1, hp: 60 }, { cost: 110, reaps: 0.2, hp: 100 }, { cost: 160, reaps: 0.3, hp: 150 }],
-    forms: {
-      altar: { name: 'Great altar', steps: [{ cost: 200, reaps: 0.45, hp: 220 }, { cost: 260, reaps: 0.6, hp: 300 }] },
-      spring: { name: 'Soul spring', steps: [{ cost: 200, reaps: 0.3, sips: 0.05, hp: 220 }, { cost: 260, reaps: 0.3, sips: 0.09, hp: 300 }] },
-    },
-  },
-  stable: { // every `every` seconds its riders burn a stretch of the fullest road
-    place: 'plot', name: 'Dragon stable',
-    steps: [{ cost: 120, every: 30, riders: 1, fire: 16, lasts: 5, hp: 60 }, { cost: 160, every: 27, riders: 1, fire: 22, lasts: 5, hp: 100 }, { cost: 220, every: 24, riders: 1, fire: 28, lasts: 6, hp: 150 }],
-    forms: {
-      wing: { name: 'Two riders', steps: [{ cost: 260, every: 23, riders: 2, fire: 30, lasts: 6, hp: 220 }, { cost: 320, every: 20, riders: 2, fire: 38, lasts: 6, hp: 300 }] },
-      cinder: { name: 'Lasting fire', steps: [{ cost: 260, every: 23, riders: 1, fire: 32, lasts: 12, hp: 220 }, { cost: 320, every: 20, riders: 1, fire: 40, lasts: 16, hp: 300 }] },
     },
   },
   tavern: { // `brawlers` fight at the gates and are back every wave; a hero from HEROES, or up to `recalls` of the fallen as ghosts
@@ -369,8 +237,6 @@ export const KINDS = {
   lodge: { place: 'lodge', name: "Rangers' lodge", offer: 'Hire the rangers', steps: [{ cost: 320, range: 92, men: 4, life: 260, dmg: 25, holds: 3, back: 12, shoots: 72, arrow: 75, unseen: true }] },
 };
 export const LURE = 60; // how far a camp draws passing hounds off their way, as walking distance
-/** Whether two slots are plots next door to each other: a Market lifts what stands there. */
-export const nextDoor = (a, b) => a !== b && SLOTS[a].place === 'plot' && SLOTS[b].place === 'plot' && Math.hypot(SLOTS[a].x - SLOTS[b].x, SLOTS[a].y - SLOTS[b].y) < 50;
 /** The numbers of what stands on a slot at a level. Undefined past the last level, and for a form that does not exist. */
 export const gear = ({ kind, level, form }) => (level < FORM_LEVEL ? KINDS[kind].steps[level - 1] : KINDS[kind].forms[form]?.steps?.[level - FORM_LEVEL]);
 // Every section starts with a palisade.
@@ -380,20 +246,13 @@ export const WALL = { names: ['Palisade', 'Stone wall', 'Bastion wall'], cost: [
 export const GUARD = { range: 46, dmg: 4 };
 
 // Tapped onto the field during a fight. `heals` is the share of full health that walls and buildings get back; soldiers get all of it.
-// `radius` is half the length of a Thorn wall and half the width of a Dragon ride, `long` the longest line it can burn, `pulls` the damage a second in a Black hole,
-// `hauls` how far a boss is sent back, `echo` how long a Mage school waits before it strikes again, for spells that would only lie on top of themselves.
+// `radius` is half the width of a Dragon ride, `long` the longest line it can burn.
 export const POWERS = {
   smite: { name: 'Smite', blurb: 'Lightning on a small spot', mana: 14, radius: 15, dmg: 26, delay: 0.1 },
   meteor: { name: 'Meteor', blurb: 'A burning rock flattens a crowd', mana: 45, radius: 36, dmg: 60, delay: 0.7 },
   freeze: { name: 'Freeze', blurb: 'Stops everyone in a wide circle for 4 seconds', mana: 32, radius: 46, dmg: 0, delay: 0.1, hold: 4 },
-  firestorm: { name: 'Firestorm', blurb: 'Sets a wide stretch of ground on fire for 7 seconds', mana: 50, radius: 40, dmg: 0, delay: 0.3, fire: 24, lasts: 7 },
   blessing: { name: 'Blessing', blurb: 'Heals soldiers, walls and buildings in the circle, and the fallen get up again', mana: 45, radius: 55, dmg: 0, delay: 0.1, heals: 0.5 },
-  fury: { name: 'Fury', blurb: 'Towers in the circle shoot twice as fast for 8 seconds', mana: 35, radius: 55, dmg: 0, delay: 0.1, haste: 1, lasts: 8, echo: 8 },
-  curse: { name: 'Golden curse', short: 'Curse', blurb: 'For 8 seconds, devils in the circle take 35% more damage and pay double', mana: 35, radius: 42, dmg: 0, delay: 0.2, marks: 0.35, gilds: 1, lasts: 8, echo: 8 },
-  hedge: { name: 'Thorn wall', short: 'Thorns', blurb: 'A hedge grows across the road. The horde has to stop and chew through it, and its thorns prick. Flyers pass over it', mana: 40, radius: 30, dmg: 0, delay: 0.1, life: 400, thorns: 3, lasts: 20 },
   knights: { name: 'Call to arms', short: 'Knights', blurb: 'Five knights ride in along the road, knock small devils over and hold the spot for 18 seconds', mana: 45, radius: 16, dmg: 0, delay: 0.1, men: 5, life: 160, blow: 12, tramples: 18, holds: 4, lasts: 18 },
-  hole: { name: 'Black hole', short: 'Hole', blurb: 'Pulls them into a heap for 4 seconds. Bosses stand firm', mana: 40, radius: 44, dmg: 0, delay: 0.2, pulls: 10, lasts: 4, echo: 4 },
-  banish: { name: 'Banish', blurb: 'Sends everyone in the circle back to their gate, bosses only part of the way', mana: 50, radius: 30, dmg: 0, delay: 0.4, hauls: 90 },
   dragon: { name: 'Dragon ride', short: 'Dragon', blurb: 'Drag a line: a dragon flies along it and burns the ground for 4 seconds', mana: 50, radius: 13, dmg: 0, delay: 0.1, long: 160, fire: 40, lasts: 4 },
 };
 export const MANA = { max: 100, start: 60, perSecond: 2.6 };
@@ -412,7 +271,7 @@ export const ENEMIES = {
   imp: { name: 'Devil', brief: 'The bulk of the horde', many: 'Devils', blurb: 'Tiny, red and endless: the bulk of the horde. Anything kills it.', hp: 9, speed: 34, atk: 1, bounty: 0.42, fear: 1, size: 2.3 },
   hound: { name: 'Hound', brief: 'Fast, hunts gold camps', many: 'Hounds', blurb: 'Fast, and turns on gold camps. Cannons barely hurt it: use Bolts and archers.', hp: 11, speed: 58, atk: 1, bounty: 0.6, fear: 0.3, size: 2.8, hunts: true, takes: { cannon: 0.3 } },
   mite: { name: 'Mite', brief: 'Weak, but packed tight', many: 'Mites', blurb: 'Weaker still, and packed tight. Use Cannons.', hp: 4, speed: 40, atk: 0.4, bounty: 0.15, fear: 0.6, size: 1.8 },
-  brute: { name: 'Brute', brief: 'Armored, smashes walls', many: 'Brutes', blurb: 'Armored: Bolts and arrows barely hurt it. Smashes walls. Use Cannons and Soul beams.', hp: 120, speed: 22, atk: 12, bounty: 5, fear: 0.6, size: 4.6, takes: { bolt: 0.3, archers: 0.25, blade: 0.4 } },
+  brute: { name: 'Brute', brief: 'Armored, smashes walls', many: 'Brutes', blurb: 'Armored: Bolts and arrows barely hurt it. Smashes walls. Use Cannons and Soul beams.', hp: 120, speed: 22, atk: 12, bounty: 5, fear: 0.6, size: 4.6, takes: { bolt: 0.3, archers: 0.25 } },
   raider: { name: 'Raider', brief: 'Runs for your best building', many: 'Raiders', blurb: 'Runs for your most valuable building, gold camps too. Slow it with Frost.', hp: 34, speed: 52, atk: 4, bounty: 2, fear: 2, size: 2.8, raids: true },
   boss: { name: 'Hell King', brief: 'Huge, and never stops', many: 'Hell Kings', blurb: 'Huge health. Freeze it, and burn it down with Soul beams.', hp: 1200, speed: 15, atk: 60, bounty: 120, fear: 0.4, size: 12, king: true, takes: { cannon: 0.5 } },
   bomber: { name: 'Bomber', brief: 'Blows up walls and men', many: 'Bombers', blurb: 'Blows up on soldiers, walls and buildings, or where it dies. Shoot it early.', hp: 20, speed: 42, atk: 1, bounty: 1.6, fear: 0.4, size: 2.9, blast: 70, reach: 15 },

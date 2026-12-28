@@ -5,7 +5,7 @@ import { INK, bend, cel, crystal, darker, ellipse, hash, ink, lighter, line, roc
 export const BOOM_FRAMES = 12;
 // How long each picture stays, in shares: the opening flits by, the end takes its time. What is over in a blink keeps an even beat, or its first pictures would be skipped.
 const EASY = [0.6, 0.7, 0.8, 0.9, 1, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.25];
-const EVEN = new Set(['hit', 'steel', 'zap', 'gust', 'muzzle']);
+const EVEN = new Set(['hit', 'steel', 'zap', 'muzzle']);
 const WHOLE = EASY.reduce((a, b) => a + b);
 /** Which of the pictures of a strip shows when `u` of its time is over, 0 to 1. */
 export function pictureAt(tone, u) {
@@ -48,9 +48,9 @@ function clouds(g, lumps, c, { low = darker(c.smoke, 0.22), holes = [], wisps = 
   pass(c.smoke, edge ? 0.78 : 0.88, 0.2);
   pass(c.pale, 0.46, 0.46);
 }
+/** Smoke that comes apart like in a cartoon: a hole opens in the middle, the lumps at `spots` melt, and what is left curls up into a few hooks that get thinner and thinner. */
 // A wisp that curls in on itself, `fat` at the head and drawn out into a thin tail. It is made of lumps, so it grows out of a cloud without a seam.
 const hook = (x, y, r, fat, turn, bend) => Array.from({ length: 26 }, (_, j) => { const t = j / 25; const [a, d] = [turn + t * bend, r * (1 - t * 0.5)]; return [x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, fat * Math.min(1, 0.7 + t * 4) * (1 - t) ** 1.5]; });
-/** Smoke that comes apart like in a cartoon: a hole opens in the middle, the lumps at `spots` melt, and what is left curls up into a few hooks that get thinner and thinner. */
 function smoke(g, v, spots, big, c, look = {}) {
   const [mx, my] = [0, 1].map((k) => spots.reduce((sum, o) => sum + o[k], 0) / spots.length);
   const lumps = spots.map(([x, y], i) => { const h = hash(i, 77); return [x, y, big * (0.55 + h * 0.8) * Math.min(1, v * 8) * (1 - part(v, 0.26 + h * 0.1, 0.56 + h * 0.1) ** 1.6)]; }).filter((o) => o[2] > big * 0.3 || v < 0.2);
@@ -146,14 +146,6 @@ function crack(g, u, r, c, flat = 0.8) { // sharp, for what is hard: long splint
   for (const p of blade(1)) ink(g, p, c.rim, 0.9, c.rim);
   for (const [m, color] of [[1, c.main], [0.6, c.hot]]) for (const p of blade(m)) fill(g, p, color);
 }
-function drop(g, u, r, c) { // round, for what is wet: it swells into a low dome whose lip runs out over the ground
-  if (u > OPENING) return;
-  const [wide, tall] = [r * (0.82 + u * 5), r * (0.56 - u * 1.6)];
-  const dome = (k, up = 0) => shape([-wide * 1.16 * k, r * 0.16 * k], [-wide * 0.86 * k, -r * 0.02 * k - up, -wide * 0.7 * k, -tall * 0.5 * k - up], [-wide * 0.42 * k, -tall * 1.12 * k - up, wide * 0.08 * k, -tall * k - up], [wide * 0.62 * k, -tall * 0.92 * k - up, wide * 0.74 * k, -tall * 0.4 * k - up], [wide * 0.9 * k, 0, wide * 1.2 * k, r * 0.18 * k], [0, r * 0.66 * k, -wide * 1.16 * k, r * 0.16 * k]);
-  ink(g, dome(1), c.main, 0.9, c.rim);
-  fill(g, dome(0.78, r * 0.03), c.mid);
-  fill(g, ellipse(-wide * 0.26, -tall * 0.52, wide * 0.3, tall * 0.24), c.hot);
-}
 function bud(g, u, r, c, flat = 0.8) { // soft, for magic and for what is built: round petals push out of a bright heart
   if (u > OPENING) return;
   const k = r * (0.62 + u * 4.4);
@@ -190,40 +182,6 @@ function freeze(g, u, c) { // the ground freezes over in hard plates and crystal
       const [bx, by] = on(a, d + m, 7 * Math.sin(v * 3.1));
       if (k > 0.3) ink(g, shape([bx - k, by + k * 0.5], [bx + k * 0.3, by - k * 1.3], [bx + k, by + k * 0.7]), i % 2 ? c.mid : c.pale, 0.5, c.rim);
     }
-  }
-}
-
-function splash(g, u, c) { // it lands in a crown and lies there as a puddle
-  const [open, gone] = [fast(part(u, 0, 0.2)), part(u, 0.6, 1)];
-  const r = 17 * open * (1 - gone);
-  if (r > 0.5) {
-    ink(g, soot(9, r, 0.84, 61, SLANT), c.main, 0.8, c.rim);
-    g.save(); g.translate(-r * 0.05, -r * 0.05); fill(g, soot(9, r * 0.74, 0.84, 61, SLANT), c.mid); g.restore();
-    for (let i = 0; i < 5; i++) { // bubbles come up and pop
-      const v = (u * 2.6 + i * 0.37) % 1;
-      const [x, y] = on(i * 2.4, r * 0.6);
-      if (u > 0.2 && v < 0.8) { ink(g, ellipse(x, y, 0.6 + v * 2.1), c.pale, 0.45, c.rim); }
-    }
-  }
-  drop(g, u, 13, c);
-  const crown = part(u, 0.03, 0.36);
-  if (crown > 0 && crown < 1) for (let i = 0; i < 8; i++) { // thin tongues round the rim, bent outward, with a bead on the tip
-    const a = i * 0.785 + 0.3 + hash(i, 15) * 0.3;
-    const h = Math.sin(crown * 3.14) * (8 + hash(i, 4) * 6);
-    const [low, high] = [9 + crown * 4, 11 + crown * 9];
-    const [l, r2, tip, bend] = [on(a - 0.24, low), on(a + 0.24, low), on(a, high, h), on(a, low + 0.6, h * 0.42)];
-    ink(g, shape(l, [...bend, ...tip], [...bend, ...r2]), c.main, 0.7, c.rim);
-    ink(g, ellipse(...tip, 1.5), c.mid, 0.5, c.rim);
-  }
-  for (let i = 0; i < 10; i++) { // drops on their way out, round ahead and pointed behind
-    const v = part(u, 0.05, 0.42 + hash(i, 8) * 0.2);
-    if (v <= 0 || v >= 1) continue;
-    const a = i * 0.628 + hash(i, 5) * 0.5;
-    const at = (t) => on(a, 8 + (12 + hash(i, 6) * 9) * t, Math.sin(t * 3.14) * (9 + hash(6, i) * 8));
-    const [[x, y], [bx, by], k] = [at(v), at(Math.max(0, v - 0.14)), 2.4 * (1 - v * 0.6)];
-    line(g, [[bx, by], [x, y]], k * 1.1 + 0.9, c.rim);
-    line(g, [[bx, by], [x, y]], k * 0.7, c.main);
-    if (c.sparkles && i % 2) twinkle(g, x, y, k * 2, c); else { ink(g, ellipse(x, y, k), c.main, 0.5, c.rim); fill(g, ellipse(x - k * 0.3, y - k * 0.3, k * 0.4), c.hot); }
   }
 }
 
@@ -340,19 +298,6 @@ function wisp(g, u, c) { // what a flame leaves when it goes out: a thread of sm
   clouds(g, [], c, { wisps: thread(0, -1, 0.98) });
 }
 
-function gust(g, u, c) { // wind racing to the right in strokes that curl over at the end
-  for (let i = 0; i < 6; i++) {
-    const v = part(u, hash(i, 8) * 0.16 - 0.06, 0.66 + hash(8, i) * 0.34);
-    if (v <= 0 || v >= 1) continue;
-    const [side, tip, k] = [(i - 2.5) * 0.34, 5 + 29 * fast(v), Math.sin(v * 3.14)];
-    const y = (x) => side * (6 + x * 0.55);
-    const curl = side < 0 ? -1 : 1;
-    const path = Array.from({ length: 12 }, (_, j) => { const t = j / 11; if (t < 0.6) { const x = Math.max(0, tip - 20 * k * (1 - t / 0.6)); return [x, y(x)]; } const a = ((t - 0.6) / 0.4) * 4.4; const r = 3.6 * k * (1 - (t - 0.6) * 1.2); return [tip + Math.sin(a) * r, y(tip) + curl * (Math.cos(a) * r - 3.6 * k)]; });
-    line(g, path, 0.95 * k + 0.6, c.rim);
-    line(g, path, 0.95 * k, i % 2 ? c.main : c.hot);
-  }
-}
-
 function zap(g, u, c) { // a knot of small sharp bolts that jumps from picture to picture
   if (u > 0.86) return;
   const beat = Math.floor(u * 5);
@@ -368,25 +313,20 @@ function zap(g, u, c) { // a knot of small sharp bolts that jumps from picture t
 
 const DUST = { rim: '#7d6248', main: '#b09070', mid: '#e8d6b6', hot: '#fffaf0', smoke: '#cdb491', pale: '#efe0c4', dark: '#6b4f38' };
 /** These lie on the ground: the horde walks through them. */
-export const LOW = new Set(['frost', 'glass', 'acid', 'gilt', 'heal', 'dawn']);
+export const LOW = new Set(['frost', 'glass', 'heal', 'dawn']);
 /** Every strip: how it is painted and in which colors. The tone of a blast is one of these, or fire, volt or dark. */
 export const STRIPS = {
   frost: [freeze, { rim: '#2f7fae', floor: '#8fd4f0', main: '#7fd6f8', mid: '#b8ecff', pale: '#d8f5ff', hot: '#ffffff' }],
   glass: [freeze, { breaks: true, rim: '#5a3a9a', floor: '#b79af0', main: '#b77af0', mid: '#8fd8f2', pale: '#ece0ff', hot: '#ffffff' }],
-  acid: [splash, { rim: '#3f5f14', main: '#8ed02a', mid: '#c4f04a', pale: '#eaffa0', hot: '#fbffe6' }],
-  gilt: [splash, { sparkles: true, rim: '#8a5208', main: '#ffb41e', mid: '#ffd95a', pale: '#fff2b0', hot: '#fffdf0' }],
   slam: [slam, DUST],
   muzzle: [muzzle, { ...DUST, rim: '#7a2410', main: '#ff7a1e', mid: '#ffc83a', hot: '#fffbe0', smoke: '#8f8488', pale: '#c0b6b4', dark: '#40343a' }],
   hit: [hit, { rim: '#6b3a14', main: '#ffb43a', mid: '#e2b27a', hot: '#fffbe6' }],
   steel: [hit, { rim: '#3a4458', main: '#b4c4da', mid: '#e8f0fa', hot: '#ffffff' }],
-  arrive: [poof, { rim: '#1f4f94', main: '#5fb2f4', hot: '#f2fbff', smoke: '#7fb4e4', pale: '#c4e6fb', dark: '#24406e' }],
-  hex: [poof, { rim: '#5a1f70', main: '#d86af0', hot: '#fff0ff', smoke: '#c07ae0', pale: '#f0c0ff', dark: '#54246e' }],
   build: [poof, { ...DUST, rim: '#8a5208', main: '#ffd23a', pale: '#fff0b0', smoke: '#d8c09c' }],
   form: [bloom, { rim: '#8a4a08', main: '#ffb42e', mid: '#ffe06a', pale: '#fff6c8', hot: '#ffffff' }],
   heal: [grow, { rim: '#2f5f2a', root: '#8a6a3a', main: '#5cc040', mid: '#8fdc50', pale: '#d0f79a', hot: '#ffffff' }],
   dawn: [dawn, { rim: '#c98a1e', main: '#ffd45a', hot: '#fff8d8' }],
   wisp: [wisp, { smoke: '#8a7c7e', pale: '#b3a6a2', dark: '#372b30' }],
-  gust: [gust, { rim: '#4f7f7c', main: '#bfe4dc', hot: '#ffffff' }],
   zap: [zap, { rim: '#4a3a9a', main: '#7fb4ff', mid: '#cfe4ff', hot: '#ffffff' }],
 };
 
@@ -541,23 +481,6 @@ export function rime(g, n) {
   crystal(g, 0, 0.6, 4.6, [12, 9.6, 11][n], b, [0.06, -0.16, 0.2][n]);
 }
 
-/** How far a Firestorm has rolled from its middle to its edge, 0 to 1, `t` seconds after it has landed (below 0 before that). */
-export const rolled = (t) => { const k = part(t, -0.3, 0.22); return k * k * (3 - 2 * k); };
-/** Scorched ground under a Firestorm, `r` wide to each side: black earth with embers in patches. `beat` is 0 to 2; `cool` is 0 while it burns and 3 once nothing glows. */
-export function stormFloor(g, r, beat, cool = 0) {
-  const edge = (k, color) => fill(g, around(40, (a, i) => { const d = r * k * (0.94 + hash(i, 17) * 0.08); return [Math.cos(a) * d, Math.sin(a) * d]; }), color);
-  edge(1, '#231418');
-  edge(0.93, '#3a2022');
-  const spots = Array.from({ length: 24 }, (_, i) => ({ a: i * 2.4 + 0.9, d: r * 0.74 * Math.sqrt((i + 0.3) / 24), wide: r * (0.13 + hash(i, 18) * 0.13) * [1, 1.08, 0.94][(beat + i) % 3], i }));
-  for (const [m, color] of [[1, cool > 2 ? '#4b3032' : '#5e2320'], [0.62, '#b8401a'], [0.3, '#ff9d2a']].slice(0, Math.max(1, 3 - cool))) for (const { a, d, wide, i } of spots) { // one layer after the other, so the patches run together
-    if (m < 1 && i % 2) continue; // half of them only smoulder: red devils have to stand out
-    g.save();
-    g.translate(Math.cos(a) * d, Math.sin(a) * d);
-    g.rotate((hash(i, 21) - 0.5) * 0.7);
-    fill(g, around(8, (t, j) => { const k = wide * m * (0.78 + hash(j, i + 22) * 0.44); return [Math.cos(t) * k * 1.35, Math.sin(t) * k * 0.62]; }), color);
-    g.restore();
-  }
-}
 /** Where smaller fires burn, `r` wide to each side: black earth, and on it, once all of the black lies, patches that glow. `beat` is 0 to 2. */
 export const charred = (g, r) => { fill(g, soot(9, r * 1.06, 0.84, 51, 0.88), 'rgba(44,24,24,.5)'); fill(g, soot(10, r * 0.96, 0.86, 52, 0.88), '#231418'); };
 export function smolder(g, r, beat) {
@@ -575,185 +498,12 @@ const FLAMES = [
   (s, h) => shape([-4.2, 0.4], [-6.8, -5, -3 + s * 0.8, -14.4 * h], [-2.6, -9.6, -0.6, -7.2], [0.4, -9, 3.4 + s, -12.4 / h], [3.4, -8, 4.8, -5], [6.2, -2, 4, 0.4], [0, 1.8, -4.2, 0.4]),
   (s, h) => shape([-4.6, 0.4], [-7.4, -3, -5.4 + s * 0.4, -7.6], [-4, -5.6, -3, -5.2], [-2.4, -8.6, 0.2 + s * 0.8, -11.4 * h], [0.6, -7.6, 2.6, -5.8], [4, -6.6, 5.6 + s * 0.4, -8.6], [7, -3, 4.4, 0.4], [0, 1.9, -4.6, 0.4]),
 ];
-/** A flame of a Firestorm. `n` and `beat` are 0 to 2. */
+/** A flame of any fire on the ground. `n` and `beat` are 0 to 2. */
 export function flame(g, n, beat) {
   const [s, h] = [[-1.7, 0.4, 1.9][beat], [0.96, 1.08, 1][beat]];
   ink(g, FLAMES[n](s, h), '#f4511a', 0.8, '#6e1f10');
   for (const [m, color] of [[0.7, '#ff9a22'], [0.42, '#ffe88c']]) { g.save(); g.scale(m, m * 0.96); fill(g, FLAMES[n](s, h), color); g.restore(); }
   if (n === 2) { const [x, y] = [0.4 + s * 1.3, -14.4 * h - beat]; ink(g, shape([x - 1.3, y + 1], [x - 1.4, y - 1, x + s * 0.4, y - 3], [x + 1.8, y - 0.6, x + 1.2, y + 1], [x, y + 2, x - 1.3, y + 1]), '#ff9a22', 0.6, '#6e1f10'); }
-}
-
-// The gold piece of a Golden curse. Pressed into the road it is dull, and the light falls the other way: into a hollow.
-const COIN = { rim: '#6e3f08', edge: '#e8a01e', face: '#ffc93c', low: '#c9801a', light: '#fff0a8', deep: '#7a4a0c' };
-const PRINT = { rim: '#4a2c10', edge: '#bf8420', face: '#855a1a', low: '#5a3a12', light: '#ffce58', deep: '#3a230c' };
-function coin(g, r, c) {
-  const pressed = c === PRINT ? -1 : 1;
-  const ring = (k, dent = 0) => around(44, (a, i) => { const d = r * k * (i % 2 ? 1 - dent : 1); return [Math.cos(a) * d, Math.sin(a) * d]; });
-  ink(g, ring(0.985, 0.03), c.edge, 1.1, c.rim); // milled
-  ink(g, ring(0.86), c.low, 0.5, c.rim);
-  g.save();
-  g.clip(ring(0.86));
-  g.translate(r * 0.022 * pressed, r * 0.03 * pressed);
-  fill(g, ring(0.86), c.face);
-  g.restore();
-  for (let i = 0; i < 26; i++) { const [a, long] = [(i / 26) * 6.2832 + hash(i, 101) * 0.1, 0.04 + hash(101, i) * 0.05]; line(g, [[Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8], [Math.cos(a + (hash(i, 102) - 0.5) * 0.12) * r * (0.8 - long), Math.sin(a) * r * (0.8 - long)]], r * 0.02, c.low); } // worn letters
-  const s = r / 40;
-  g.save();
-  g.scale(s, s);
-  const bone = (m) => { g.save(); g.rotate(m * 0.62); ink(g, shape([-27, -2.2], [-31, -6.4, -26, -6.6], [-23, -6, -22, -2.4], [22, -2.4], [23, -6, 26, -6.6], [31, -6.4, 27, -1], [31, 5, 26, 5], [23, 5, 22, 1.8], [-22, 1.8], [-23, 5, -26, 5], [-31, 5, -27, -2.2]), c.edge, 1, c.rim); g.restore(); };
-  g.translate(0, 5);
-  bone(1);
-  bone(-1);
-  g.translate(0, -5);
-  const head = shape([-9, 9], [-18, 7, -17, -3], [-17, -20, 0, -20.5], [17, -20, 17, -3], [18, 7, 9, 9], [8.4, 18], [3, 20, 0, 19.6], [-3, 20, -8.4, 18]);
-  ink(g, head, c.low, 1.6, c.rim);
-  g.save();
-  g.clip(head);
-  g.translate(-1.8 * pressed, -2.2 * pressed);
-  fill(g, head, c.edge);
-  g.restore();
-  line(g, pressed > 0 ? [[-12.6, -8], [-10, -13.6], [-4.6, -16.6]] : [[12.8, -8], [10, -13.6], [4.6, -16.8]], 1.8, c.light);
-  for (const m of [-1, 1]) fill(g, shape([m * 2.8, 0.6], [m * 3.6, -6, m * 8.6, -5.8], [m * 14, -4.4, m * 12, 2], [m * 8.4, 6.4, m * 2.8, 0.6]), c.deep); // it scowls
-  fill(g, shape([-2.4, 8.4], [-0.4, 3.4], [2.6, 8.2], [0.2, 7.2]), c.deep);
-  for (const x of [-5, -1.7, 1.7, 5]) line(g, [[x, 12], [x * 0.96, 18.4]], 1, c.deep);
-  g.restore();
-  g.lineCap = 'round';
-  g.lineWidth = r * 0.03;
-  g.strokeStyle = c.light;
-  for (const [from, to] of pressed > 0 ? [[3.5, 4.3], [4.45, 4.6]] : [[0.4, 1.3], [1.45, 1.6]]) { const p = new Path2D(); p.arc(0, 0, r * 0.925, from, to); g.stroke(p); }
-  g.lineCap = 'butt';
-}
-/** The coin on its way down, `r` wide to each side: on its edge, half turned, nearly flat. `n` is 0 to 2. */
-export function coinFall(g, r, n) {
-  const [flat, thick] = [[0.14, 0.42, 0.78][n], r * [0.14, 0.13, 0.09][n]];
-  g.save();
-  g.rotate([0.5, 0.24, 0.05][n]);
-  const side = shape(...Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * 3.1416; return [Math.cos(a) * r, Math.sin(a) * r * flat + thick]; }), [-r, 0], [r, 0]);
-  ink(g, side, COIN.low, 1.4, COIN.rim);
-  for (let i = 1; i < 20; i++) { const a = (i / 20) * 3.1416; line(g, [[Math.cos(a) * r, Math.sin(a) * r * flat], [Math.cos(a) * r, Math.sin(a) * r * flat + thick]], 0.7, COIN.rim); }
-  g.scale(1, flat);
-  coin(g, r, COIN);
-  g.restore();
-}
-const FLAKES = 0.4;
-/** Seconds from the blow of a Golden curse until its print is gone. */
-export const PRINT_LIFE = 1.5;
-/** Which picture of `goldPrint` shows `t` seconds after the coin has landed. */
-export const printPicture = (t) => (t < 0.07 ? 0 : t < PRINT_LIFE - FLAKES - 0.2 ? 1 : t < PRINT_LIFE - FLAKES ? 2 : 3 + Math.max(0, Math.min(4, Math.floor(((t - PRINT_LIFE + FLAKES) / FLAKES) * 5))));
-/** One of the 8 pictures of what a Golden curse leaves, `r` wide to each side: the coin itself, its print in the road, the print with cracks, gold leaf that comes off. */
-export function goldPrint(g, r, picture) {
-  if (picture < 3) coin(g, r, picture ? PRINT : COIN);
-  const v = (picture - 2) / 5.6;
-  for (const { i, edge, at: [x, y], far } of plates(r)) {
-    if (picture === 2) edge.forEach(([px, py], j) => { if (hash(i, j + 103) > 0.45) { const [qx, qy] = edge[(j + 1) % edge.length]; line(g, [[px, py], [(px + qx) / 2 + (hash(j, i) - 0.5) * 2, (py + qy) / 2], [qx, qy]], 0.8, PRINT.deep); } });
-    if (picture < 3) continue;
-    const k = Math.max(0, 1 - part(v, (1 - far) * 0.3, 0.62 + (1 - far) * 0.38)); // the leaf comes off from the edge inwards
-    if (k < 0.08) continue;
-    const [turn, up, h] = [(hash(i, 104) - 0.5) * 2.4 * (1 - k), (1 - k) * (8 + hash(104, i) * 14), hash(i, 105)];
-    const thin = 1 - Math.abs(Math.sin((1 - k) * (3 + h * 3))) * 0.7; // it flutters
-    const put = ([px, py], m) => { const [dx, dy] = [(px - x) * k ** 0.6 * m, (py - y) * k ** 0.6 * m * thin]; return [x * (1 + (1 - k) * 0.12) + dx * Math.cos(turn) - dy * Math.sin(turn), y - up + dx * Math.sin(turn) + dy * Math.cos(turn)]; };
-    ink(g, shape(...edge.map((p) => put(p, 0.95))), [COIN.edge, COIN.face, COIN.low][i % 3], 0.6, COIN.rim);
-    if (i % 2) fill(g, shape(...edge.slice(0, 3).map((p) => put(p, 0.7))), COIN.light);
-  }
-}
-
-const DOOR = { rim: '#1c2440', iron: '#66779c', shine: '#a9b9d8', wood: ['#7a5240', '#6b4636', '#855c47'], glow: '#8fdcff', hot: '#eafaff' };
-const DOOR_STEPS = [[-0.4, 0], [-0.34, 1], [-0.28, 2], [-0.1, 3], [-0.05, 4], [0, 5], [0.04, 6]]; // when each picture starts: lines of light, the doors, the fall
-/** Seconds after a Banish until its doors slam shut, and until nothing is left of them. */
-export const [DOOR_SLAM, DOOR_LIFE] = [0.52, 0.95];
-/** Which picture of `trapdoor` shows `t` seconds after a Banish has struck (below 0 before that). It closes the way it opened. */
-export function doorPicture(t) {
-  if (t < DOOR_SLAM - 0.09) return DOOR_STEPS.reduce((n, [from, picture]) => (t >= from ? picture : n), 0);
-  if (t < DOOR_SLAM) return 5 - Math.min(2, Math.floor((t - DOOR_SLAM + 0.09) / 0.03));
-  return t < DOOR_LIFE - 0.16 ? 2 : t < DOOR_LIFE - 0.08 ? 1 : 0;
-}
-/** One of the 7 pictures of the doors a Banish opens in the ground, `r` wide to each side: two of light, shut, three on the way down, open. */
-export function trapdoor(g, r, picture) {
-  const ring = (k) => ellipse(0, 0, r * k);
-  if (picture < 2) { // light runs along the seam and round the edge
-    const far = picture ? 1 : 0.55;
-    for (const [w, color] of [[3.4, DOOR.rim], [2, DOOR.glow], [0.8, DOOR.hot]]) {
-      g.lineWidth = w;
-      g.strokeStyle = color;
-      for (const from of [-1.5708, 1.5708]) { const p = new Path2D(); p.arc(0, 0, r * 0.97, from - 1.5708 * far, from + 1.5708 * far); g.stroke(p); }
-      line(g, [[0, -r * 0.97], [r * 0.03, -r * 0.4], [-r * 0.02, r * 0.3], [0, r * 0.97]], w, color);
-    }
-    return;
-  }
-  ink(g, ring(0.985), DOOR.iron, 1.2, DOOR.rim);
-  for (let i = 0; i < 14; i++) { const a = i * 0.4488 + 0.2; ink(g, ellipse(Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, r * 0.025), DOOR.shine, 0.3, DOOR.rim); } // rivets
-  const wide = r * 0.87;
-  ink(g, ring(0.87), '#141c3c', 0.8, DOOR.rim);
-  g.save();
-  g.clip(ring(0.87));
-  if (picture > 2) { // a shaft, its far wall in sight, and light that licks up from below
-    for (let row = 0; row < 4; row++) for (let i = -5; i < 6; i++) { const [w, h] = [wide * 0.24, wide * 0.17]; ink(g, shape(...[[0, 0], [w, 0], [w, h], [0, h]].map(([dx, dy]) => [(i + (row % 2) * 0.5) * w + dx, -wide + row * h + dy])), ['#2b3a70', '#24315f', '#33457f'][(i + 7 + row) % 3], 0.5, '#141c3c'); }
-    for (const [k, color] of [[1, '#2c62c4'], [0.76, '#5fb2f4'], [0.5, '#c8f0ff']]) {
-      const tips = [-0.86, -0.5, -0.12, 0.3, 0.72].map((x, i) => [x * wide, wide * (0.42 - k * 0.6 + x * x * 0.34 - [0.02, 0.2, 0.06, 0.24, 0.04][i] * k)]);
-      const foot = (i) => [((i - 2.5) / 2.5) * wide * 1.1, wide * (0.66 - k * 0.42 + Math.abs(i - 2.5) * 0.05)];
-      fill(g, shape([-wide * 1.2, wide * 1.2], foot(0), ...tips.flatMap(([x, y], i) => { const [fx, fy] = foot(i + 1); return [[x - wide * 0.17, y + wide * 0.2, x + wide * 0.05, y], [x + wide * 0.02, fy, fx, fy]]; }), [wide * 1.2, wide * 1.2]), color); // it curls like a slow fire
-    }
-  }
-  if (picture < 6) for (const s of [-1, 1]) { // each door hangs on the outer edge and drops
-    const tilt = [0, 0.75, 1.15, 1.4][picture - 2];
-    const at = (u, y) => [s * (wide - u * Math.cos(tilt)), y + u * Math.sin(tilt) * 0.3]; // `u` is how far from the hinge
-    const inner = (y) => Math.max(0, wide - Math.sqrt(Math.max(0, wide * wide - y * y))); // where the round edge cuts it off
-    const leaf = shape(...Array.from({ length: 13 }, (_, i) => { const y = (i / 6 - 1) * wide; return at(inner(y), y); }), at(wide - 0.5, wide), at(wide - 0.5, -wide));
-    ink(g, leaf, DOOR.wood[0], 1, DOOR.rim);
-    g.save();
-    g.clip(leaf);
-    for (let i = 0; i < 7; i++) { const [y, h] = [(i / 3.5 - 1) * wide, wide / 3.5]; ink(g, shape(at(0, y), at(wide, y), at(wide, y + h), at(0, y + h)), DOOR.wood[(i + (s > 0 ? 1 : 0)) % 3], 0.6, '#3b241e'); if (i % 2) line(g, [at(wide * 0.3, y + h * 0.4), at(wide * 0.7, y + h * 0.5)], 0.4, '#4d3028'); }
-    for (const u of [0.42, 0.95]) ink(g, shape(at(wide * (u - 0.07), -wide), at(wide * (u + 0.05), -wide), at(wide * (u + 0.05), wide), at(wide * (u - 0.07), wide)), DOOR.iron, 0.6, DOOR.rim);
-    g.restore();
-    if (picture < 4) { g.lineWidth = 2.4; for (const [w, color] of [[2.6, DOOR.rim], [1.2, DOOR.shine]]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(ellipse(...at(wide * 0.72, s * wide * 0.16), wide * 0.1 * Math.cos(tilt), wide * 0.11)); } } // a ring to pull it by
-  }
-  g.restore();
-  if (picture === 2) for (const [w, color] of [[2.2, DOOR.rim], [1, DOOR.glow]]) line(g, [[0, -wide], [0, wide]], w, color);
-}
-
-/** Seconds the brush takes to paint the circle of a Fury, and to wear off. */
-export const [BRUSH, WORN] = [0.28, 0.4];
-/** Which picture of `warPaint` shows `t` seconds after a Fury has begun, with `left` to go. */
-export const paintPicture = (t, left) => (left < WORN ? 5 + Math.max(0, Math.min(3, Math.floor((1 - left / WORN) * 4))) : Math.max(0, Math.min(4, Math.floor((t / BRUSH) * 5))));
-/** One of the 9 pictures of the circle of a Fury, `r` wide to each side: slashed onto the ground stroke by stroke (0 to 4 whole), then worn away. */
-export function warPaint(g, r, picture) {
-  const n = 6;
-  const [drawn, worn] = [Math.min(1, (picture + 1) / 5) * (n + 0.5), Math.max(0, picture - 4) / 4.4];
-  for (let i = 0; i < n; i++) {
-    const [h, o] = [hash(i, 111), hash(111, i)];
-    const [from, long, fat] = [(i / n) * 6.2832 - 1.9 + h * 0.16, (6.2832 / n) * (1.26 + o * 0.2), r * (0.074 + h * 0.03)];
-    const b = Math.min(1, Math.max(0, drawn - i) / 1.4);
-    if (!b) continue;
-    // A quick slash is flatter than the circle: it starts a little outside, cuts in and flies off again.
-    const at = (t, side) => { const [turn, d] = [from + long * t, r * (0.985 - 0.075 * Math.sin(Math.min(1, t) * 3.1416) + 0.05 * (t - 0.5)) + side]; return [Math.cos(turn) * d, Math.sin(turn) * d]; };
-    const hairs = 6; // side by side, each runs dry somewhere else
-    const bands = Array.from({ length: hairs }, (_, j) => {
-      const [u, v] = [hash(j, i + 112), hash(i + 112, j)];
-      const [start, end] = [0.02 + (j / hairs) * 0.05 + u * 0.03 + worn * (0.5 + v * 0.7), b * (0.8 + v * 0.22)];
-      return end - start < 0.05 ? null : { start, end, side: (j / (hairs - 1) - 0.5) * fat, wide: (fat / hairs) * (0.72 + u * 0.25), j };
-    }).filter(Boolean);
-    const band = ({ start, end, side, wide }, grow) => {
-      const steps = Array.from({ length: 9 }, (_, m) => m / 8);
-      const thin = (t) => (t < 0.62 ? 1 : 1 - ((t - 0.62) / 0.38) ** 1.4 * 0.9) * wide + grow;
-      const spot = (t, m) => at(start + (end - start) * t, side + m * thin(t));
-      return shape(...steps.map((t) => spot(t, -1)), ...steps.slice().reverse().map((t) => spot(t, 1)));
-    };
-    for (const o of bands) fill(g, band(o, 0.75), '#5c110e');
-    for (const o of bands) fill(g, band(o, 0), ['#c9241b', '#d63322', '#b81d17'][(o.j + i) % 3]);
-    for (const { start, end, side, j } of bands) if (j % 2) { // where the paint is thin the ground shows
-      const m = start + (end - start) * (0.5 + hash(j, i + 116) * 0.25);
-      if (end - m > 0.1) line(g, [at(m, side + fat * 0.08), at(m + (end - m) * 0.5, side + fat * 0.1), at(end * 0.98, side + fat * 0.08)], 0.55, '#7a1812');
-    }
-    for (let j = 0; j < 4 && b === 1 && worn < 0.3; j++) { // flung off the brush, along the way it went
-      const [x, y] = at(0.98 + hash(j, i + 113) * 0.2, (hash(i, j + 114) - 0.3) * fat * 1.6);
-      const d = r * (0.008 + hash(i + j, 115) * 0.012);
-      g.save();
-      g.translate(x, y);
-      g.rotate(from + long + 1.5708);
-      ink(g, shape([-d * 2.4, 0], [0, -d * 1.3, d * 1.2, -d * 0.5], [d * 1.8, 0, d * 1.2, d * 0.5], [0, d * 1.3, -d * 2.4, 0]), '#c9241b', 0.5, '#5c110e');
-      g.restore();
-    }
-  }
 }
 
 // ---------- the Blizzard tower ----------

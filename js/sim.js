@@ -1,9 +1,6 @@
 // Game rules only: no browser code, so tests can run whole games in Node.
-import {
-  MAP, FIELD, sunk, gatesAt, BONES, cliffs, along, onBridge, TIDAL, highTide, gapTo, RIFT, BRIDGES, ROCKS, PITS, RAVINES, OUTPOSTS, CLIMB, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, SECTIONS, SLOTS, KINDS, HEROES, FORM_LEVEL, LURE, gear, nextDoor, WALL, GUARD, POWERS, MANA, POWER_GROWTH, ENEMIES, MEN,
-  LAST_WAVE, START_GOLD, REFUND, HP_GROWTH, LATE_GROWTH, EARLY_BONUS, HARD, SPARED, waveBonus, waveGroups, curve, highGround, outside,
-} from './data.js';
-import { SOULS, canUse, improved, isKnown, powerOf, rank } from './tech.js';
+import { MAP, FIELD, sunk, gatesAt, BONES, cliffs, along, onBridge, TIDAL, highTide, gapTo, RIFT, BRIDGES, ROCKS, PITS, RAVINES, OUTPOSTS, CLIMB, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, SECTIONS, SLOTS, KINDS, HEROES, FORM_LEVEL, LURE, gear, WALL, GUARD, POWERS, MANA, POWER_GROWTH, ENEMIES, MEN, LAST_WAVE, START_GOLD, REFUND, HP_GROWTH, LATE_GROWTH, EARLY_BONUS, HARD, SPARED, waveBonus, waveGroups, curve, highGround, outside } from './data.js';
+import { KIT, SOULS, canUse, improved, isKnown, powerOf, rank } from './tech.js';
 
 // The same fields in the same order for every type keeps the horde's code fast.
 const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, { hp, speed, atk, bounty, size, takes = {}, raids = false, hunts = false, king = false, flies = 0, heals = 0, blast = 0, reach = 0, brood = 0, scorch = null, digs = false, raises = 0, hurls = 0, every = 1, swims = false, rouses = 0 }]) => [type, { hp, speed, atk, bounty, size, takes, raids, hunts, king, flies, heals, blast, reach, brood, scorch, digs, raises, hurls, every, swims, rouses }]));
@@ -16,28 +13,26 @@ export function createGame(seed = 1, { tech = null, hard = false, kit = null } =
     tech, hard, kit, low: coreMax({ tech }), lost: 0, paid: 0, stood: false, // the core's worst moment and the town buildings that fell, for the stars
     rng: seed >>> 0, time: 0, phase: 'build', wave: 1, gold: START_GOLD + rank({ tech }, 'chest') * 30, coreHp: coreMax({ tech }), kills: 0, zapIn: 0, mana: MANA.start,
     built: SLOTS.map(() => null), walls: SECTIONS.map(() => ({ level, hp: wallMax({ tech }, level) })),
-    enemies: [], shots: [], fires: [], whirls: [], strikes: [], furies: [], hedges: [], brush: null, // `brush` has the number of a hedge for every cell it covers
-    queue: [], events: [], payout: null, edge: 1, care: { cures: 0, swift: 0, valor: 0 }, loot: 1, thorns: 0, tithes: [], troops: [], graves: [], hatched: [], bodies: [], rocks: [],
-    aid: { sight: 0, snares: 0 }, clean: true, reaped: 0, alarm: 0, charge: 0, fell: [], // what the town's buildings do for the rest, see workHouses
+    enemies: [], shots: [], fires: [], strikes: [],
+    queue: [], events: [], payout: null, edge: 1, thorns: 0, tithes: [], troops: [], hatched: [], bodies: [], rocks: [],
+    aid: { sight: 0 }, alarm: 0, charge: 0, fell: [], // what the town's buildings do for the rest, see workHouses
   };
 }
 
 // Numbers with some of them multiplied, made once for each: asked for every tower in every step.
 const lifted = new WeakMap();
-function lift(numbers, k, keys, most = Infinity) {
+function lift(numbers, k, keys) {
   if (!k || !numbers) return numbers;
   if (!lifted.has(numbers)) lifted.set(numbers, new Map());
   const done = lifted.get(numbers);
-  if (!done.has(k)) done.set(k, { ...numbers, ...Object.fromEntries(keys.filter((key) => numbers[key]).map((key) => [key, Math.min(most, numbers[key] * (1 + k))])) });
+  if (!done.has(k)) done.set(k, { ...numbers, ...Object.fromEntries(keys.filter((key) => numbers[key]).map((key) => [key, numbers[key] * (1 + k)])) });
   return done.get(k);
 }
-/** The numbers of what stands on a slot, with everything researched for it, a Watchtower for towers and archers and a Trap workshop for traps. */
+/** The numbers of what stands on a slot, with everything researched for it, and a Watchtower for towers and archers. */
 export function armsOf(game, b) {
   const { place } = KINDS[b.kind];
   const own = improved(game, b.kind, gear(b));
-  if (place === 'tower' || place === 'wall') return lift(own, game.aid?.sight, ['range']);
-  if (place === 'trap') return own?.room ? lift(own, game.aid?.snares, ['room']) : lift(own, game.aid?.snares, ['drag'], 0.88);
-  return own;
+  return place === 'tower' || place === 'wall' ? lift(own, game.aid?.sight, ['range']) : own;
 }
 export const coreMax = (game) => CORE.hp + rank(game, 'heart') * 10;
 export const wallMax = (game, level) => Math.round(WALL.hp[level - 1] * (1 + rank(game, 'mortar') * 0.08));
@@ -65,7 +60,7 @@ const roads = [...ROADS, ...STREETS].flatMap(curve);
 // Every cell asks this of every point while the page loads; with Math.hypot that took seconds.
 const nearAny = (p, list, far) => list.some((o) => (p.x - o.x) ** 2 + (p.y - o.y) ** 2 < (far + (o.w ?? 0)) ** 2);
 const LAVA = Uint8Array.from(cells, (p) => !BRIDGES.some((b) => onBridge(p, b)) && (within(p, PITS) || nearAny(p, river, 3))); // where Salamanders swim
-const DEEP = Uint8Array.from(cells, (p, c) => LAVA[c] || (!BRIDGES.some((b) => onBridge(p, b)) && nearAny(p, ravines, 1))); // where a gale can throw them
+const DEEP = Uint8Array.from(cells, (p, c) => LAVA[c] || (!BRIDGES.some((b) => onBridge(p, b)) && nearAny(p, ravines, 1))); // where a swing can throw them
 const RELICS = SLOTS.filter((s) => MAP.relics.some(([kind]) => kind === s.place));
 const someone = (trait) => Array.from({ length: LAST_WAVE }, (_, w) => waveGroups(w + 1)).flat().some(({ type }) => ENEMIES[type][trait]);
 const SWIMMING = someone('swims');
@@ -180,7 +175,7 @@ const redraw = (game) => {
   maps.delete(game);
   for (const key of Object.keys(game.aid)) game.aid[key] = Math.max(0, ...game.built.map((b) => (b?.hp && improved(game, b.kind, gear(b))[key]) || 0)); // damaged or not, or reaches would flicker
 };
-const strength = (g) => (g.haste ? 0 : g.sweeps ? (g.dmg * g.sweeps * (g.rays ?? 1)) / 20 + (g.sears ?? 0) / 400 : g.hexes ? g.hexes * g.rate * 0.3 : g.bounces ? (g.dmg * g.rate * g.bounces) / 60 : g.chain ? (g.dmg * g.rate * g.chain) / 60 : g.men ? (g.men * g.dmg * g.holds) / 60 : g.warm ? (g.dmg * g.most * (g.rays ?? 1)) / 120 : g.push ? (g.push * g.catches * g.rate) / 120 : ((g.dmg * g.rate * (g.pierce * 0.4 * (g.fan ?? 1) || g.arrows || 8)) / 60) * (g.slow ? 2 : 1));
+const strength = (g) => (g.chain ? (g.dmg * g.rate * g.chain) / 60 : g.men ? (g.men * g.dmg * g.holds) / 60 : g.warm ? (g.dmg * g.most * (g.rays ?? 1)) / 120 : ((g.dmg * g.rate * (g.pierce * 0.4 * (g.fan ?? 1) || g.arrows || 8)) / 60) * (g.slow ? 2 : 1));
 
 // Distance from every cell to each slot and to the core, worked out once: this runs again whenever a wall breaks.
 const gaps = ({ x, y }) => Float32Array.from(cells, (p) => Math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2));
@@ -318,6 +313,20 @@ export function build(game, slot, kind) {
   return true;
 }
 
+/** Makes a battle from an older version playable: what the game no longer has is paid back in full and left at home. Tells whether there was any. */
+export function clearOut(game) {
+  const gone = game.built.flatMap((b, i) => (b && (!KINDS[b.kind] || (b.form && !KINDS[b.kind].forms[b.form])) ? [i] : []));
+  for (const i of gone) { game.gold += game.built[i].spent; game.built[i] = null; }
+  game.troops = game.troops.filter((t) => t.slot === null || !gone.includes(t.slot));
+  const kit = game.kit?.filter((id) => KINDS[id] || POWERS[id]);
+  const fewer = kit?.length < game.kit?.length;
+  if (fewer) {
+    const towers = KIT.towers.all.filter((id) => isKnown(game, id));
+    game.kit = [...kit, ...(kit.some((id) => towers.includes(id)) ? [] : towers.slice(0, KIT.towers.max)), ...KIT.buildings.all.filter((id) => !kit.includes(id))];
+  }
+  return gone.length > 0 || fewer;
+}
+
 /** Raises what stands on a slot by a level. After level 3 it needs the `form` it is to take. */
 export function upgrade(game, slot, form) {
   const b = game.built[slot];
@@ -351,9 +360,8 @@ export function sell(game, slot) {
 
 // ---------- your soldiers ----------
 
-// `troops` holds the squads of the Barracks, who keep a post, and the skeletons, who fight where they got up.
-const SQUADS = { kennel: 'dog', pack: 'dog', warhound: 'warhound', beasts: 'beastman', shields: 'shield', hunters: 'hunter', crossbow: 'crossbow', cave: 'titan', lodge: 'ranger' };
-const RISEN = { colossus: 'giant', plague: 'plagued' };
+// `troops` holds the squads of the Barracks, who keep a post, the guests of a Tavern and the ghosts, who fight where they got up.
+const SQUADS = { shields: 'shield', hunters: 'hunter', crossbow: 'crossbow', cave: 'titan', lodge: 'ranger' };
 const SEEK = 28; // how far from their post they go after a devil
 const DRY = GROUND.map((cost, c) => (TIDE_LAND[c] ? Infinity : cost)); // soldiers stay off ground that floods
 const walkable = (x, y) => DRY[cellAt(x, y)] < Infinity;
@@ -450,34 +458,15 @@ export function rally(game, slot, x, y) {
   return true;
 }
 
-// A devil died near a Bone tower: after enough of them, a skeleton gets up on the spot.
-function haunt(game, e) {
-  for (const { slot, x, y, r } of game.graves) {
-    const b = game.built[slot];
-    if (!b || Math.hypot(e.x - x, e.y - y) > r) continue;
-    const g = armsOf(game, b);
-    b.souls = Math.min(g.per, (b.souls ?? 0) + (e.def.size > 6 ? 40 : e.def.size > 4 ? 5 : 1));
-    if (b.souls < g.per || !walkable(e.x, e.y) || game.troops.filter((t) => t.slot === slot && t.hp > 0).length >= g.most) continue;
-    b.souls = 0;
-    game.troops.push({ ...newcomer(slot, RISEN[b.form] ?? 'bones', e.x, e.y, g.life), left: g.lasts, fleeting: true });
-    game.events.push({ type: 'rise', x: e.x, y: e.y, big: b.form === 'colossus' });
-  }
-}
-
 function strikeMan(game, t, dmg) {
   if (t.hp <= 0) return;
   const g = armsOfMan(game, t);
   t.hp -= dmg * (1 - (g.armor ?? 0));
   t.hurt = 0.1;
   if (t.hp > 0) return;
-  t.back = g.back * (1 - game.care.swift);
+  t.back = g.back;
   if (!t.fleeting && game.fell.length < 40) game.fell.push({ x: t.x, y: t.y });
   game.events.push({ type: 'fallen', man: t.type, x: t.x, y: t.y, aim: t.aim });
-  if (g.pops) for (const e of around(game, t, 13)) hurt(game, e, g.pops, 'bone');
-  if (g.bite) { // his dog fights on alone, mad with rage
-    game.troops.push({ ...newcomer(t.slot, 'dog', t.x, t.y, g.grit), own: { dmg: g.bite, holds: 2, seek: 60 }, left: g.rage, fleeting: true });
-    game.events.push({ type: 'rage', x: t.x, y: t.y });
-  }
 }
 
 // A ranger's arrow for whoever has come furthest, flyers too. Tells whether there is anyone to aim at.
@@ -489,7 +478,7 @@ function shoot(game, t, g, kind) {
   if (t.cooldown > 0) return true;
   t.cooldown = 1;
   game.events.push({ type: 'loose', x: t.x, y: t.y, at: { x: foe.x, y: foe.y - foe.def.flies } });
-  hurt(game, foe, g.arrow * (1 + game.care.valor), kind);
+  hurt(game, foe, g.arrow, kind);
   return true;
 }
 
@@ -502,10 +491,8 @@ function walkMan(t, dx, dy, move) { // no further than dx, dy
   else if (walkable(t.x, t.y + my)) t.y += my;
 }
 
-// Whom dogs go for before anyone else: those who do the most harm from where nobody reaches them.
-const wanted = ({ def }) => def.hurls || def.heals || def.raises || def.raids;
 const PICKY = new Set(['hunter', 'slayer']);
-// A new target four times a second: hunters go for the biggest, dogs for those they want, everyone else for the nearest.
+// A new target four times a second: hunters go for the biggest, everyone else for the nearest.
 function lookOut(game, t, g, dt) {
   if ((t.look -= dt) > 0 && !(t.goal?.hp <= 0)) return;
   t.look = 0.25;
@@ -513,12 +500,11 @@ function lookOut(game, t, g, dt) {
   t.goal = null;
   for (const e of game.enemies) {
     if (e.hp <= 0 || e.def.flies || e.under || e.aloft || (e.x - t.hx) ** 2 + (e.y - t.hy) ** 2 > (g.seek ?? SEEK) ** 2) continue;
-    const score = PICKY.has(t.type) ? -e.hp : (e.x - t.x) ** 2 + (e.y - t.y) ** 2 - (g.seek && wanted(e) ? 1e6 : 0);
+    const score = PICKY.has(t.type) ? -e.hp : (e.x - t.x) ** 2 + (e.y - t.y) ** 2;
     if (score < best) [best, t.goal] = [score, e];
   }
 }
 function moveTroops(game, dt) {
-  const balms = game.built.flatMap((b, i) => (b?.form === 'balm' ? [{ ...SLOTS[i], ...armsOf(game, b) }] : []));
   for (const t of game.troops) {
     const b = game.built[t.slot];
     if (!b && !t.post) continue; // his Tavern has just fallen; knights belong to no building
@@ -530,16 +516,12 @@ function moveTroops(game, dt) {
       if ((t.back -= dt) <= 0) Object.assign(t, { x: t.dx, y: t.dy, px: t.dx, py: t.dy, hp: t.life, goal: null });
       continue;
     }
-    if (t.fleeting && (t.left -= dt) <= 0) { if (t.post) leave(game, t); else strikeMan(game, t, Infinity); continue; } // a skeleton's time is up
-    t.cooldown -= dt * (game.furies.some((f) => f.stirs && inRing(t, f)) ? 2 : 1);
+    if (t.fleeting && (t.left -= dt) <= 0) { if (t.post) leave(game, t); else strikeMan(game, t, Infinity); continue; } // a ghost's time is up
+    t.cooldown -= dt;
     if (t.rides && trample(game, t, g, dt)) continue;
-    if (game.care.cures && !t.fleeting) t.hp = Math.min(t.life, t.hp + t.life * game.care.cures * dt);
-    const balm = Math.max(0, ...balms.filter((o) => Math.hypot(o.x - t.x, o.y - t.y) <= o.range).map((o) => o.balm));
-    if (balm) t.hp = Math.min(t.life, t.hp + t.life * balm * dt);
 
     if (g.seek) lookOut(game, t, g, dt);
     const duel = t.type === 'slayer' && t.goal; // he wants nobody else
-    const prey = g.seek && !g.name && t.goal && wanted(t.goal); // a dog on its trail runs past the others
     // Keep as many as he can within arm's reach busy; Brutes count for three, and a Hell King walks on regardless.
     const near = [];
     const reach = size + 4;
@@ -549,7 +531,7 @@ function moveTroops(game, dt) {
       for (let sx = -wide; sx <= wide; sx++) {
         for (let i = heads[home + sy * WIDE + sx] ?? -1; i >= 0; i = links[i]) {
           const e = game.enemies[i];
-          if (e.hp > 0 && (!prey || wanted(e)) && (!duel || e === duel) && !e.def.flies && !e.under && !e.aloft && (!e.held || e.held === t || e.held.hp <= 0) && (e.x - t.x) ** 2 + (e.y - t.y) ** 2 < (reach + e.def.size) ** 2) near.push(e);
+          if (e.hp > 0 && (!duel || e === duel) && !e.def.flies && !e.under && !e.aloft && (!e.held || e.held === t || e.held.hp <= 0) && (e.x - t.x) ** 2 + (e.y - t.y) ** 2 < (reach + e.def.size) ** 2) near.push(e);
         }
       }
     }
@@ -563,7 +545,7 @@ function moveTroops(game, dt) {
       if (t.cooldown > 0) continue;
       t.cooldown = 1;
       game.events.push({ type: 'slash', man: t.type, x: t.x, y: t.y, aim: t.aim });
-      for (const e of held) hurt(game, e, (g.cut ?? g.dmg) * (1 + game.care.valor), g.as ?? b.kind);
+      for (const e of held) hurt(game, e, g.dmg, g.as ?? b.kind);
       if (g.throws) fling(game, t, g, held);
       continue;
     }
@@ -695,15 +677,9 @@ export function repairAll(game) {
 
 /** What the player would be paid if the wave ended now. */
 export function income(game) {
-  const result = { wave: waveBonus(game.wave), town: 0, interest: 0 };
-  const all = buildings(game);
-  for (const { i, g, health } of all) {
-    const lift = 1 + Math.max(0, ...all.map((o) => (nextDoor(i, o.i) ? (o.g.share ?? 0) * o.health : 0))); // only the best Market next door counts
-    if (g.pay) result.town += Math.round(g.pay * health * lift);
-    if (g.buys) result.town += Math.round(game.mana * g.buys * health);
-    if (g.interest) result.interest += Math.round(Math.min(g.cap, game.gold * g.interest) * health * lift * (g.bets ? (game.clean ? g.bets : 0) : 1));
-  }
-  result.total = result.wave + result.town + result.interest;
+  const result = { wave: waveBonus(game.wave), town: 0 };
+  for (const { g, health } of buildings(game)) if (g.pay) result.town += Math.round(g.pay * health);
+  result.total = result.wave + result.town;
   return result;
 }
 
@@ -720,7 +696,7 @@ export function earlyBonus(game) {
 
 /** The souls earned since this was last asked: for the dead, and for a win. */
 export function harvest(game) {
-  const all = Math.floor((game.kills + game.reaped) * SOULS.perKill * (game.hard ? SOULS.trial : 1)) + (game.phase === 'won' ? SOULS.won : 0);
+  const all = Math.floor(game.kills * SOULS.perKill * (game.hard ? SOULS.trial : 1)) + (game.phase === 'won' ? SOULS.won : 0);
   const fresh = Math.max(0, all - game.paid);
   game.paid = all;
   return fresh;
@@ -731,7 +707,6 @@ function settleWave(game, early = 0) {
   game.payout.early = early;
   game.payout.total += early;
   game.gold += game.payout.total;
-  game.clean = true; // a new bet
 }
 
 /** Starts the next wave from the build phase, or early during a fight once every enemy has appeared. */
@@ -749,7 +724,7 @@ export function startWave(game) {
   game.phase = 'fight';
   game.time = 0;
   game.queue = waveGroups(game.wave).map((g) => ({ type: g.type, count: g.count, gap: g.spread / g.count, at: g.after }));
-  for (const b of game.built) if (b) Object.assign(b, { full: 0, fed: 0, fuse: 0, rest: 9 }); // the riders take off nine seconds into a wave
+  for (const b of game.built) if (b) Object.assign(b, { full: 0, fed: 0 });
   recall(game);
   redraw(game); // the horde takes a fresh look at how battered the walls are
   return true;
@@ -795,7 +770,7 @@ function devil(game, type, x, y, bridge, over) {
   const hp = enemyHp(type, game.wave, game.hard);
   return {
     type, def: TRAITS[type], hp, maxHp: hp, x, y, px: x, py: y, bridge, over,
-    cooldown: random(game), rhythm: 0.5 + random(game) * 0.9, slow: 0, slowLeft: 0, frozen: 0, stun: -9, burn: 0, burnLeft: 0, catching: false, brittle: 1, brittleLeft: 0, burst: 0, held: null, wounded: -1, thirds: 3, hops: false, wet: false, acid: 0, gild: 0, gilds: 0, marked: 0, marks: 0, pig: 0, fattens: 0, tune: 0, heard: false, lost: false, haul: 0, by: null, aloft: null, shove: 0, blowX: 0, blowY: 0, hurt: 0, aim: 0, striking: false, under: false, left: Infinity,
+    cooldown: random(game), rhythm: 0.5 + random(game) * 0.9, slow: 0, slowLeft: 0, frozen: 0, stun: -9, burn: 0, burnLeft: 0, catching: false, brittle: 1, brittleLeft: 0, burst: 0, held: null, wounded: -1, thirds: 3, wet: false, marked: 0, marks: 0, haul: 0, by: null, aloft: null, shove: 0, blowX: 0, blowY: 0, hurt: 0, aim: 0, striking: false, under: false, left: Infinity,
   };
 }
 
@@ -862,10 +837,7 @@ function moveEnemy(game, map, e, self, dt) {
   e.frozen -= dt;
   e.stun -= dt;
   e.brittleLeft -= dt;
-  e.acid -= dt;
   e.marked -= dt;
-  e.gild -= dt;
-  e.pig -= dt;
   if (e.aloft) { soar(game, e, dt); return; }
   if (e.shove > 0) { blown(game, map, e, dt); return; }
   if (e.frozen > 0 || e.stun > 0) return;
@@ -884,16 +856,15 @@ function moveEnemy(game, map, e, self, dt) {
     if (!follow(game, map, e, field, -move)) e.haul = 0;
     return;
   }
-  if (e.tune > 0) { dance(game, map, e, field, dt); return; }
 
-  if (def.digs && !(e.pig > 0)) dig(game, e, c);
-  let speed = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * (e.under ? 0.6 : 1) * (e.pig > 0 ? 0.5 : 1);
+  if (def.digs) dig(game, e, c);
+  let speed = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * (e.under ? 0.6 : 1);
   if (HIGH[c]) speed *= CLIMB;
   const trap = map.trapAt[c];
   if (trap >= 0) speed *= stepOnTrap(game, trap, e);
   if (e.hp <= 0) return;
 
-  const foe = e.pig > 0 ? null : man?.hp > 0 ? { man } : hedgeAhead(game, field, c, def) ?? (e.over ? foeOf(game, map, field, c, e, def) : null);
+  const foe = man?.hp > 0 ? { man } : e.over ? foeOf(game, map, field, c, e, def) : null;
   e.striking = Boolean(foe);
   if (foe) strike(game, foe, e, def, dt);
 
@@ -963,24 +934,6 @@ function follow(game, map, e, field, move) {
   return true;
 }
 
-// The way to the nearest edge from everywhere, for those who follow the Piper.
-let brink;
-const toBrink = () => (brink ??= flow(cells.flatMap((_, c) => (DEEP[c] ? [c] : [])), GROUND));
-function dance(game, map, e, field, dt) {
-  e.tune -= dt;
-  const move = e.def.speed * dt;
-  if (!e.lost) { follow(game, map, e, field, -move); return; } // too far from any edge: back where it came from
-  const c = cellAt(e.x, e.y);
-  const next = toBrink().next[c];
-  if (next < 0) return;
-  const [dx, dy] = [(next % COLS) * CELL + CELL / 2 - e.x, Math.floor(next / COLS) * CELL + CELL / 2 - e.y];
-  const d = Math.hypot(dx, dy) || 1;
-  const [x, y] = [e.x + (dx / d) * move, e.y + (dy / d) * move];
-  e.aim = Math.atan2(dy, dx);
-  if (DEEP[cellAt(x, y)]) drown(game, e, x, y);
-  else if (canStand(game, map, x, y)) Object.assign(e, { x, y });
-}
-
 // In the air, thrown by a Devil slinger. Where it comes down it hurts everyone, itself too.
 const SOAR = 0.8; // seconds
 function soar(game, e, dt) {
@@ -1000,17 +953,17 @@ function fly(game, map, e, def, dt) {
   const [dx, dy] = [to.x - e.x, to.y - e.y];
   const d = Math.hypot(dx, dy) || 1;
   e.left = d + (e.over ? 0 : 1000);
-  if (e.haul > 0 || e.tune > 0) Object.assign(e, { haul: 0, tune: 0 });
-  e.striking = !(e.pig > 0) && d < (to.slot === undefined ? CORE.r + def.size + 5 : 12 + def.size);
+  e.haul = 0;
+  e.striking = d < (to.slot === undefined ? CORE.r + def.size + 5 : 12 + def.size);
   if (e.striking) { strike(game, to.slot === undefined ? { core: to } : { slot: to.slot }, e, def, dt); return; }
   const a = Math.atan2(dy, dx) + Math.sin(game.time * e.rhythm + e.rhythm * 40) * Math.min(0.6, d / 80);
-  const go = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * (e.pig > 0 ? 0.5 : 1) * dt;
+  const go = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * dt;
   e.x += Math.cos(a) * go;
   e.y += Math.sin(a) * go;
   e.aim = turn(e.aim, a, dt * 8);
 }
 
-// Thrown by a gale: anything in the way stops it, but a drop swallows it.
+// Thrown by the Drunken giant: anything in the way stops it, but a drop swallows it.
 function blown(game, map, e, dt) {
   const move = Math.min(e.shove, 150 * dt);
   const [x, y] = [e.x + e.blowX * move, e.y + e.blowY * move];
@@ -1027,7 +980,7 @@ function blown(game, map, e, dt) {
 
 function canStand(game, map, x, y, under = false, swims = false) {
   const n = cellAt(x, y);
-  return x >= 0 && x < FIELD.w && !game.brush?.[n] && (!map.solid[n] || (swims && LAVA[n] === 1)) && !(!under && WALL_AT[n] >= 0 && game.walls[WALL_AT[n]].hp > 0);
+  return x >= 0 && x < FIELD.w && (!map.solid[n] || (swims && LAVA[n] === 1)) && !(!under && WALL_AT[n] >= 0 && game.walls[WALL_AT[n]].hp > 0);
 }
 
 function turn(from, to, share) {
@@ -1041,7 +994,6 @@ function turn(from, to, share) {
 function stepOnTrap(game, slot, e) {
   const b = game.built[slot];
   const g = armsOf(game, b);
-  if (game.powder && !(b.fuse > game.time)) blowTrap(game, slot, game.powder);
   if (g.drag) {
     if (g.burn) ignite(e, g.burn, false);
     if (g.hold) daze(e, g.hold);
@@ -1060,15 +1012,6 @@ function stepOnTrap(game, slot, e) {
     hurt(game, e, Infinity);
   }
   return 1;
-}
-
-// Powder under a trap: it goes off when they step on it, and is laid again.
-function blowTrap(game, slot, { blows, every }) {
-  const [b, { x, y }] = [game.built[slot], SLOTS[slot]];
-  b.fuse = game.time + every;
-  const r = KINDS[b.kind].radius + 9;
-  game.events.push({ type: 'powder', x, y, r });
-  for (const e of around(game, SLOTS[slot], r)) if (!e.def.flies) hurt(game, e, blows, 'powder');
 }
 
 const PATIENCE = 80; // seconds into a wave after which the last Scorpions come closer, or one behind the town would throw for minutes with nobody in reach of it
@@ -1102,22 +1045,18 @@ function dropRocks(game, dt) {
 }
 
 function strike(game, foe, e, def, dt) {
-  const spot = foe.man ? foe.man : foe.core ? foe.core : foe.slot !== undefined ? SLOTS[foe.slot] : foe.hurl !== undefined ? SECTIONS[foe.hurl] : null; // a wall or a hedge is where they were going anyway
+  const spot = foe.man ? foe.man : foe.core ? foe.core : foe.slot !== undefined ? SLOTS[foe.slot] : foe.hurl !== undefined ? SECTIONS[foe.hurl] : null; // a wall is where they were going anyway
   if (spot) e.aim = Math.atan2(spot.y - e.y, spot.x - e.x);
   if (def.blast) { hurt(game, e, Infinity, 'blast'); return; }
   e.cooldown -= dt;
   if (e.cooldown > 0) return;
   e.cooldown = def.every ?? 1;
-  if (foe.hedge) {
-    chew(game, foe.hedge, def.atk);
-    hurt(game, e, foe.hedge.thorns, 'hedge');
-  } else if (foe.hurl !== undefined) {
+  if (foe.hurl !== undefined) {
     game.rocks.push({ section: foe.hurl, dmg: def.atk, x: spot.x, y: spot.y, in: FLIGHT });
     game.events.push({ type: 'hurl', x: e.x, y: e.y, to: spot, lasts: FLIGHT });
   } else if (foe.man) {
     strikeMan(game, foe.man, def.atk);
   } else if (foe.core) {
-    game.clean = false;
     game.coreHp = Math.max(0, game.coreHp - def.atk * 0.4);
     game.low = Math.min(game.low, game.coreHp);
     game.events.push({ type: 'smash', x: foe.core.x, y: foe.core.y, core: true });
@@ -1144,7 +1083,6 @@ function batter(game, slot, dmg) {
   const [b, spot] = [game.built[slot], SLOTS[slot]];
   if (!b?.hp) return;
   b.hp = Math.max(0, b.hp - dmg);
-  if (spot.place === 'plot') game.clean = false;
   game.events.push({ type: 'smash', x: spot.x, y: spot.y });
   if (b.hp) return;
   game.built[slot] = null;
@@ -1160,7 +1098,6 @@ function gnaw(game, section, dmg) {
   w.hp = Math.max(0, w.hp - dmg);
   if (w.hp) return;
   w.down = 0;
-  game.clean = false;
   const bell = best(game, 'rings');
   if (bell) { game.alarm = bell.rings; game.events.push({ type: 'bell', x: SLOTS[bell.i].x, y: SLOTS[bell.i].y, seconds: bell.rings }); }
   game.events.push({ type: 'breach', x: SECTIONS[section].x, y: SECTIONS[section].y, section });
@@ -1172,47 +1109,6 @@ function blowUp(game, { x, y, def: { blast, reach } }) {
   for (const t of game.troops) if (Math.hypot(t.x - x, t.y - y) < reach) strikeMan(game, t, blast);
   SECTIONS.forEach((s, i) => { if (gapTo({ x, y }, s.a, s.b) < reach) gnaw(game, i, blast); });
   SLOTS.forEach((s, i) => { if (Math.hypot(s.x - x, s.y - y) < reach + 8) batter(game, i, blast); });
-  for (const h of game.hedges) if (gapTo({ x, y }, h.a, h.b) < reach) chew(game, h, blast);
-}
-
-// ---------- the hedge of a Thorn wall ----------
-
-const THICK = 5; // half its thickness: more than a cell, so nobody slips through at a corner
-function plant(game) { // after one grew or fell
-  game.brush = game.hedges.length ? new Uint8Array(cells.length) : null;
-  const { solid } = mapOf(game);
-  game.hedges.forEach((h, i) => cells.forEach((p, c) => { if (!solid[c] && WALL_AT[c] < 0 && gapTo(p, h.a, h.b) < THICK) game.brush[c] = i + 1; }));
-}
-function growHedge(game, s, p, growth) {
-  const life = Math.round(p.life * growth);
-  const old = game.hedges.find((h) => gapTo(s, h.a, h.b) < THICK * 2);
-  if (old) { Object.assign(old, { life: Math.max(old.life, old.hp + life), hp: old.hp + life, left: Math.max(old.left, p.lasts) }); return; } // it grows thicker
-  const h = { x: s.x, y: s.y, a: s.a, b: s.b, hp: life, life, left: p.lasts, lasts: p.lasts, thorns: p.thorns * growth, seeds: p.seeds, sting: p.thorns * growth * 2, hurt: 0 };
-  game.hedges.push(h);
-  plant(game);
-  const way = wayAt(game, s.x, s.y);
-  const map = mapOf(game);
-  for (const e of game.enemies) { // nobody is left standing in it
-    if (e.def.flies || !game.brush[cellAt(e.x, e.y)]) continue;
-    for (let k = 1; k < 9; k++) if (canStand(game, map, e.x - way.x * k * 2, e.y - way.y * k * 2)) { e.x -= way.x * k * 2; e.y -= way.y * k * 2; break; }
-  }
-}
-function hedgeAhead(game, field, c, def) {
-  if (!game.brush) return null;
-  for (let k = 0, ahead = c; k < 2 + def.size / CELL && ahead >= 0; k++, ahead = field.next[ahead]) if (game.brush[ahead]) return { hedge: game.hedges[game.brush[ahead] - 1] };
-  return null;
-}
-function chew(game, h, dmg) { h.hp -= dmg; h.hurt = 0.1; }
-function tendHedges(game, dt) {
-  const fallen = game.hedges.filter((h) => { h.left -= dt; h.hurt -= dt; return h.hp <= 0 || h.left <= 0; });
-  if (!fallen.length) return;
-  game.hedges = game.hedges.filter((h) => !fallen.includes(h));
-  plant(game);
-  for (const h of fallen) {
-    game.events.push({ type: 'hedgefall', a: h.a, b: h.b });
-    const n = Math.max(1, Math.round(Math.hypot(h.b.x - h.a.x, h.b.y - h.a.y) / 14));
-    for (let i = 0; h.seeds && i <= n; i++) game.fires.push({ kind: 'bramble', x: h.a.x + ((h.b.x - h.a.x) * i) / n, y: h.a.y + ((h.b.y - h.a.y) * i) / n, r: 11, dmg: h.sting, left: h.seeds, slow: 0.5 });
-  }
 }
 
 // What some of them do all the time, once a second or less often.
@@ -1221,7 +1117,7 @@ function workMagic(game, dt) {
   if (beat && game.bodies.length) game.bodies = game.bodies.filter((b) => b.until > game.time);
   for (const e of game.enemies) {
     const { heals, scorch, reach } = e.def;
-    if (e.hp <= 0 || e.frozen > 0 || e.stun > 0 || e.pig > 0) continue;
+    if (e.hp <= 0 || e.frozen > 0 || e.stun > 0) continue;
     if (heals && beat) {
       const weak = around(game, e, reach).filter((o) => o.hp < o.maxHp && !o.def.heals); // they can't keep each other alive
       for (const o of weak) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * heals * (o.def.king ? 0.08 : 1));
@@ -1249,23 +1145,18 @@ function raise(game, e) {
 // `quiet` damage bites all the time and would leave them flashing.
 function hurt(game, e, dmg, kind, quiet = kind === 'fire' || kind === 'beam') {
   if (e.hp <= 0 || (e.under && dmg < Infinity)) return;
-  const hit = dmg * (kind in POWERS || kind === 'core' ? 1 : game.edge) * toughness(e, kind) * (e.brittleLeft > 0 ? e.brittle : 1) * (e.marked > 0 ? 1 + e.marks : 1);
-  for (const w of game.whirls) if (w.gathers && inRing(e, w)) w.sum += Math.min(e.hp, hit);
+  const hit = dmg * (kind in POWERS || kind === 'core' ? 1 : game.edge) * (e.def.takes[kind] ?? 1) * (e.brittleLeft > 0 ? e.brittle : 1) * (e.marked > 0 ? 1 + e.marks : 1);
   e.hp -= hit;
   if (!quiet) e.hurt = 0.1;
   if (e.hp > 0) { if (e.def.rouses) rouse(game, e); return; }
   const { bounty } = e.def;
   const tithe = Math.max(0, ...game.tithes.filter((t) => Math.hypot(t.x - e.x, t.y - e.y) < t.r).map((t) => t.gold)); // one camp's share, not all
-  const piglet = e.pig > 0;
-  game.gold += bounty * (game.loot + (e.gild > 0 ? e.gilds : 0) + (piglet ? e.fattens : 0)) + tithe;
+  game.gold += bounty + tithe;
   game.kills++;
-  if (game.altar) { game.reaped += game.altar.reaps; if (game.altar.sips) game.mana = Math.min(manaMax(game), game.mana + game.altar.sips); }
   game.events.push({ type: 'death', enemy: e.type, x: e.x, y: e.y, aim: e.aim, by: kind, tithe });
-  if (e.hops && e.marked > 0) hop(game, e);
-  if (game.graves.length) haunt(game, e);
   if (RAISING) leaveBody(game, e, kind);
-  if (kind && e.def.blast && !piglet) blowUp(game, e); // not when a pit swallowed it
-  if (kind && !piglet) for (let i = 0; i < e.def.brood; i++) game.hatched.push(devil(game, 'mite', e.x + Math.cos(i * 2.4) * 0.5, e.y + Math.sin(i * 2.4) * 0.5, e.bridge, e.over)); // they join after this step, so nothing kills them on their way out
+  if (kind && e.def.blast) blowUp(game, e); // not when a pit swallowed it
+  if (kind) for (let i = 0; i < e.def.brood; i++) game.hatched.push(devil(game, 'mite', e.x + Math.cos(i * 2.4) * 0.5, e.y + Math.sin(i * 2.4) * 0.5, e.bridge, e.over)); // they join after this step, so nothing kills them on their way out
   if (e.burnLeft > 0 && e.catching) for (const o of around(game, e, 9)) ignite(o, e.burn, true);
   if (e.brittleLeft > 0 && e.burst) {
     game.events.push({ type: 'burst', x: e.x, y: e.y });
@@ -1273,22 +1164,9 @@ function hurt(game, e, dmg, kind, quiet = kind === 'fire' || kind === 'beam') {
   }
 }
 
-// A Golden curse and what else marks a devil or gilds it: the stronger and the longer one stays.
+// What marks a devil: the stronger and the longer one stays.
 function mark(e, seconds, marks) { e.marks = e.marked > 0 ? Math.max(e.marks, marks) : marks; e.marked = Math.max(e.marked, seconds); }
-function gild(e, seconds, gilds) { e.gilds = e.gild > 0 ? Math.max(e.gilds, gilds) : gilds; e.gild = Math.max(e.gild, seconds); }
-function hop(game, { x, y, marked, marks, gild: left, gilds }) {
-  let [best, to] = [55 ** 2, null];
-  for (const o of game.enemies) { const d = (o.x - x) ** 2 + (o.y - y) ** 2; if (o.hp > 0 && !o.hops && !o.under && d < best) [best, to] = [d, o]; }
-  if (!to) return;
-  mark(to, marked, marks);
-  if (left > 0) gild(to, left, gilds);
-  to.hops = true;
-  game.events.push({ type: 'hop', x, y, to: { x: to.x, y: to.y } });
-}
 
-// Acid eats armor, and a piglet has none: it is all bacon. What can't be hit at all still can't.
-const BACON = 1.5;
-const toughness = (e, kind) => { const n = e.def.takes[kind] ?? 1; return (n > 0 && n < 1 && (e.acid > 0 || e.pig > 0) ? 1 : n) * (e.pig > 0 ? BACON : 1); };
 // The Archfiend roars each time a third of its health is gone.
 function rouse(game, e) {
   const thirds = Math.ceil((e.hp / e.maxHp) * 3);
@@ -1304,7 +1182,6 @@ function rouse(game, e) {
   }
   game.events.push({ type: 'roar', x: e.x, y: e.y, at: pools.map(({ x, y }) => ({ x, y })) });
 }
-const inRing = (o, { x, y, r }) => (o.x - x) ** 2 + (o.y - y) ** 2 <= r * r;
 const around = (game, { x, y }, r) => game.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r + e.def.size);
 const BURN = 3; // seconds
 function ignite(e, burn, catching) {
@@ -1324,56 +1201,22 @@ function chill(e, slow, seconds) {
 
 // ---------- towers, archers, powers and the core ----------
 
-// The War drums: other towers shoot faster near one, and a Dread drum slows the horde. Only the best drum in reach counts.
-function drumming(game, dt) {
-  const drums = game.built.flatMap((b, i) => { const g = b?.kind === 'drum' && !(b.cooldown > 0) && armsOf(game, b); return g ? [{ i, ...SLOTS[i], ...g }] : []; });
-  if (!drums.length) return () => 0;
-  if (ticks(game, dt, 4)) for (const d of drums) if (d.slow) for (const e of around(game, d, d.range)) if (!e.under) chill(e, d.slow, 0.4);
-  for (const d of drums) if (d.lures) pipe(game, d, dt);
-  if (ticks(game, dt, 0.5)) for (const d of drums) game.events.push({ type: 'drum', x: d.x, y: d.y, r: d.range, dread: Boolean(d.slow) });
-  return (i) => drums.reduce((most, d) => (d.i !== i && d.haste > most && Math.hypot(d.x - SLOTS[i].x, d.y - SLOTS[i].y) <= d.range ? d.haste : most), 0);
-}
-
-// The Piper: every so often some of those who hear him turn round (each only once, or nobody would ever arrive) and follow the tune over the nearest edge. Big ones count for three.
-const FAR = 85; // no edge within this way: they only walk back
-function pipe(game, d, dt) {
-  const b = game.built[d.i];
-  b.song = (b.song ?? d.every / 2) + dt;
-  if (b.song < d.every) return;
-  const way = toBrink().dist;
-  const far = (e) => way[cellAt(e.x, e.y)];
-  const deaf = (e) => e.def.king || e.def.flies || e.def.swims || e.under || e.aloft || e.heard;
-  let room = d.lures;
-  const led = around(game, d, d.range).filter((e) => !deaf(e)).sort((p, q) => far(p) - far(q)).filter((e) => { const w = e.def.size > 4 ? 3 : 1; if (w > room) return false; room -= w; return true; });
-  if (!led.length) return;
-  b.song = 0;
-  for (const e of led) Object.assign(e, { heard: true, tune: 7, lost: far(e) < FAR, held: null });
-  game.events.push({ type: 'tune', x: d.x, y: d.y, r: d.range, at: led.map(({ x, y }) => ({ x, y })) });
-}
-
 function fireTowers(game, dt) {
-  const haste = drumming(game, dt);
   game.built.forEach((b, i) => {
-    let arms = b && armsOf(game, b);
+    const arms = b && armsOf(game, b);
     if (!arms?.range || arms.men) return;
-    b.cooldown -= dt * (1 + haste(i) + (game.alarm > 0 ? 1 : 0) + game.furies.reduce((most, f) => (f.haste > most && inRing(SLOTS[i], f) ? f.haste : most), 0));
-    if (b.cooldown > 0 || arms.haste) return;
+    b.cooldown -= dt * (game.alarm > 0 ? 2 : 1);
+    if (b.cooldown > 0) return;
     const { x, y } = SLOTS[i];
     const far = arms.range ** 2;
     const seen = game.enemies.filter((e) => (e.x - x) ** 2 + (e.y - y) ** 2 <= far && e.hp > 0 && !e.under && !(e.def.flies && b.kind === 'cannon'));
     if (b.on?.length) b.on = b.on.filter((o) => seen.includes(o.e));
     if (!seen.length) return;
-    b.cooldown = 1 / arms.rate + (arms.sweeps ? Math.max(-0.1, b.cooldown) : 0); // light keeps its pace exactly
-    if (game.yard && SLOTS[i].place === 'tower' && arms.dmg && !arms.warm && !arms.sweeps) arms = bigShot(game, b, arms, x, y);
+    b.cooldown = 1 / arms.rate;
     if (arms.warm) { shine(game, b, arms, seen); return; }
     if (arms.chain) { storm(game, arms, seen, x, y); return; }
-    if (arms.bounces) { ricochet(game, b, arms, seen, x, y); return; }
-    if (arms.fence) fence(game, arms, seen, i);
-    if (arms.sweeps) { sweep(game, b, arms, seen, x, y); return; }
-    if (arms.hexes) { hex(game, arms, seen, x, y); return; }
     if (arms.pulls) { hook(game, b, arms, seen, x, y); return; }
     if (arms.slings) { sling(game, b, arms, seen, x, y); return; }
-    if (arms.hold && b.kind === 'bramble') { sprout(game, arms, seen, x, y); return; }
     if (arms.glare) { shineOn(game, b, arms, seen, x, y); return; }
     if (arms.guns) { broadside(game, b, arms, seen, x, y); return; }
     if (arms.tolls) { toll(game, arms, seen, x, y); return; }
@@ -1402,12 +1245,9 @@ function fireTowers(game, dt) {
       game.events.push({ type: 'gust', x, y, r: arms.range, hold });
       return;
     }
-    const over = arms.push ? seen.filter((e) => drops(e, x, y, thrown(arms, e))) : []; // a gale goes for those it can throw over an edge
-    const target = (over.length ? over : seen).reduce((a, e) => ((arms.big ? e.hp > a.hp : e.left < a.left) ? e : a));
+    const target = seen.reduce((a, e) => ((arms.big ? e.hp > a.hp : e.left < a.left) ? e : a));
     b.aim = Math.atan2(target.y - y, target.x - x);
     game.events.push({ type: 'fire', kind: b.kind, form: b.form, x, y, aim: b.aim, r: arms.range });
-    if (b.form === 'whirl') { game.whirls.push({ x: target.x, y: target.y, r: arms.splash, dmg: arms.dmg, left: arms.lasts }); return; }
-    if (arms.push) { blow(game, arms, over.length ? over : seen, target, b.aim, x, y); return; }
     const fan = arms.fan ?? 1;
     for (let n = 0; n < fan && arms.pierce; n++) {
       const a = b.aim + (n - (fan - 1) / 2) * 0.12;
@@ -1420,28 +1260,9 @@ function fireTowers(game, dt) {
   });
 }
 
-const thrown = (arms, e) => (e.def.king || e.under ? 0 : arms.push * (e.def.size > 4 && !arms.heavy ? 0.25 : 1)); // Brutes hardly move, Hell Kings never
-function drops(e, x, y, far) {
-  if (e.def.flies || e.def.swims) return false;
-  const d = Math.hypot(e.x - x, e.y - y) || 1;
-  for (let k = CELL; k <= far; k += CELL) if (DEEP[cellAt(e.x + ((e.x - x) / d) * k, e.y + ((e.y - y) / d) * k)]) return true;
-  return false;
-}
-// Throws those nearest to the target straight away from the tower.
-function blow(game, arms, seen, target, aim, x, y) {
-  const [dx, dy] = [Math.cos(aim), Math.sin(aim)];
-  const gap = (e) => Math.hypot(e.x - target.x, e.y - target.y);
-  const caught = seen.filter((e) => thrown(arms, e) && (e.x - x) * dx + (e.y - y) * dy > Math.hypot(e.x - x, e.y - y) * 0.85);
-  for (const e of caught.sort((p, q) => gap(p) - gap(q)).slice(0, arms.catches)) {
-    const d = Math.hypot(e.x - x, e.y - y) || 1;
-    Object.assign(e, { shove: thrown(arms, e), blowX: (e.x - x) / d, blowY: (e.y - y) / d });
-    hurt(game, e, arms.dmg, 'gale');
-  }
-}
-
 // Lightning from the shrine: it jumps from one to the nearest next, as long as that is close enough.
 const LEAP = 34;
-/** Those something passes through that jumps from the front of the horde to the nearest next, `most` at a time. */
+// Those something passes through that jumps from the front of the horde to the nearest next, `most` at a time.
 function leaps(seen, most) {
   const hits = [];
   const free = new Set(seen);
@@ -1464,60 +1285,6 @@ function storm(game, arms, seen, x, y) {
 
 // ---------- towers from the tech tree ----------
 
-// A blade that jumps from one to the next. The Grinder's stays where it lands and spins on.
-function ricochet(game, b, arms, seen, x, y) {
-  const hits = leaps(seen, arms.bounces);
-  b.aim = Math.atan2(hits[0].y - y, hits[0].x - x);
-  game.events.push({ type: 'blade', form: b.form, x, y, at: hits.map(seenAt) });
-  for (const e of hits) hurt(game, e, arms.dmg, 'blade');
-  const last = hits.at(-1);
-  if (arms.saw) game.fires.push({ kind: 'blade', x: last.x, y: last.y, r: arms.splash, dmg: arms.saw, left: arms.lasts });
-}
-
-// The rays of a Sun mirror turn like the hands of a clock, and everyone they pass is burnt once.
-function sweep(game, b, arms, seen, x, y) {
-  const [from, by, rays] = [b.aim, arms.sweeps / arms.rate, arms.rays ?? 1];
-  for (const e of seen) {
-    const past = (((Math.atan2(e.y - y, e.x - x) - from) % (2 * Math.PI)) + 2 * Math.PI) % ((2 * Math.PI) / rays);
-    if (past >= by) continue;
-    if (arms.burn && !arms.fence) ignite(e, arms.burn, false); // a Burning fence sets fire only with its walls
-    hurt(game, e, arms.dmg, 'mirror');
-  }
-  b.aim = from + by;
-  b.shone = game.time;
-}
-
-const ways = ROADS.flatMap(curve);
-const litRoad = (a, b) => ways.filter((p) => gapTo(p, a, b) < 5).length;
-/** The towers the light of a Burning fence runs to: those in reach where it falls on the most road. */
-export function fenceTo(game, slot) {
-  const far = (i) => Math.hypot(SLOTS[i].x - SLOTS[slot].x, SLOTS[i].y - SLOTS[slot].y);
-  const { range, lines } = armsOf(game, game.built[slot]);
-  const lit = (i) => litRoad(SLOTS[slot], SLOTS[i]);
-  return game.built.flatMap((b, i) => (b && i !== slot && SLOTS[i].place === 'tower' && far(i) <= range ? [{ i, lit: lit(i), far: far(i) }] : [])).sort((p, q) => q.lit - p.lit || p.far - q.far).slice(0, lines).map((o) => o.i);
-}
-function fence(game, arms, seen, slot) {
-  for (const to of fenceTo(game, slot)) {
-    for (const e of seen) {
-      if (gapTo(e, SLOTS[slot], SLOTS[to]) >= arms.fence + e.def.size) continue;
-      ignite(e, arms.burn, false);
-      hurt(game, e, arms.sears / arms.rate, 'mirror', true);
-    }
-  }
-}
-
-// Into a piglet it goes: half as fast, without armor, and it harms nobody. Hell Kings are only slowed.
-function hex(game, arms, seen, x, y) {
-  const hits = seen.filter((e) => !(e.pig > 0)).sort((p, q) => q.hp - p.hp).slice(0, arms.hexes);
-  if (!hits.length) return;
-  for (const e of hits) {
-    if (e.def.king) { chill(e, 0.3, 3); continue; }
-    hurt(game, e, e.hp * arms.saps, 'witch'); // a pig has a smaller heart, and keeps it
-    Object.assign(e, { pig: arms.pig, fattens: arms.fattens ?? 0, striking: false, under: false });
-  }
-  game.events.push({ type: 'hex', x, y, at: hits.map(seenAt) });
-}
-
 const loose = (e) => !e.def.king && !e.def.flies && !(e.haul > 0) && !e.aloft; // can be grabbed
 function hook(game, b, arms, seen, x, y) {
   const hits = seen.filter(loose).sort((p, q) => q.hp - p.hp).slice(0, arms.hooks ?? 1);
@@ -1537,25 +1304,6 @@ function sling(game, b, arms, seen, x, y) {
   b.aim = Math.atan2(mark.y - y, mark.x - x);
   shot.aloft = { t: 0, x0: shot.x, y0: shot.y, x1: mark.x, y1: mark.y, over: mark.over, bridge: mark.bridge, r: arms.splash, dmg: arms.dmg + arms.slings * shot.hp };
   game.events.push({ type: 'sling', x, y, at: seenAt(shot) });
-}
-
-function sprout(game, arms, seen, x, y) {
-  const thorny = (e) => game.fires.some((f) => f.kind === 'bramble' && (f.x - e.x) ** 2 + (f.y - e.y) ** 2 < f.r ** 2);
-  const front = seen.filter((e) => !e.def.flies && !thorny(e)).sort((p, q) => p.left - q.left)[0]; // several groves cover more road, not the same spot
-  if (!front) return;
-  const spot = { x: front.x, y: front.y, r: arms.splash };
-  for (const e of around(game, spot, spot.r)) if (!e.def.flies) daze(e, arms.hold);
-  game.fires.push({ kind: 'bramble', ...spot, dmg: arms.dmg, left: arms.lasts, slow: arms.slow });
-  game.events.push({ type: 'sprout', from: { x, y }, ...spot });
-}
-
-// The Siege yard sends every tower a big load now and then. Light has none.
-function bigShot(game, b, arms, x, y) {
-  const { every, big, jolts } = game.yard;
-  b.loads = (b.loads ?? 0) + 1;
-  if (b.loads % every) return arms;
-  game.events.push({ type: 'load', x, y });
-  return { ...arms, dmg: arms.dmg * big, ...(arms.splash && { splash: arms.splash * 1.3 }), ...(jolts && { stun: Math.max(arms.stun ?? 0, jolts), volt: true }), heaviest: true };
 }
 
 // The dragon breathes along a line as long as its reach. The fire hits everyone in it and stays on the ground.
@@ -1657,35 +1405,7 @@ function shine(game, b, arms, seen) {
 // The building with the most of something, with its numbers and its slot. Several of one kind don't add up.
 const best = (game, key) => buildings(game).reduce((top, { i, g }) => (g[key] > (top?.[key] ?? 0) ? { ...g, i } : top), null);
 
-const LANES = ROADS.map((road) => curve(road).filter((p, i) => i % 3 === 0));
-const STRETCH = 130; // how far a rider burns
-// The fullest stretch of road, but not where another rider already goes.
-function fullest(game, taken) {
-  let [top, lane] = [7, null]; // not for a handful
-  for (const way of LANES) {
-    const crowd = way.map((p) => game.enemies.reduce((n, e) => n + (e.hp > 0 && !e.def.flies && !e.under && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 144 ? e.def.size : 0), 0));
-    const gap = Math.hypot(way[1].x - way[0].x, way[1].y - way[0].y) || 1;
-    const long = Math.min(way.length, Math.round(STRETCH / gap));
-    for (let i = 0, now = 0; i < way.length; i++) {
-      now += crowd[i] - (crowd[i - long] ?? 0);
-      if (i < long - 1 || now / long <= top) continue;
-      const stretch = way.slice(i - long + 1, i + 1);
-      if (!taken.some((q) => Math.hypot(q.x - stretch[long >> 1].x, q.y - stretch[long >> 1].y) < STRETCH * 0.6)) [top, lane] = [now / long, stretch];
-    }
-  }
-  return lane;
-}
 const PACE = 150; // of a flying dragon, a second
-function ride(game, b, g) {
-  const taken = [];
-  for (let n = 0; n < g.riders; n++) {
-    const lane = fullest(game, taken);
-    if (!lane) break;
-    taken.push(...lane);
-    burnLane(game, lane, 12, g.fire * POWER_GROWTH ** (game.wave - 1), g.lasts);
-  }
-  b.rest = taken.length ? g.every : 2;
-}
 function burnLane(game, lane, r, fire, lasts, after = 0) {
   let far = 0;
   lane.forEach((p, i) => {
@@ -1710,20 +1430,11 @@ function recall(game) {
 function workHouses(game, dt) {
   game.alarm = Math.max(0, game.alarm - dt);
   game.charge = Math.max(0, game.charge - dt);
-  game.yard = best(game, 'big');
-  game.powder = best(game, 'blows');
-  game.altar = best(game, 'reaps');
-  const crew = best(game, 'clears');
-  if (crew) for (const b of game.built) if (b?.full) b.full = Math.max(0, b.full - crew.clears * dt);
   const spotter = ticks(game, dt, 4) && best(game, 'marks');
   if (spotter) {
     const toughest = game.enemies.reduce((top, e) => (e.hp > (top?.hp ?? 0) && !e.under ? e : top), null);
     if (toughest) mark(toughest, 0.4, spotter.marks);
   }
-  game.built.forEach((b) => {
-    const g = b?.hp && b.kind === 'stable' && armsOf(game, b);
-    if (g && (b.rest = (b.rest ?? 9) - dt) <= 0) ride(game, b, g);
-  });
 }
 
 // Whether something that happens `rate` times a second is due. The sliver keeps rounding from swallowing a beat.
@@ -1739,7 +1450,7 @@ function fireGuards(game, dt) { // one arrow a second each
   });
 }
 
-const SHOT_SPEED = { bolt: 300, impaler: 420, cannon: 170, ship: 190, mangonel: 130, frost: 200, bone: 230, tomb: 105, alchemist: 150, griffin: 210 };
+const SHOT_SPEED = { bolt: 300, impaler: 420, cannon: 170, ship: 190, mangonel: 130, frost: 200, tomb: 105, griffin: 210 };
 function moveShots(game, dt) {
   game.shots = game.shots.filter((s) => {
     const { arms } = s;
@@ -1767,17 +1478,14 @@ function moveShots(game, dt) {
       return s.go > 0;
     }
     if (s.go > 0) return true;
-    game.events.push({ type: 'hit', kind: s.kind, form: s.form, x: s.x, y: s.y, r: arms.splash, volt: arms.volt });
+    game.events.push({ type: 'hit', kind: s.kind, form: s.form, x: s.x, y: s.y, r: arms.splash });
     for (const e of around(game, s, arms.splash)) {
       if (e.def.flies && s.kind !== 'frost' && s.kind !== 'griffin') continue;
       if (arms.slow) chill(e, arms.slow, 2);
       if (arms.stun) daze(e, arms.stun);
-      if (arms.acid) e.acid = arms.acid;
-      if (arms.gilds) gild(e, arms.acid, arms.gilds);
       if (arms.brittle) Object.assign(e, { brittle: arms.brittle, brittleLeft: 3, burst: arms.burst ?? 0 });
       hurt(game, e, arms.dmg, s.kind);
     }
-    if (arms.pool) game.fires.push({ kind: 'alchemist', x: s.x, y: s.y, r: arms.splash, dmg: arms.pool, left: arms.lasts, acid: arms.acid });
     if (arms.fire) game.fires.push({ x: s.x, y: s.y, r: arms.splash, dmg: arms.fire, left: arms.lasts });
     return false;
   });
@@ -1788,11 +1496,9 @@ function burn(game, dt) {
   const beat = ticks(game, dt, 4);
   for (const f of game.fires) {
     if (f.wait > 0) { f.wait -= dt; continue; } // the dragon is not there yet
-    if (beat) for (const e of around(game, f, f.r)) { // acid, thorns and spinning blades lie on the ground just like fire
+    if (beat) for (const e of around(game, f, f.r)) {
       if (e.def.flies) continue;
-      if (f.acid) e.acid = f.acid;
-      if (f.slow) chill(e, f.slow, 0.4);
-      hurt(game, e, f.dmg / 4, f.kind ?? 'fire', true);
+      hurt(game, e, f.dmg / 4, 'fire', true);
     }
     f.left -= dt;
   }
@@ -1801,29 +1507,6 @@ function burn(game, dt) {
     if (!(e.burnLeft > 0)) continue;
     if (beat) hurt(game, e, e.burn / 4, 'fire');
     e.burnLeft -= dt;
-  }
-}
-
-// A whirlwind drags them to its middle, but never over an edge.
-function whirl(game, map, dt) {
-  const beat = ticks(game, dt, 4);
-  for (const w of game.whirls) {
-    for (const e of around(game, w, w.r)) {
-      if (e.def.king) continue;
-      const [dx, dy] = [w.x - e.x, w.y - e.y];
-      const d = Math.hypot(dx, dy) || 1;
-      const k = Math.min(1, ((e.def.size > 4 && !w.heavy ? 26 : 64) * dt) / d);
-      if (e.def.flies || canStand(game, map, e.x + dx * k, e.y + dy * k)) { e.x += dx * k; e.y += dy * k; }
-      if (beat) hurt(game, e, w.dmg / 4, w.kind ?? 'gale');
-    }
-    w.left -= dt;
-  }
-  const shut = game.whirls.filter((w) => w.left <= 0 && w.gathers);
-  game.whirls = game.whirls.filter((w) => w.left > 0);
-  for (const w of shut) { // all that was done inside comes out again, shared by whoever is there
-    const near = around(game, w, w.r);
-    game.events.push({ type: 'collapse', x: w.x, y: w.y, r: w.r });
-    for (const e of near) hurt(game, e, w.sum / near.length, 'hole');
   }
 }
 
@@ -1859,7 +1542,7 @@ function wayAt(game, x, y) {
   return field.dirX[c] || field.dirY[c] ? { x: field.dirX[c], y: field.dirY[c] } : { x: 1, y: 0 };
 }
 const SHORTEST = 60; // line of a Dragon ride
-/** What a spell will cover when it is called down here, `to` being the end of a dragged line: for a Thorn wall and a Dragon ride the ends `a` and `b` of their line. Null where it can't go. */
+/** What a spell will cover when it is called down here, `to` being the end of a dragged line: for a Dragon ride the ends `a` and `b` of its line. Null where it can't go. */
 export function aimed(game, power, x, y, to = null) {
   const p = powerOf(game, power);
   if (p.long) {
@@ -1868,19 +1551,12 @@ export function aimed(game, power, x, y, to = null) {
     const k = Math.max(SHORTEST, Math.min(p.long, far)) / far;
     return { x, y, a: { x, y }, b: { x: x + (to.x - x) * k, y: y + (to.y - y) * k } };
   }
-  if (!p.thorns && !p.men) return { x, y };
+  if (!p.men) return { x, y };
   const { solid } = mapOf(game);
   const free = (c) => !solid[c] && WALL_AT[c] < 0 && !TIDE_LAND[c];
   let [best, spot] = [30 ** 2, null];
   cells.forEach((q, c) => { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < best && free(c)) [best, spot] = [d, q]; });
-  if (!spot || p.men) return spot && { x: spot.x, y: spot.y };
-  const way = wayAt(game, spot.x, spot.y);
-  const [a, b] = [-1, 1].map((side) => {
-    let n = 0;
-    while (n < p.radius && free(cellAt(spot.x - way.y * side * (n + 2), spot.y + way.x * side * (n + 2)))) n += 2;
-    return { x: spot.x - way.y * side * n, y: spot.y + way.x * side * n };
-  });
-  return { x: spot.x, y: spot.y, a, b };
+  return spot && { x: spot.x, y: spot.y };
 }
 
 /** Calls a power down on a point of the field, a Dragon ride from there along the line to `to`. */
@@ -1892,7 +1568,7 @@ export function cast(game, power, x, y, to = null) {
   game.mana -= manaCost(game, power);
   game.strikes.push({ power, ...at, in: p.delay });
   const weak = Math.max(0, ...boons(game, 'echoes'));
-  if (weak) game.strikes.push({ power, ...at, in: p.delay + (p.echo ?? ECHO), weak });
+  if (weak) game.strikes.push({ power, ...at, in: p.delay + ECHO, weak });
   const forge = best(game, 'runs');
   if (forge) { game.charge = forge.holds; game.events.push({ type: 'runes', seconds: forge.holds }); }
   return true;
@@ -1909,10 +1585,6 @@ function landPowers(game, dt) {
     game.events.push(event);
     if (p.arcs) event.arcs = game.enemies.filter((e) => e.frozen > 0 && e.hp > 0 && Math.hypot(e.x - s.x, e.y - s.y) > p.radius + e.def.size).map((e) => { hurt(game, e, p.dmg * p.arcs * growth, s.power); return { x: e.x, y: e.y }; });
     if (p.men) callKnights(game, s, p, growth, weak);
-    if (p.pulls) game.whirls.push({ kind: s.power, x: s.x, y: s.y, r: p.radius, dmg: p.pulls * growth, left: p.lasts, lasts: p.lasts, heavy: p.heavy, gathers: p.gathers, sum: 0 });
-    if (p.haste) game.furies.push({ x: s.x, y: s.y, r: p.radius, haste: p.haste * weak, stirs: p.stirs, left: p.lasts, lasts: p.lasts });
-    if (p.thorns) growHedge(game, s, p, growth);
-    if (p.hauls) event.at = banish(game, s, p.radius * Math.sqrt(weak), p);
     if (p.long) {
       const n = Math.ceil(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) / 5);
       const lane = Array.from({ length: n + 1 }, (_, i) => ({ x: s.a.x + ((s.b.x - s.a.x) * i) / n, y: s.a.y + ((s.b.y - s.a.y) * i) / n }));
@@ -1924,33 +1596,15 @@ function landPowers(game, dt) {
       if (Math.hypot(e.x - s.x, e.y - s.y) > p.radius + e.def.size) continue;
       const stood = e.hp > 0 && !e.under;
       if (p.dmg) hurt(game, e, p.dmg * growth, s.power);
-      if (s.power === 'meteor' && stood) (event.at ??= []).push({ x: e.x, y: e.y, type: e.pig > 0 ? 'piglet' : e.type, aim: e.aim, fell: e.hp <= 0 });
+      if (s.power === 'meteor' && stood) (event.at ??= []).push({ x: e.x, y: e.y, type: e.type, aim: e.aim, fell: e.hp <= 0 });
       if (p.hold) e.frozen = Math.max(e.frozen, p.hold * weak);
       if (p.stun) daze(e, p.stun);
-      if (p.gilds) { mark(e, p.lasts, p.marks * weak); gild(e, p.lasts, p.gilds * weak); e.hops = p.hops ?? false; }
       if (p.brittle) Object.assign(e, { brittle: p.brittle, brittleLeft: p.hold, burst: 0 });
     }
-    if (p.fire) game.fires.push({ storm: s.power === 'firestorm', crater: s.power === 'meteor', x: s.x, y: s.y, r: p.radius, dmg: p.fire * growth, left: p.lasts, lasts: p.lasts });
+    if (p.fire) game.fires.push({ crater: true, x: s.x, y: s.y, r: p.radius, dmg: p.fire * growth, left: p.lasts, lasts: p.lasts });
     if (p.heals) bless(game, s, s.weak ? { ...p, heals: p.heals * weak, raises: 0 } : p);
     return false;
   });
-}
-
-// Back to the nearest gate they could have come from. A boss is only dragged back along the road.
-function banish(game, s, r, { hauls, wounds }) {
-  const from = [];
-  for (const e of around(game, s, r)) {
-    if (e.under || e.aloft) continue;
-    const was = { x: e.x, y: e.y };
-    from.push(was);
-    if (e.def.king) { Object.assign(e, { haul: hauls, by: null }); continue; }
-    const gate = gatesAt(game.wave, e.type).reduce((a, b) => (Math.hypot(b.x - e.x, b.y - e.y) < Math.hypot(a.x - e.x, a.y - e.y) ? b : a));
-    const [x, y] = [gate.x + random(game) * 8 - 4, gate.y + random(game) * 24 - 12];
-    Object.assign(was, { type: e.type, aim: e.aim, to: { x, y } });
-    Object.assign(e, { x, y, px: x, py: y, over: false, bridge: e.def.flies ? 0 : chooseBridge(game, e.type, gate, () => 1 + random(game) * 0.3), held: null, haul: 0, tune: 0, shove: 0 });
-    if (wounds) hurt(game, e, e.maxHp * wounds, 'banish');
-  }
-  return from;
 }
 
 function bless(game, spot, { radius, heals, raises }) {
@@ -1985,13 +1639,10 @@ export function step(game, dt = STEP) {
   if (game.phase !== 'fight') return;
   game.time += dt;
   game.mana = Math.min(manaMax(game), game.mana + (MANA.perSecond + sum(boons(game, 'mana'))) * (1 + rank(game, 'wells') * 0.1) * dt);
-  for (const key of Object.keys(game.care)) game.care[key] = Math.max(0, ...boons(game, key)); // the best Infirmary counts
   workHouses(game, dt);
   game.edge = 1 + Math.max(0, ...boons(game, 'edge')) + (game.charge > 0 ? best(game, 'runs')?.runs ?? 0 : 0); // only the best forge counts
-  game.loot = 1 + sum(boons(game, 'bounty'));
   game.thorns = Math.max(0, ...boons(game, 'thorns'));
   game.tithes = buildings(game).filter(({ g }) => g.tithe).map(({ i, g, health }) => ({ x: SLOTS[i].x, y: SLOTS[i].y, r: g.reach, gold: g.tithe * health }));
-  game.graves = game.built.flatMap((b, slot) => (b?.kind === 'bone' ? [{ slot, x: SLOTS[slot].x, y: SLOTS[slot].y, r: armsOf(game, b).range }] : []));
   for (const b of game.built) if (b?.full) b.full = Math.max(0, b.full - (armsOf(game, b).eats ?? 0) * dt);
   for (const g of game.queue) for (; g.count && g.at <= game.time; g.count--, g.at += g.gap) spawn(game, g.type);
   game.queue = game.queue.filter((g) => g.count);
@@ -2006,9 +1657,6 @@ export function step(game, dt = STEP) {
   if (game.troops.length) moveTroops(game, dt);
   moveShots(game, dt);
   burn(game, dt);
-  if (game.whirls.length) whirl(game, mapOf(game), dt);
-  if (game.hedges.length) tendHedges(game, dt);
-  if (game.furies.length) game.furies = game.furies.filter((f) => (f.left -= dt) > 0);
   workMagic(game, dt);
   mendWalls(game, dt);
   landPowers(game, dt);
@@ -2024,15 +1672,10 @@ export function step(game, dt = STEP) {
   game.bodies = [];
   game.rocks = [];
   game.fires = [];
-  game.whirls = [];
   game.strikes = [];
-  game.furies = [];
-  game.hedges = [];
-  game.brush = null;
   game.alarm = game.charge = 0;
   for (const b of game.built) if (b) b.on = []; // the dead must not end up in the saved run
   settleWave(game);
-  if (!game.hard) game.coreHp = Math.min(coreMax(game), game.coreHp + sum(boons(game, 'soothes')));
   if (game.wave === LAST_WAVE) {
     game.phase = 'won';
   } else {
