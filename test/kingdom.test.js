@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KINGDOMS, dress, kingdom, worn } from '../js/kingdom.js';
-import { MEN_COLORS, dressMen } from '../js/men.js';
+import { banner, town } from '../js/folk.js';
 
 const [COAT, SHADE] = ['#4b8cf2', '#2b57ad']; // the soldier's
 const light = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0);
@@ -33,12 +33,11 @@ test('dress_unknownKingdom_isIgnored', () => {
   assert.equal(kingdom, 'blue');
 });
 
-test('dressMen_afterDress_colorsTheArmyAndBackAgain', () => {
-  const [army, others] = [structuredClone(MEN_COLORS.footman), structuredClone(MEN_COLORS.bones)];
-  dress('green'); dressMen();
-  assert.equal(MEN_COLORS.footman[1], worn(COAT, 'green'));
-  assert.equal(MEN_COLORS.footman[2], army[2]); // steel stays steel
-  assert.deepEqual(MEN_COLORS.bones, others);
-  dress('blue'); dressMen();
-  assert.deepEqual(MEN_COLORS.footman, army);
+test('town_afterDress_colorsCoatsAndFlagsAndBackAgain', () => {
+  const cloth = () => [town(1), town(2), town(3), banner()];
+  const blue = cloth();
+  dress('green');
+  assert.ok(cloth().every((c, i) => c !== blue[i]));
+  dress('blue');
+  assert.deepEqual(cloth(), blue);
 });

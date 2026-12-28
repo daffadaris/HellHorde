@@ -16,8 +16,10 @@ import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
 import { AREA, FLAT, INK, ellipse, hash, ink, shape } from './paint.js';
-import { paintCreatures, silhouette, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
-import { towerBase, towerPicture, deckHeight, TURNS, WEAPONS, WALL_TOP, wallSection, archers, archer, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
+import { paintCreatures, silhouette, FOOTMEN, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
+import { newTower, mouth } from './forts.js';
+import { archer } from './army.js';
+import { WALL_TOP, wallSection, archers, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
 import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from './magic.js';
 import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
@@ -27,7 +29,6 @@ import { pool, doomed } from './lava.js';
 import { head, powerColor, powerIcon, sign } from './icons.js';
 import { batch } from './batch.js';
 import { KINGDOMS, dress, kingdom, worn } from './kingdom.js';
-import { dressMen } from './men.js';
 import { hold, placeAt, steer, sway } from './camera.js';
 import './skin.js';
 
@@ -110,7 +111,7 @@ function loadSave() {
 }
 
 const progress = loadProgress(); // stars, souls and the tech tree
-if (progress.kingdom) { dress(progress.kingdom); dressMen(); }
+if (progress.kingdom) dress(progress.kingdom);
 
 // ---------- layout ----------
 
@@ -433,17 +434,17 @@ function strikeLine(x0, y0, x1, y1, color, width, life) {
 
 function layDown({ enemy, x, y, aim, by }) { // the dead stay where they fell
   if (!by) return; // swallowed by a spike pit
-  const { sheet, cell } = horde[enemy];
+  const { sheet, cell, foot } = horde[enemy];
   const thrown = by === 'cannon' || by === 'meteor';
   const [dx, dy] = thrown ? [between(-6, 6), between(-6, 6)] : [0, 0];
   const { size } = ENEMIES[enemy] ?? MEN[enemy];
   stamp((g) => {
     g.translate(x + dx, y + dy);
-    g.fillStyle = COLORS[enemy][0];
+    g.fillStyle = COLORS[enemy]?.[0] ?? '#3d3448';
     g.globalAlpha = 0.4;
     for (let i = 0; i < 3; i++) g.fill(ellipse(between(-1, 1) * size, between(-0.6, 0.6) * size, size * between(0.4, 0.9), size * between(0.2, 0.4)));
     g.globalAlpha = 0.85;
-    g.drawImage(sheet, FRAMES.dead * cell, Math.cos(aim) < 0 ? cell : 0, cell, cell, -cell / grain / 2, size * 1.2 - cell / grain, cell / grain, cell / grain);
+    g.drawImage(sheet, FRAMES.dead * cell, Math.cos(aim) < 0 ? cell : 0, cell, cell, -cell / grain / 2, size * 0.6 - foot / grain, cell / grain, cell / grain);
   });
 }
 
@@ -516,7 +517,7 @@ const onEvent = {
   fire(e) {
     sound(e.kind);
     if (e.kind === 'ship') for (let i = 0; i < 4; i++) play('muzzle', e.x - 11 + i * 7, e.y + 1, 7, 0.45, { turn: Math.sin(e.aim) < 0 ? -1.571 : 1.571, wait: i * 0.05 });
-    if (e.kind === 'cannon') { const [dx, dy] = [Math.cos(e.aim), Math.sin(e.aim) * 0.62]; play('muzzle', e.x + dx * 12, e.y - deckHeight('cannon', 4) + dy * 12, e.form ? 11 : 9, 0.42, { turn: Math.atan2(dy, dx) }); }
+    if (e.kind === 'cannon') { const left = Math.cos(e.aim) < 0; const [dx, dy] = mouth('cannon', e.form, left); play('muzzle', e.x + dx, e.y + dy, e.form ? 11 : 9, 0.42, { turn: e.form === 'quake' ? -1.571 : left ? -2.1 : -1.04 }); } // the barrel leans up
   },
   hook(e) {
     sound('hook');
@@ -888,7 +889,7 @@ function updateEffects(dt) {
   }
   if (game.phase !== 'won') game.built.forEach((b, i) => {
     const work = b && (AT_WORK[b.form] ?? AT_WORK[b.kind]);
-    if (work && Math.random() < dt * work[0]) work[1](SLOTS[i].x, SLOTS[i].y - (WEAPONS[b.kind] ? deckHeight(b.kind, b.level) : 0));
+    if (work && Math.random() < dt * work[0]) work[1](SLOTS[i].x, SLOTS[i].y - (isTower(b) ? 9 : 0));
   });
   for (const s of game.strikes) if (s.power === 'meteor') { const p = s.in / POWERS.meteor.delay; puff('smoke', s.x + 90 * p + 22 + between(-5, 5), s.y - 150 * p - 36, between(5, 8), 0.45, { alpha: 0.7 }); }
   for (const t of game.troops) if (t.rides && Math.random() < dt * 16) puff('dust', t.x - Math.cos(t.aim) * 6, t.y - Math.sin(t.aim) * 6, between(2.5, 4), 0.45);
@@ -1079,32 +1080,26 @@ function drawGround() { // what the horde walks over or around
 }
 
 const TALL = 33; // half the side of the picture of a tower or a building
-const aims = {}; // turrets swing instead of jumping
-function drawTower(b, i, dt) {
+const isTower = (b) => KINDS[b?.kind]?.place === 'tower';
+const faces = {}; // whether the tower on a slot looks left. Until its first shot it looks out of the town.
+const facesLeft = (b, i) => {
+  const ahead = Math.cos(b.aim);
+  faces[i] ??= SLOTS[i].x < CORES[0].x;
+  if (b.aim !== Math.PI && Math.abs(ahead) > 0.15) faces[i] = ahead < 0;
+  return b.kind !== 'barracks' && faces[i];
+};
+const SWAY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7]; // the crew breathes in and out: five pictures, two of them used twice
+function drawTower(b, i) {
   const { x, y } = SLOTS[i];
-  const what = b.form ?? b.kind;
-  put(sprite(`base${b.kind}${b.level}${b.form}`, TALL, (g) => towerBase(g, b.kind, b.level, b.form)), x, y);
-  const top = y - deckHeight(b.kind, b.level) - 2;
-  const weapon = sprite(`${b.kind}${b.level}${b.form}`, 24, (g) => WEAPONS[what](g, b.level));
-  if (!TURNS.has(what)) { put(weapon, x, top + (what === 'eater' && !calm.matches ? Math.sin(clock * 2) * 0.7 : 0)); return; }
-  let turn = b.aim - (aims[i] ?? Math.PI);
-  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-  aims[i] = (aims[i] ?? Math.PI) + turn * Math.min(1, dt * 14);
-  const kick = b.kind === 'beam' ? 0 : Math.max(0, b.cooldown * gear(b).rate - 0.8) * 9;
-  const under = sprite(`under${b.kind}${b.level}${b.form}`, 20, (g) => { // its outline, a little lower, makes it look thick
-    WEAPONS[what](g, b.level);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = INK;
-    g.fillRect(-20, -20, 40, 40);
-  });
-  for (const [part, lower] of [[under, 1.5], [weapon, 0]]) { // drawn from above, so laid flat it is squeezed
-    ctx.save();
-    ctx.translate(x - Math.cos(aims[i]) * kick, top + lower - Math.sin(aims[i]) * kick * 0.62);
-    ctx.scale(1, 0.62);
-    ctx.rotate(aims[i]);
-    ctx.drawImage(part, -20, -20, 40, 40);
-    ctx.restore();
-  }
+  const moved = calm.matches ? 0 : SWAY[Math.floor(clock * 5 + i * 2.7) % SWAY.length];
+  const picture = sprite(`tower${b.kind}${b.level}${b.form}${moved}`, TALL, (g) => newTower(g, b.kind, b.level, false, b.form, moved));
+  const kick = b.kind === 'beam' || b.kind === 'barracks' || calm.matches ? 0 : Math.max(0, b.cooldown * gear(b).rate - 0.8) * 5; // from 1 to 0 after a shot
+  if (!kick) { put(picture, x, y, 0, 1, facesLeft(b, i)); return; }
+  ctx.save(); // a shot presses it down
+  ctx.translate(x, y + 7);
+  ctx.scale(1 + kick * 0.05, 1 - kick * 0.07);
+  put(picture, 0, -7, 0, 1, facesLeft(b, i));
+  ctx.restore();
 }
 
 // Ruins and huts stand there from the start; paid for, they look alive. The dragon looks where it last breathed.
@@ -1115,14 +1110,14 @@ function drawRelic({ place, x, y }, b) {
 }
 
 // Everything that stands on the ground except the horde, with the height on the map at which it does.
-function standing(dt) {
+function standing() {
   const list = [];
   const corner = (s) => s.place === 'tower' && SECTIONS.some((o) => (o.a.x === s.x && o.a.y === s.y) || (o.b.x === s.x && o.b.y === s.y));
   SLOTS.forEach((s, i) => {
     const b = game.built[i];
     if (s.place === 'wall' || TRAPS[b?.kind]) return;
     if (RELICS[s.place]) { list.push({ y: s.y + 6, draw: () => drawRelic(s, b) }); return; }
-    if (WEAPONS[b?.kind]) list.push({ y: s.y + 4, draw: () => sprung(i, () => drawTower(b, i, dt)) });
+    if (isTower(b)) list.push({ y: s.y + 4, draw: () => sprung(i, () => drawTower(b, i)) });
     else if (b) list.push({ y: s.y + 7, draw: () => sprung(i, () => put(sprite(`${b.kind}${b.level}${b.form}`, TALL, (g) => BUILDINGS[b.form ?? b.kind](g, b.level)), s.x, s.y)) });
     else if (corner(s)) list.push({ y: s.y + 3, draw: () => put(sprite('freetower', 16, (g) => spot(g, 'tower', false, true)), s.x, s.y) }); // over the wall; the other free places are part of the map
   });
@@ -1197,9 +1192,9 @@ function pose(e) {
   return FRAMES.walk + (Math.floor(stride(e)) % 4);
 }
 
-function drawField(dt) { // the horde and everything that stands, from the back to the front
+function drawField() { // the horde and everything that stands, from the back to the front
   const part = Math.min(1, owed / STEP);
-  const things = standing(dt);
+  const things = standing();
   let next = 0;
   for (const e of game.enemies) { e.sx = e.px + (e.x - e.px) * part; e.sy = e.py + (e.y - e.py) * part + e.def.size * 0.4; } // where it shows: only for drawing
   const men = game.troops.filter((t) => t.hp > 0);
@@ -1263,7 +1258,7 @@ function drawEnemy(e) {
 }
 
 function drawMan(t) {
-  const { sheet, cell, foot } = horde[t.type];
+  const { sheet, cell, foot } = horde[t.type === 'footman' ? FOOTMEN[Math.min(game.built[t.slot]?.level ?? 1, 3)] : t.type];
   const { size, speed } = MEN[t.type];
   if (t.type === 'ghost') ctx.globalAlpha = Math.min(0.78, t.left / 3);
   const moving = t.x !== t.px || t.y !== t.py;
@@ -1273,7 +1268,7 @@ function drawMan(t) {
     : FRAMES.walk + (moving ? Math.floor((clock * speed * 0.5) / size + t.hx) % 4 : 0);
   ctx.drawImage(sheet, frame * cell, t.facesLeft ?? true ? cell : 0, cell, cell, t.sx - cell / grain / 2, t.sy - foot / grain, cell / grain, cell / grain);
   ctx.globalAlpha = 1;
-  if (t.hp < t.life && (size > 4 || !t.fleeting)) bar(t.sx, t.sy - size * 4.4 - 1, size > 4 ? 16 : 7, t.hp / t.life); // small skeletons don't last anyway
+  if (t.hp < t.life && (size > 4 || !t.fleeting)) bar(t.sx, t.sy - size * (size > 4 ? 4.9 : 4.4) - 1, size > 4 ? 16 : 7, t.hp / t.life); // small skeletons don't last anyway
 }
 
 const BEAM = { undefined: '255,95,208', prism: '255,150,235', eater: '255,50,95' };
@@ -1282,8 +1277,8 @@ function drawBeams() {
   game.built.forEach((b, i) => {
     if (!b?.on?.length) return;
     const { warm } = armsOf(game, b);
-    const top = SLOTS[i].y - deckHeight(b.kind, b.level) - 2;
-    const [x, y] = b.form === 'eater' ? [SLOTS[i].x, top - 6] : [SLOTS[i].x + Math.cos(b.aim) * 9, top + Math.sin(b.aim) * 5.6];
+    const [dx, dy] = mouth(b.kind, b.form, facesLeft(b, i));
+    const [x, y] = [SLOTS[i].x + dx, SLOTS[i].y + dy];
     for (const { e, heat } of b.on) {
       if (e.hp <= 0) continue;
       const hot = heat / warm; // thicker and whiter the longer it burns
@@ -1332,7 +1327,7 @@ function drawShots() {
     }
     if (s.kind === 'griffin') { drawGriffin(x, ground - 16 - Math.sin(Math.PI * Math.min(1, s.go / s.whole)) * 14, Math.atan2(s.dy, s.dx), ground); continue; }
     const [left, ball, big] = [Math.min(1, s.go / s.whole), s.kind !== 'frost', s.kind === 'mangonel'];
-    const y = ground - left * (s.kind === 'ship' ? 4 : big ? 24 : deckHeight(s.kind, 3)) - Math.sin(Math.PI * left) * Math.min(big ? 60 : 34, s.whole * 0.32); // it flies in an arc from the deck to the ground
+    const y = ground - left * (s.kind === 'ship' ? 4 : big ? 24 : -mouth(s.kind, s.form)[1]) - Math.sin(Math.PI * left) * Math.min(big ? 60 : 34, s.whole * 0.32); // it flies in an arc from the deck to the ground
     ctx.fillStyle = 'rgba(30,14,20,.3)';
     ctx.fill(ellipse(x, ground, 2.6, 2.6 * FLAT));
     if (s.form === 'hellfire') drawPuff('fire', x, y, 5.4);
@@ -1346,12 +1341,14 @@ function drawShots() {
   for (const e of game.enemies) { // on the hook
     if (!(e.haul > 0) || !e.by || e.sx === undefined) continue;
     const [x, y] = [e.sx, e.sy - e.def.size];
+    const i = SLOTS.findIndex((s) => s.x === e.by.x && s.y === e.by.y);
+    const [dx, dy] = game.built[i] ? mouth('hook', game.built[i].form, facesLeft(game.built[i], i)) : [0, -10]; // the tower may be gone by now
     for (const [width, color, dash] of [[2.2, INK, []], [1.2, '#c4ccd8', [1.6, 1.2]]]) {
       ctx.setLineDash(dash);
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
-      ctx.moveTo(e.by.x, e.by.y - deckHeight('hook', 3));
+      ctx.moveTo(e.by.x + dx, e.by.y + dy);
       ctx.lineTo(x, y);
       ctx.stroke();
     }
@@ -1662,7 +1659,7 @@ function draw(dt) {
   if (game.phase === 'build' && !covered) drawRoutes();
   drawWalls(SECTIONS.filter((s) => !sideways(s)));
   drawBooms(true);
-  drawField(dt);
+  drawField();
   drawPeople();
   drawWinds();
   drawBeams();
@@ -1767,17 +1764,21 @@ function tallIcon(size, r, down, paint) {
   }
 }
 function kindIcon(kind, level, form, size = 40) {
-  if (WEAPONS[kind]) return tallIcon(size, 19, 2.5, (g) => towerPicture(g, kind, level, form));
+  if (KINDS[kind].place === 'tower') return tallIcon(size, 16, 6, (g) => newTower(g, kind, level, true, form));
   if (TRAPS[kind]) return icon(size, KINDS[kind].radius + 1.5, (g) => TRAPS[form ?? kind](g, level));
   if (RELICS[kind]) return icon(40, 19, (g) => { g.translate(0, 6); RELICS[kind](g, true); });
   if (BUILDINGS[kind]) return tallIcon(size, 15.5, 4, (g) => BUILDINGS[form ?? kind](g, level));
   return icon(size, 9.4, (g) => { for (const [x, y] of [[-3.8, 5], [0.8, 7.8]]) { g.save(); g.translate(x, y); archer(g, level, form); g.restore(); } });
 }
-function manIcon(type, size) { // a soldier as he stands, cut out of the sheet
+function manIcon(type, size) { // a soldier as he stands, cut out of the sheet and as large as the icon allows
   return icon(size, 12, (g) => {
-    const { sheet, cell, foot } = horde[type];
-    const wide = 24 * Math.min(1.5, 1 / (0.62 + (cell / foot - 1)));
-    g.drawImage(sheet, FRAMES.walk * cell, 0, cell, cell, -wide / 2, 11 - (foot / cell) * wide, wide, wide);
+    const { sheet, cell } = horde[type];
+    const from = FRAMES.walk * cell;
+    const { data } = sheet.getContext('2d').getImageData(from, 0, cell, cell);
+    let [l, r, t, b] = [cell, 0, cell, 0];
+    for (let i = 3, n = 0; i < data.length; i += 4, n += 1) if (data[i] > 90) { const x = n % cell; const y = (n - x) / cell; l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); }
+    const fit = 22 / Math.max(r - l, b - t);
+    g.drawImage(sheet, from + l, t, r - l, b - t, (l - r) / 2 * fit, 11 - (b - t) * fit, (r - l) * fit, (b - t) * fit);
   });
 }
 const wallIcon = (level) => icon(40, 14, (g) => wallSection(g, { a: { x: -20, y: -6 }, b: { x: 20, y: 14 } }, level, false));
@@ -2256,7 +2257,6 @@ function kingdomScreen(then) {
   cover('Your color', [line('Your soldiers, archers, flags and towers wear it. You can choose only once.'), sample, row], [['', () => {
     if (!crown(progress, kingdom)) return;
     saveProgress(progress);
-    dressMen();
     paintAnew();
     land.repaint();
     sound('cleared');

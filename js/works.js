@@ -1,5 +1,6 @@
 // Everything the player builds, in game units. The ground under its middle is 0,0; things stand up from there, towards -y.
 import { KINDS } from './data.js';
+import { archer, scarfOf } from './army.js';
 import { worn } from './kingdom.js';
 import {
   INK, FLAT, hash, darker, lighter, ellipse, shape, rect, spin, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, crystal, flag, pile, rock,
@@ -9,7 +10,6 @@ const WOOD = '#a86f3c';
 const DARKWOOD = '#7a4a2a';
 const IRON = '#7d8496';
 const GOLD = '#ffc233';
-const CREAM = '#f3e6c8';
 const TRIM = ['#b0a496', '#e0893a', GOLD]; // per level
 // Each final form has its own color, so a glance over the town tells them apart.
 const FORM = {
@@ -20,371 +20,14 @@ chains: '#c9d2de', crusher: '#e2543a', slinger: '#ff9a3a',
 };
 const byDepth = (n, turn, draw) => Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2 + turn).sort((a, b) => Math.sin(a) - Math.sin(b)).forEach(draw); // the back ones first
 
-// ---------- towers ----------
-
-const BUILD = { // foot, deck, height and color of the body, per kind
-  bolt: [9.6, 8.4, 10, '#c9ab7c'], cannon: [10.4, 8.6, 7, '#a5663a'], frost: [9.6, 8, 8.5, '#aebfd0'], beam: [9.4, 7.6, 10, '#5d5270'], barracks: [10.4, 9, 6, '#c9b99a'], 
-hook: [9.8, 8.6, 9, '#8f6a45'], 
-};
-const BODY = { // the forms are built of something else
-  storm: '#5f78ad', impaler: '#b9b4bd', quake: '#8f7a62', hellfire: '#6b3a38', blizzard: '#8fc7e4', shatter: '#7d6aa8',
-prism: '#b987b4', eater: '#5e2a44', shields: '#8ea3c4', hunters: '#5b5f7c', crossbow: '#b08a5e', 
-chains: '#6f7686', crusher: '#6b3f3a', slinger: '#a5623a', 
-};
-const FOOT = 2.6; // the body stands a little in front of the middle, so the whole tower covers its spot
-export const deckHeight = (kind, level) => BUILD[kind][2] + Math.min(level, 4) * 1.4 - FOOT;
-/** Weapons that swing round to their target. They are drawn from above and laid flat on the deck; the others stand upright. */
-export const TURNS = new Set(['bolt', 'storm', 'impaler', 'cannon', 'quake', 'hellfire', 'beam', 'prism', 'hook', 'chains', 'crusher', 'slinger']);
-
 function merlons(g, y, r, n, color, h = 2.6) {
   byDepth(n, 0.4, (a) => block(g, Math.cos(a) * r, y + Math.sin(a) * r * FLAT + 0.6, 2.9, h, 1, color));
-}
-
-/** The body of a tower; the weapon goes on its deck. */
-export function towerBase(g, kind, level, form) {
-  if (kind === 'barracks') { barracks(g, level, form); return; }
-  const [foot, top, , plain] = BUILD[kind];
-  const color = BODY[form] ?? plain;
-  const h = deckHeight(kind, level) + FOOT;
-  const deck = FOOT - h;
-  const accent = FORM[form] ?? TRIM[Math.min(level, 3) - 1];
-  shadow(g, 1.6, FOOT + 1, foot + 4.4, (foot + 4.4) * FLAT);
-  DRESS[form]?.(g, level, deck, true);
-  drum(g, 0, FOOT, foot + 1.3, 2, darker(color, 0.12), { stones: 0 });
-  drum(g, 0, FOOT - 1.6, foot, h - 1.6, color, { top, stones: kind === 'cannon' && !form ? 0 : 9, deck: false });
-  if (kind === 'cannon' && !form) for (const u of [-0.7, -0.3, 0.12, 0.52, 0.82]) line(g, [[u * top, deck + 3], [u * foot, FOOT + Math.sqrt(1 - u * u) * foot * FLAT - 2]], 0.35, darker(color, 0.6));
-  if (level > 1) band(g, foot * 0.97, FOOT - 3.6, 1.3, accent);
-  band(g, top * 1.03, deck + 1.6, 1.9, level > 2 ? accent : lighter(color, 0.12)); // the rim of the deck
-  ink(g, ellipse(0, deck, top * 1.06, top * 1.06 * FLAT), lighter(color, 0.3));
-  ink(g, ellipse(0, deck, top * 0.84, top * 0.84 * FLAT), kind === 'frost' ? '#6fb4dc' : kind === 'beam' ? '#3b3148' : form === 'hellfire' ? '#3a1c1c' : '#8a5a34', 0.3);
-  if (kind === 'bolt') for (const u of [-0.5, -0.17, 0.17, 0.5]) line(g, [[u * top, deck - 2.6], [u * top, deck + 2.6]], 0.25, '#5a3620');
-  FRONT[kind](g, level, form, deck, accent);
-  DRESS[form]?.(g, level, deck, false);
-  if (level === 5) for (const s of [-1, 1]) { block(g, s * (foot + 0.4), FOOT + 1.4, 2.6, 3, 1, GOLD); glow(g, s * (foot + 0.4), FOOT - 3.4, 3.4, '255,190,60', 0.8); cel(g, shape([s * (foot + 0.4) - 1, FOOT - 2], [s * (foot + 0.4) - 1.2, FOOT - 4, s * (foot + 0.4), FOOT - 6], [s * (foot + 0.4) + 1.2, FOOT - 4, s * (foot + 0.4) + 1, FOOT - 2]), '#ff9a2a', 0.5, 0.3); }
-}
-// Not a tower at all: a squat gatehouse with a turret at each corner, a wide door and a shield over it.
-function barracks(g, level, form) {
-  const wall = BODY[form] ?? ['#c98f55', '#c9b99a', '#bdb6b4'][level - 1];
-  const roof = { hunters: worn('#26345f'), crossbow: '#d0562c' }[form] ?? worn('#3f74d6'); // each house its own, to tell them apart from afar
-  const gold = level > 2 ? GOLD : level > 1 ? '#e0893a' : '#b0a496';
-  const h = 8 + Math.min(level, 4);
-  const turret = (x, y, tall) => {
-    drum(g, x, y, 3.4, tall, wall, { stones: level > 1 ? 3 : 0 });
-    if (form === 'hunters') cone(g, x, y - tall, 4.4, 6.6, roof);
-    else if (level > 2) cone(g, x, y - tall, 4.2, 5.4, roof);
-    else { g.save(); g.translate(x, 0); merlons(g, y - tall + 0.6, 2.5, 5, lighter(wall, 0.2), 1.8); g.restore(); }
-  };
-  shadow(g, 1.6, 6, 15.4, 6.6);
-  for (const s of [-1, 1]) turret(s * 8.4, -1, h + 2.4);
-  block(g, 0, 7, 18, h, 8, wall, 2);
-  ink(g, rect(-8, -h - 0.4, 16, 5.6, 0.4), darker(wall, 0.3), 0.35); // the yard behind the parapet
-  for (let i = 0; i < 5; i++) block(g, -7.2 + i * 3.6, 7 - h + 0.4, 2.4, 2.2, 1.2, lighter(wall, 0.12));
-  door(g, 0, 7.2, 7.4, 7.6);
-  for (const s of [-1, 1]) turret(s * 9.2, 7.4, h + 1.4);
-  // the arms over the door say who lives here
-  const y = -1.6;
-  if (form === 'hunters') {
-    for (const s of [-1, 1]) { line(g, [[-s * 4.4, y + 3], [s * 4.4, y - 4.6]], 1.9); line(g, [[-s * 4.4, y + 3], [s * 4.4, y - 4.6]], 1, '#f4f0e4'); }
-    cel(g, shape([-2.6, y - 2.6], [-2.4, y - 5, 0, y - 5], [2.4, y - 5, 2.6, y - 2.6], [1.4, y + 0.6], [-1.4, y + 0.6]), '#e2574a', 0.5, 0.4); // a devil's head, taken
-    for (const s of [-1, 1]) { ink(g, shape([s * 1.6, y - 4.2], [s * 4, y - 5, s * 3.8, y - 7.6], [s * 2.4, y - 6, s * 0.6, y - 5]), CREAM, 0.3); ink(g, shape([s * 0.4, y - 2], [s * 1.9, y - 2.8], [s * 1.5, y - 1.5]), INK, 0); }
-  } else if (form !== 'crossbow') {
-    const k = form === 'shields' ? 1.45 : 1;
-    if (level > 1) for (const s of [-1, 1]) { line(g, [[-s * 4.6, y + 2.6], [s * 4.6, y - 4.4]], 1.7); line(g, [[-s * 4.6, y + 2.6], [s * 4.6, y - 4.4]], 0.8, '#eef2f8'); }
-    ink(g, shape([-3 * k, y - 4 * k], [0, y - 4.8 * k], [3 * k, y - 4 * k], [2.9 * k, y - 0.6 * k, 0, y + 2.6 * k], [-2.9 * k, y - 0.6 * k, -3 * k, y - 4 * k]), gold, 0.5);
-    ink(g, shape([-2 * k, y - 3.2 * k], [0, y - 3.8 * k], [2 * k, y - 3.2 * k], [2 * k, y - 0.8 * k, 0, y + 1.4 * k], [-2 * k, y - 0.8 * k, -2 * k, y - 3.2 * k]), roof, 0.25);
-    g.fillStyle = '#eef2f8'; // a tower, as on the shields of the soldiers
-    g.fill(shape(...[[-1, 0.3], [-0.7, -1.3], [-1.2, -1.6], [-1.2, -2.9], [-0.6, -2.9], [-0.6, -2.3], [-0.3, -2.3], [-0.3, -2.9], [0.3, -2.9], [0.3, -2.3], [0.6, -2.3], [0.6, -2.9], [1.2, -2.9], [1.2, -1.6], [0.7, -1.3], [1, 0.3]].map(([a, b]) => [a * k, y + b * k])));
-  }
-  if (form === 'crossbow') { // a crossbow as wide as the gate instead of the shield
-    const b = -4.4;
-    line(g, [[0, b + 6.4], [0, b - 6]], 2.6); line(g, [[0, b + 6.4], [0, b - 6]], 1.4, WOOD);
-    for (const [w, c] of [[2.6, INK], [1.4, '#e3e8f0']]) line(g, [[-8, b + 1], [-5.4, b - 2.6], [0, b - 4], [5.4, b - 2.6], [8, b + 1]], w, c);
-    line(g, [[-8, b + 1], [0, b + 4], [8, b + 1]], 0.5, '#fff6e0');
-    for (const s of [-1, 1]) cel(g, rect(s * 5.6 - 1.5, 1.4, 3, 6, 0.6), roof, 0.6);
-  }
-  if (form === 'shields') for (const s of [-1, 1]) { ink(g, shape([s * 5.2, 0.6], [s * 7.4, 0.6], [s * 7.4, 6], [s * 6.3, 7.4], [s * 5.2, 6]), FORM.shields, 0.4); ink(g, shape([s * 5.7, 1.4], [s * 6.9, 1.4], [s * 6.9, 5.6], [s * 6.3, 6.4], [s * 5.7, 5.6]), roof, 0); }
-  if (level > 1 && level < 4) flag(g, -9.2, 7.4 - h - 1.4 - (level > 2 ? 5 : 0), 6.6, roof, -4.6);
-  if (level === 5) for (const s of [-1, 1]) { flag(g, s * 8.4, -1 - h - 2.4 - (form === 'hunters' ? 5.4 : 4.6), 5, GOLD, s * 4.6); brazier(g, s * 14.4, 10.4); }
-}
-function brazier(g, x, y) { // an iron bowl of coals on three legs
-  for (const u of [-1, 1, 0]) { line(g, [[x + u * 0.6, y - 4], [x + u * 1.9, y]], 1.3); line(g, [[x + u * 0.6, y - 4], [x + u * 1.9, y]], 0.5, IRON); }
-  flame(g, x, y - 5, 0.95);
-  cel(g, shape([x - 2.6, y - 5.4], [x + 2.6, y - 5.4], [x + 2, y - 2.8, x, y - 2.8], [x - 2, y - 2.8, x - 2.6, y - 5.4]), IRON, 0.6, 0.4);
-}
-function band(g, r, y, h, color) { // a hoop around a round tower
-  const p = new Path2D();
-  p.ellipse(0, y, r, r * FLAT, 0, 0, Math.PI);
-  p.ellipse(0, y - h, r, r * FLAT, 0, Math.PI, 0, true);
-  p.closePath();
-  cel(g, p, color, r * 0.24, 0.35);
-}
-
-// What makes each kind plain to see from the front.
-const FRONT = {
-  bolt(g, level, form, deck, accent) {
-    door(g, 0, FOOT + 3.6, 4, 5.2);
-    if (level > 1) merlons(g, deck, 8.2, 8, form ? lighter(BODY[form], 0.15) : level === 2 ? '#d8bd90' : '#e2cba4');
-    for (const s of [-1, 1]) hole(g, s * 5.6, FOOT - 1.6, 1.4, 3.2, '#3a2228');
-    if (level > 2) for (const s of [-1, 1]) flag(g, s * 7.8, deck - 0.6, 7.4, accent, s * 4.6);
-  },
-  cannon(g, level, form, deck, accent) {
-    if (form === 'quake') return;
-    for (const s of [-1, 1]) cel(g, shape([s * 4.6, FOOT + 4.6], [s * 6, deck + 6], [s * 9, deck + 7], [s * 11.4, FOOT + 3]), level > 2 ? accent : '#b9ab98', 0.9); // braces
-    ink(g, ellipse(0, FOOT - 0.4, 2.5, 2.4), '#2a1c20', 0.6);
-    glow(g, 0, FOOT - 0.2, 3, '255,130,40', 0.9);
-    ink(g, ellipse(0, FOOT + 0.3, 1.2, 1.1), '#ffd35a', 0.3, '#c8441a');
-  },
-  frost(g, level, form, deck, accent) {
-    const ice = form === 'shatter' ? '#c79bf0' : '#58c4f2';
-    ink(g, shape([0, FOOT - 5.6], [2, FOOT - 2.4], [0, FOOT + 2.2], [-2, FOOT - 2.4]), ice, 0.5);
-    g.fillStyle = '#e8fbff';
-    g.fill(shape([0, FOOT - 5.2], [-1.6, FOOT - 2.4], [0, FOOT - 1.6]));
-    for (const s of [-1, 1]) hole(g, s * 5.4, FOOT - 0.6, 1.7, 4.4, ice);
-    byDepth(3 + Math.min(level, 3), 0.52, (a) => crystal(g, Math.cos(a) * 8, deck + Math.sin(a) * 3.6 + 0.8, 2.6, 4.2 + level * 0.5, ice, Math.cos(a) * 0.4));
-  },
-  hook(g, level, form, deck, accent) { // crossed timbers and a coil of chain
-    for (const s of [-1, 1]) { line(g, [[s * 7.4, FOOT + 3], [-s * 6.2, deck + 4]], 2.4); line(g, [[s * 7.4, FOOT + 3], [-s * 6.2, deck + 4]], 1.3, form ? lighter(BODY[form], 0.2) : '#c9935a'); }
-    for (const r of [3.6, 2.2]) { const p = ellipse(0, FOOT - 1.4, r); for (const [w, c] of [[2, INK], [1.1, form ? accent : IRON]]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(p); } }
-    if (level > 1) for (const s of [-1, 1]) block(g, s * 9.2, FOOT + 5, 3.4, 3.8, 1.4, form ? BODY[form] : WOOD);
-  },
-  beam(g, level, form, deck, accent) {
-    const light = form === 'eater' ? '#ff5a7c' : '#ff7fe0';
-    ink(g, shape([-1.8, FOOT + 2.6], [-1.8, FOOT - 3], [0, FOOT - 5.4], [1.8, FOOT - 3], [1.8, FOOT + 2.6]), light, 0.7);
-    ink(g, shape([-0.6, FOOT + 1.4], [-0.6, FOOT - 2.4], [0, FOOT - 3.4], [0.6, FOOT - 2.4], [0.6, FOOT + 1.4]), '#fff0fb', 0);
-    byDepth(4, Math.PI / 4, (a) => { // prongs that lean in over the deck
-      const [x, y] = [Math.cos(a) * 8.6, deck + Math.sin(a) * 4 + 2];
-      const s = Math.sign(x);
-      cel(g, shape([x - 1.9, y + 2], [x - 0.8 + s, y - 4, x - s * 2.6, y - 7 - level * 0.6], [x + 1.4 + s, y - 4, x + 1.9, y + 2]), form ? BODY[form] : '#6d6184', 0.7);
-      if (level > 1) ink(g, ellipse(x + s * 0.2, y - 0.4, 0.9, 1.1), light, 0.3);
-    });
-  },
-};
-
-// What each form adds around the body: first behind it, then in front.
-const DRESS = {
-  storm(g, level, deck, behind) { // racks of spare bolts
-    if (behind) return;
-    for (const s of [-1, 1]) for (let i = 0; i < (level === 5 ? 4 : 3); i++) {
-      const [x, y] = [s * (8.4 + i * 1.5), FOOT + 3.4 - i];
-      line(g, [[x, y], [x + s * 1.6, y - 9]], 1.4);
-      line(g, [[x, y], [x + s * 1.6, y - 9]], 0.6, '#d8b07a');
-      ink(g, shape([x + s * 1.6 - 1.1, y - 8.6], [x + s * 1.9, y - 12], [x + s * 1.6 + 1.1, y - 8.6]), FORM.storm, 0.35);
-    }
-  },
-  impaler(g, level, deck, behind) { // tusks as tall as the tower
-    for (const [s, x] of behind ? [[-1, 7], [1, 7]] : [[-1, 9.4], [1, 9.4]]) {
-      const y = behind ? -1 : FOOT + 3.6;
-      cel(g, shape([s * (x - 2), y], [s * (x + 6.4), y - 3, s * (x + 2.6), y - 13 - level * 0.4], [s * (x + 3), y - 5, s * (x + 1.6), y]), level === 5 ? '#ffe08a' : '#f6f0e2', 0.8);
-    }
-  },
-  quake(g, level, deck, behind) { // a square block of a tower with iron corners
-    if (behind) return;
-    block(g, 0, FOOT + 5, 21, -deck + FOOT + 2, 8.6, BODY.quake, 2);
-    for (const s of [-1, 1]) for (const y of [FOOT + 5, deck + 5.4]) { const u = y > 4 ? -1 : 1; ink(g, shape([s * 10.5, y], [s * 5.6, y], [s * 10.5, y + u * 4.6]), level === 5 ? GOLD : IRON, 0.4); ink(g, ellipse(s * 9.3, y + u * 1.2, 0.5), INK, 0); }
-    for (const [a, b] of [[[-3.4, deck + 5], [-0.6, 0]], [[-0.6, 0], [-2.4, 3]], [[-0.6, 0], [2.6, 2]], [[2.6, 2], [2, 6]]]) line(g, [a, b], 0.6, '#4a3528'); // cracked by its own cannon
-    ink(g, ellipse(0, deck, 8, 8 * FLAT), '#5f4a3a', 0.4);
-  },
-  hellfire(g, level, deck, behind) {
-    if (behind) { glow(g, 0, FOOT, 17, '255,96,24', 0.75); return; }
-    for (const u of [-6.2, 0, 6.2]) hole(g, u, FOOT + (u ? 0 : 1.6), 2.2, 5, '#ffa62e');
-    for (const s of [-1, 1]) flame(g, s * 9, deck + 1.4, level === 5 ? 1.5 : 1.15);
-  },
-  blizzard(g, level, deck, behind) {
-    const n = level === 5 ? 5 : 4;
-    for (let i = 0; i < n; i++) {
-      const u = (i / (n - 1)) * 2 - 1;
-      if (behind) crystal(g, u * 8, -2, 4, 17 - Math.abs(u) * 3, FORM.blizzard, u * 0.4);
-      else crystal(g, u * 11, FOOT + 3 + (1 - Math.abs(u)) * 3, 3.6, 5.5 + Math.abs(u) * 5, FORM.blizzard, u * 0.42);
-    }
-  },
-  shatter(g, level, deck, behind) {
-    for (const [x, h, a] of level === 5 ? [[-10, 12, -0.5], [10, 12, 0.5], [-6.6, 7, -0.25], [6.6, 7, 0.25]] : [[-10, 9.6, -0.5], [10, 9.6, 0.5]]) if (!behind) crystal(g, x, FOOT + 4, 4, h, FORM.shatter, a);
-  },
-  prism(g, level, deck, behind) {
-    for (const s of [-1, 1]) if (behind) crystal(g, s * 7, 0, 5, 20, FORM.prism, s * 0.3); else if (level === 5) crystal(g, s * 10, FOOT + 4, 4, 10, '#8ad8ff', s * 0.45);
-  },
-  crusher(g, level, deck, behind) {
-    if (behind) return;
-    for (const s of [-1, 1]) cel(g, shape([s * 7.4, FOOT + 5], [s * 14, FOOT + 2, s * 12, FOOT - 7], [s * 10.6, FOOT - 1, s * 7, FOOT + 1]), level === 5 ? GOLD : IRON, 0.8);
-  },
-  slinger(g, level, deck, behind) { // devils waiting for their turn, in a cage
-    if (behind) return;
-    for (const s of level === 5 ? [-1, 1] : [1]) {
-      cel(g, rect(s * 10 - 3.2, FOOT - 1.6, 6.4, 7.6, 1), '#c8352c', 0.8);
-      for (const e of [-1, 1]) { ink(g, shape([s * 10 + e * 0.5, FOOT + 1], [s * 10 + e * 1.8, FOOT + 0.2], [s * 10 + e * 1.6, FOOT + 1.6]), '#ffe9b0', 0); ink(g, shape([s * 10 + e, FOOT - 1], [s * 10 + e * 2.6, FOOT - 3.6], [s * 10 + e * 2.4, FOOT - 0.4]), '#ffe9b0', 0.3); }
-      for (const x of [-3.2, -1, 1, 3.2]) line(g, [[s * 10 + x, FOOT - 2], [s * 10 + x, FOOT + 6.2]], 1.2), line(g, [[s * 10 + x, FOOT - 2], [s * 10 + x, FOOT + 6.2]], 0.55, '#c4ccd8');
-      cel(g, rect(s * 10 - 4, FOOT - 3, 8, 1.6, 0.5), IRON, 0.4); cel(g, rect(s * 10 - 4, FOOT + 5.4, 8, 1.6, 0.5), IRON, 0.4);
-    }
-  },
-  eater(g, level, deck, behind) { // claws that close over the deck
-    if (behind) { glow(g, 0, -4, 17, '255,40,90', 0.5); return; }
-    for (const s of [-1, 1]) for (const [x, y] of [[10.4, FOOT + 4.4], [6.4, FOOT + 6]].slice(0, level === 5 ? 2 : 1)) cel(g, shape([s * (x - 2.4), y], [s * (x + 5), y - 4, s * (x - 0.4), y - 12], [s * (x + 1.4), y - 5, s * (x + 1), y]), level === 5 ? '#ff5a7c' : '#a8315a', 0.8);
-  },
-};
-
-function links(g, from, to, color = '#c4ccd8') { // a chain lying along the arm
-  for (let x = from, i = 0; x < to; x += 1.9, i++) { const p = i % 2 ? rect(x, -0.4, 2.2, 0.8, 0.4) : ellipse(x + 1.1, 0, 1.3, 0.95); for (const [w, c] of [[1.1, INK], [0.5, color]]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(p); } }
-}
-function claw(g, x, r, color) { // an iron hook, from above
-  for (const s of [-1, 1]) cel(g, shape([x, s * -0.5], [x + r * 1.5, s * r * 0.1, x + r * 1.1, s * r * 1.15], [x + r * 0.7, s * r * 1.7, x - r * 0.25, s * r * 1.45], [x + r * 0.3, s * r * 1.15], [x + r * 0.75, s * r * 0.8, x + r * 0.35, s * r * 0.45], [x, s * r * 0.35]), color, 0.45, 0.6);
-  cel(g, ellipse(x + r * 0.1, 0, r * 0.42), color, 0.4, 0.5);
 }
 function flame(g, x, y, k = 1) {
   glow(g, x, y - 2 * k, 5 * k, '255,120,30', 0.8);
   ink(g, shape([x - 1.7 * k, y], [x - 2.6 * k, y - 2.4 * k, x - 0.9 * k, y - 3.6 * k], [x - 0.6 * k, y - 2.8 * k], [x + 0.2 * k, y - 5.8 * k], [x + 0.8 * k, y - 3.4 * k], [x + 2.8 * k, y - 2.2 * k, x + 1.7 * k, y]), '#ff7a1e', 0.4, '#8a2410');
   g.fillStyle = '#ffe27a';
   g.fill(shape([x - 0.9 * k, y], [x - 1.2 * k, y - 1.6 * k, x + 0.1 * k, y - 3.2 * k], [x + 1.4 * k, y - 1.6 * k, x + 0.9 * k, y]));
-}
-
-function bow(g, x, span, color, width = 1.5) {
-  g.lineCap = 'round';
-  const p = new Path2D(`M${x - 3.6} ${-span}Q${x + 1.6} ${-span * 0.55} ${x} 0Q${x + 1.6} ${span * 0.55} ${x - 3.6} ${span}`);
-  for (const [w, c] of [[width + 1.3, INK], [width, color]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }
-  g.lineCap = 'butt';
-  line(g, [[x - 3.6, -span], [-4.4, 0], [x - 3.6, span]], 0.45, CREAM);
-}
-function barrel(g, from, to, r, color, bands = []) { // lying down, muzzle to the right
-  cel(g, shape([from + 1, -r], [to, -r * 0.86], [to, r * 0.86], [from + 1, r], [from - r * 0.7, 0, from + 1, -r]), color, r * 0.5, 0.5);
-  g.fillStyle = lighter(color, 0.7);
-  g.fill(rect(from + 1.4, -r * 0.62, to - from - 2.6, r * 0.24, 0.3));
-  for (const [x, c] of bands) cel(g, rect(x, -r * 1.12, 1.7, r * 2.24, 0.4), c, 0.4, 0.35);
-}
-const wheels = (g, y, w = 7) => { for (const s of [-1, 1]) cel(g, rect(-w / 2 - 1, s * y - 1, w, 2, 0.8), DARKWOOD, 0.4, 0.45); };
-
-export const WEAPONS = {
-  crossbow() {},
-  hook(g, level) {
-    cel(g, rect(-8, -2.6, 6.6, 5.2, 1), '#6a4a34', 0.7); // the winch
-    for (const s of [-1, 1]) cel(g, rect(-6.6, s * 3.3 - 0.8, 4, 1.6, 0.6), TRIM[level - 1], 0.35);
-    cel(g, rect(-2, -1.7, 11 + level, 3.4, 0.8), WOOD, 0.7);
-    links(g, -1, 8 + level);
-    claw(g, 7.6 + level, 4 + level * 0.4, ['#aeb6c4', '#e0a05a', GOLD][level - 1]);
-  },
-  chains(g, level) {
-    cel(g, ellipse(-3.4, 0, 4.6), '#565c6c', 1);
-    const n = level === 5 ? 5 : 3;
-    for (let i = 0; i < n; i++) { g.save(); g.rotate((i - (n - 1) / 2) * (level === 5 ? 0.36 : 0.5)); cel(g, rect(-1, -1.1, 9, 2.2, 0.6), '#7b6a5c', 0.4); links(g, 0, 8); claw(g, 8.6, level === 5 ? 2.3 : 3, level === 5 ? GOLD : FORM.chains); g.restore(); }
-    cel(g, ellipse(-3.4, 0, 2), FORM.chains, 0.5);
-  },
-  crusher(g, level) {
-    cel(g, rect(-9, -3.4, 8, 6.8, 1.2), '#4a3338', 0.9);
-    cel(g, rect(-2, -2.3, 9, 4.6, 0.8), IRON, 0.8);
-    links(g, -2, 6);
-    claw(g, 5, 6.6, level === 5 ? GOLD : FORM.crusher);
-    ink(g, ellipse(6, 0, 1.8), '#ffe27a', 0.5);
-  },
-  slinger(g, level) { // a long arm with a basket, and somebody in it
-    cel(g, rect(-9.4, -3, 5.4, 6, 1), '#6a6470', 0.8); // the weight
-    cel(g, rect(-5, -1.5, 14, 3, 0.8), level === 5 ? '#d99a4a' : WOOD, 0.6);
-    cel(g, ellipse(10.4, 0, 5), DARKWOOD, 0.9);
-    ink(g, ellipse(10.4, 0, 3.7), '#3a2228', 0.3);
-    cel(g, ellipse(10.4, 0, 2.7), '#ff4a34', 0.7);
-    for (const s of [-1, 1]) ink(g, shape([10, s * 1.6], [9.4, s * 4.2], [11.4, s * 2]), '#ffe9b0', 0.35);
-    for (const s of [-1, 1]) line(g, [[-1, s * 1.4], [-3, s * 4.8]], 1.2);
-  },
-  bolt(g, level) {
-    cel(g, rect(-6.6, -1.5, 13, 3, 0.8), WOOD, 0.6);
-    bow(g, 5, 6.4 + level * 0.9, ['#9aa3b5', '#e0893a', GOLD][level - 1]);
-    for (let i = 0; i < level; i++) { const y = (i - (level - 1) / 2) * 1.5; line(g, [[-3.4, y], [6, y]], 0.6, CREAM); ink(g, shape([6, y - 1.2], [10, y], [6, y + 1.2]), '#f2f0ea', 0.4); }
-  },
-  storm(g, level) {
-    ink(g, ellipse(0, 0, 4), DARKWOOD);
-    const n = level === 5 ? 5 : 3;
-    const wide = (n - 1) * 0.17 + 0.3;
-    const p = new Path2D();
-    p.arc(0, 0, 8, -wide, wide);
-    for (const [w, c] of [[3.4, INK], [2.1, FORM.storm]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }
-    for (let i = 0; i < n; i++) {
-      g.save();
-      g.rotate((i - (n - 1) / 2) * 0.34);
-      ink(g, rect(0, -0.5, 10.4, 1), '#d8b07a', 0.4);
-      ink(g, shape([9.8, -1.5], [13.8, 0], [9.8, 1.5]), '#fff3c8', 0.4);
-      g.restore();
-    }
-    cel(g, ellipse(0, 0, 2), FORM.storm, 0.5);
-  },
-  impaler(g, level) {
-    cel(g, rect(-10, -2.1, 18, 4.2, 1), DARKWOOD, 0.8);
-    bow(g, 7, level === 5 ? 12.4 : 11, FORM.impaler, 2.1);
-    ink(g, rect(-6, -0.75, 17, 1.5), '#e2bb84', 0.4);
-    ink(g, shape([10, -2.5], [17, 0], [10, 2.5], [11.4, 0]), level === 5 ? '#ff5a45' : '#ffffff', 0.5);
-  },
-  cannon(g, level) {
-    wheels(g, 3.7);
-    barrel(g, -4.4, 9 + level, 2.6 + level * 0.15, ['#7f8799', '#a08272', '#6c6484'][level - 1], [[-1.6, TRIM[level - 1]], [7 + level, TRIM[level - 1]]]);
-  },
-  quake(g, level) {
-    wheels(g, 5.4, 9);
-    barrel(g, -6, 9.4, 4.8, '#8a7a78', [[-2, FORM.quake], [2.4, FORM.quake], [8, level === 5 ? GOLD : FORM.quake]]);
-    ink(g, ellipse(9.9, 0, 1, 3.7), '#1a0e12', 0.3);
-  },
-  hellfire(g, level) {
-    for (const s of [-1, 1]) {
-      g.save();
-      g.translate(0, s * 2.9);
-      barrel(g, -4.6, 8.8, 2.3, '#9a4334', level === 5 ? [[-1, GOLD], [3, GOLD]] : [[1, '#d9702e']]);
-      ink(g, ellipse(9, 0, 1.6, 2), '#ffb63a', 0.4, '#8a2410');
-      ink(g, ellipse(9.2, 0, 0.7, 1), '#fff3c0', 0);
-      g.restore();
-    }
-  },
-  beam(g, level) {
-    cel(g, rect(-6.6, -2.4, 6, 4.8, 1), '#6a5a7c', 0.7);
-    for (const s of [-1, 1]) ink(g, shape([-2.4, s * 1.8], [2, s * 5.4], [9.4, s * 4], [9.4, s * 2.6], [2.6, s * 3.4]), TRIM[level - 1], 0.45);
-    glow(g, 3, 0, 8, '255,95,208', 0.7);
-    const r = 2.9 + level * 0.3;
-    ink(g, shape([3 - r, 0], [3, -r], [3 + r * 1.5, 0], [3, r]), '#f25cc4', 0.5, '#6a1652');
-    g.fillStyle = '#ffe3f8';
-    g.fill(shape([3 - r, 0], [3, -r], [3 + r * 1.5, 0]));
-  },
-  prism(g, level) {
-    glow(g, 0, 0, 10, '255,170,235', 0.7);
-    const rays = level === 5 ? ['#b04ae0', '#ff6ac8', '#fff0fb', '#ff6ac8', '#b04ae0'] : ['#ff6ac8', '#fff0fb', '#b04ae0'];
-    rays.forEach((c, i) => { const y = (i - (rays.length - 1) / 2) * (level === 5 ? 2.6 : 3.6); ink(g, shape([3, y * 0.3 - 0.4], [13.6, y - 1], [13.6, y + 1], [3, y * 0.3 + 0.4]), c, 0.3); });
-    ink(g, shape([-6.4, -6.4], [7, 0], [-6.4, 6.4]), '#f29ede', 0.6, '#6a1652');
-    g.fillStyle = '#fff2fb';
-    g.fill(shape([-6, -5.8], [6, 0], [-2.4, 0]));
-    g.fillStyle = '#c04c9c';
-    g.fill(shape([-6, 5.8], [6, 0], [-2.4, 0]));
-  },
-  barracks() {},
-  shields() {},
-  hunters() {},
-  frost(g, level) {
-    glow(g, 0, -5, 10, '150,225,255', 0.7);
-    for (const [x, h, a] of [[-2.6, 6, -0.45], [2.6, 6, 0.45]]) crystal(g, x, 1, 3.2, h + level, '#58c4f2', a);
-    crystal(g, 0, 1.4, 4.6 + level * 0.3, 9 + level * 1.6, '#7fd6f8');
-  },
-  blizzard(g, level) { // a wave of ice, frozen as it broke: every spike leans the way the wind blew
-    glow(g, 2, -8, 12, '210,245,255', 0.7);
-    const k = level === 5 ? 1.16 : 1;
-    for (const [x, y, w, h, a, color] of [[5, 0.4, 4, 11.6, 0.98, '#6fc6ee'], [-2.6, 0, 4.6, 11, 0.16, '#6fc6ee'], [3, 0.6, 5, 16.4, 0.66, '#a5e8ff'], [0, 1, 6, 19, 0.36, '#d6f5ff'],
-      [-5, 1.8, 3.6, 7.4, 0.1, '#a5e8ff'], [4.4, 2.2, 3.8, 9, 0.84, '#d6f5ff'], [-1.8, 2.6, 4, 8.4, 0.3, '#8fdcf8'], [1.8, 3, 3.4, 6.4, 0.6, '#d6f5ff']]) crystal(g, x, y, w * k, h * k, color, a);
-  },
-  shatter(g, level) {
-    glow(g, 0, -6, 11, '199,155,240', 0.7);
-    crystal(g, 0, 1.6, level === 5 ? 8.6 : 7.4, level === 5 ? 17 : 14, FORM.shatter);
-    line(g, [[-1, -9], [1, -6], [-0.6, -4], [0.8, -1.6]], 0.45, '#4a2a7a'); // ready to break
-    if (level === 5) for (const s of [-1, 1]) crystal(g, s * 6.4, -7 - s, 2.4, 5, '#e6c8ff', s * 0.3);
-  },
-  eater(g, level) { // an eye that never lets go
-    glow(g, 0, -6, 12, '255,40,90', 0.6);
-    const eye = (k) => shape([-8.4 * k, -6], [0, -6 - 9.6 * k, 8.4 * k, -6], [0, -6 + 9.6 * k, -8.4 * k, -6]);
-    cel(g, eye(1), level === 5 ? GOLD : '#a8315a', 1, 0.6);
-    ink(g, eye(0.76), '#fff0e6', 0.4);
-    ink(g, ellipse(0, -6, 3.1), FORM.eater, 0.4);
-    ink(g, ellipse(0, -6, 1, 2.5), '#1c060e', 0);
-    ink(g, ellipse(-1.1, -7.3, 0.8), '#ffffff', 0);
-  },
-};
-
-/** A whole tower, for the menus. */
-export function towerPicture(g, kind, level, form) {
-  g.translate(0, 5);
-  towerBase(g, kind, level, form);
-  g.translate(0, -deckHeight(kind, level) - 2);
-  if (TURNS.has(form ?? kind)) { g.scale(0.92, 0.6); g.rotate(-0.4); }
-  WEAPONS[form ?? kind](g, level);
 }
 
 // ---------- the wall ----------
@@ -492,10 +135,7 @@ export function bannerAt(s) {
   const aside = Math.abs(s.b.x - s.a.x) > Math.abs(s.b.y - s.a.y) ? 1.6 : 9; // on the town side where the wall runs down, so that it doesn't look like the flag of the tower behind it
   return { x: x - (outward(s)[0] > 0.1 ? aside : -aside), y };
 }
-// The archers wear the color of the kingdom; their scarf and the hem of their banner tell the level or the form.
 const cloak = () => worn('#3f7fd8');
-const SCARVES = ['#f3e6c8', '#2fae8a', '#e8a92e'];
-const scarfOf = (level, form) => ({ marksmen: '#9a5fd0', torch: '#f0702a' }[form] ?? SCARVES[level - 1]);
 /** The banner of the archers, hung from a crossbar. A wall without one has nobody on it. */
 export function banner(g, x, y, level, form) {
   const color = cloak();
@@ -506,32 +146,6 @@ export function banner(g, x, y, level, form) {
   line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 1.6); line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 0.7, GOLD);
   line(g, [[x, y - 9], [x, y - 14]], 1, '#fff6dc'); ink(g, shape([x - 1.8, y - 12.6], [x, y - 15.4], [x + 1.8, y - 12.6]), '#fff6dc', 0.2, darker(color, 0.5)); // an arrow
 }
-/** An archer of the town, standing on 0,0 and looking right: a steel helmet with a long tail, a quilted coat in the color of the kingdom, a scarf in the color of his level and a bow taller than he is. */
-export function archer(g, level, form) {
-  const [color, scarf] = [cloak(), scarfOf(level, form)];
-  const arm = (points, c) => { line(g, points, 2.2); line(g, points, 1.4, c); };
-  for (const x of [-1, 0.9]) ink(g, shape([x - 0.65, -2], [x + 0.65, -2], [x + 0.6, -0.5], [x + 1.1, 0], [x - 0.65, 0]), '#3d4658', 0.4);
-  ink(g, shape([-2.6, -3.6], [-1.6, -3.9], [-2.8, 0.2], [-4, -0.2]), '#8a5a34', 0.4); // the quiver at his belt
-  for (const x of [-2.6, -1.8]) ink(g, shape([x, -3.6], [x + 0.2, -5.2], [x + 1.1, -5], [x + 0.8, -3.6]), CREAM, 0.28);
-  cel(g, shape([-1.7, -5.6], [1.5, -5.6], [2, -1.2], [-2.1, -1.2]), color, 0.5, 0.42);
-  for (const x of [-0.7, 0.6]) line(g, [[x, -5], [x + 0.1, -1.6]], 0.3, darker(color, 0.45));
-  line(g, [[-1.9, -2.8], [1.7, -2.8]], 0.75, '#5a3520');
-  arm([[0.9, -5], [3.7, -5.4]], '#dfe6f0');
-  const [x, y, h] = [4, -5.4, 6.2]; // the bow, drawn
-  line(g, [[x - 1.5, y - h], [-0.4, y], [x - 1.5, y + h]], 0.28, CREAM);
-  ink(g, shape([x - 1.7, y - h - 0.2], [x + 0.2, y - h * 0.72, x + 0.65, y], [x + 0.2, y + h * 0.72, x - 1.7, y + h + 0.2], [x - 0.5, y + h * 0.65, x - 0.2, y], [x - 0.5, y - h * 0.65, x - 1.7, y - h - 0.2]), form ? GOLD : '#b9773a', 0.42);
-  line(g, [[-0.4, y], [x + 1.4, y]], 1); line(g, [[-0.4, y], [x + 1.4, y]], 0.45, form === 'torch' ? '#ffd35a' : CREAM);
-  if (form === 'torch') ink(g, shape([x + 1, y + 0.9], [x + 0.3, y - 0.4, x + 1.4, y - 1.6], [x + 1.8, y - 0.9], [x + 3.6, y - 0.2], [x + 2.3, y + 1.1, x + 1, y + 0.9]), '#ffb02e', 0.4, '#a8320f');
-  else ink(g, shape([x + 1.1, y - 0.65], [x + 2.6, y], [x + 1.1, y + 0.65]), '#dfe6f0', 0.35);
-  ink(g, shape([-1.2, -5.4], [-1.3, -8], [1.7, -8], [1.7, -6], [0.6, -5]), '#ffd9ae', 0.42);
-  ink(g, shape([-1.6, -5.2], [-0.8, -6.2], [1.6, -5.8], [1.7, -4.8], [0, -4.3]), scarf, 0.4);
-  cel(g, shape([-1.4, -10], [0.2, -11], [1.7, -9.8], [2.5, -7.7], [0.7, -7.5], [-0.8, -7.4], [-1.8, -6.4], [-4.4, -5.9], [-2.4, -7.6]), '#dfe6f0', 0.5, 0.42);
-  line(g, [[-0.7, -10.5], [-1.5, -8]], 0.7, scarf);
-  g.fillStyle = INK; g.fill(ellipse(1.2, -6.85, 0.3, 0.42));
-  arm([[-1.1, -5], [-2.9, -4.7], [-0.5, y]], color);
-  ink(g, ellipse(-0.4, y, 0.55), '#ffd9ae', 0.3);
-}
-
 /** Iron points along the outer face of a section, once the masons have put them there. */
 export function thorns(g, s) {
   const [nx, ny] = outward(s);

@@ -6,7 +6,7 @@
 // - One oversized feature per role, readable as a black blob: fork and horns, jaws, pincers, a hump on fists, a streaming cloak, goat horns and wings.
 // - Mains differ in lightness, not only in hue, for color-blind players.
 import { ENEMIES, MEN } from './data.js';
-import { MEN_COLORS, MEN_REACH, paintMen } from './men.js';
+import { ARMY } from './army.js';
 import { FIEND_COLORS, FIEND_REACH, paintFiends } from './fiends.js';
 import { INK, ellipse, shape } from './paint.js';
 
@@ -16,7 +16,6 @@ const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1, boss:
 /** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii. */
 export const STANCE = {
   hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], furnace: [0.1, 1.8], archfiend: [0.2, 1.9],
-  knight: [0, 1.7],
 };
 export const PLAIN = [0, 1.25]; // everyone else
 const GROUND = 0.6; // how far above the lower edge of its frame it stands
@@ -314,14 +313,7 @@ const DEAD = {
   ],
 };
 
-// Your own soldiers are drawn the same way.
-const WALKERS = { ...ENEMIES, ...MEN };
-const men = paintMen({ strip });
-Object.assign(BODY, men.body);
-Object.assign(DEAD, men.dead);
-Object.assign(COLORS, MEN_COLORS);
-Object.assign(REACH, MEN_REACH);
-// So are the enemies with tricks of their own.
+// The enemies with tricks of their own are drawn the same way.
 const fiends = paintFiends({ strip, arm, leg, fang, held, placed, moved, turned, spot });
 Object.assign(BODY, fiends.body);
 Object.assign(DEAD, fiends.dead);
@@ -346,7 +338,7 @@ function draw(g, type, frame) {
   g.fill(ellipse(mid, -0.04, wide, 0.36));
   g.lineJoin = 'round';
   g.strokeStyle = INK;
-  const { size } = WALKERS[type];
+  const { size } = ENEMIES[type];
   const pen = (1.12 * (size / 2.3) ** 0.4) / size; // big ones get a thicker line than small ones, but not by as much as they are bigger
   const parts = dead ? DEAD[type]() : BODY[type](POSES[frame]);
   g.lineWidth = pen;
@@ -366,6 +358,23 @@ function draw(g, type, frame) {
     for (const [front, c, bold = 1] of parts.slice(i + 1)) if (bold && c !== ACCENT) g.stroke(front);
     g.restore();
   });
+}
+
+// Your own side is painted, see js/army.js. How far each reaches from the middle of its frame, in game units, and half the width of its shadow.
+const MEN_REACH = { footman: [17, 3.6], shield: [17, 4], hunter: [21, 4], titan: [38, 13], ranger: [16, 4], crossbow: [16, 4], brawler: [20, 4], slayer: [28, 5, 12], maiden: [20, 4.6], drunkard: [42, 11], ghost: [17, 4], knight: [26, 9.4] };
+const MEN_GROUND = 8; // room below the feet, for whoever lies there; a third number above says it for one of them
+/** Sheets of the footman beyond the first: his gear follows the level of his Barracks. */
+export const FOOTMEN = [, 'footman', 'footman2', 'footman3'];
+const SQUAD = { ...Object.fromEntries(Object.keys(MEN).map((type) => [type, [type, 1]])), footman2: ['footman', 2], footman3: ['footman', 3] };
+function drawMan(g, type, frame) {
+  const [who, level] = SQUAD[type];
+  const dead = frame === FRAMES.dead;
+  const wide = MEN_REACH[who][1] * (dead ? 1.35 : 1);
+  ARMY[who](g, dead ? { dead } : POSES[frame], level);
+  if (dead || frame === FRAMES.hurt) { // the dead are darker, whoever was just hit flashes lighter
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = dead ? 'rgba(40,20,30,.28)' : 'rgba(255,250,240,.5)'; g.fillRect(-60, -60, 120, 80);
+  }
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(30,14,20,.36)'; g.fill(ellipse(0, -0.1, wide, Math.min(wide * 0.3, 2.6)));
 }
 
 /** One frame of a sheet, `n` across and `row` down, as a flat dark shape, cut like a stencil: its lines are left open, or a small one would be a blot. The shadow at its feet is left out. */
@@ -388,19 +397,23 @@ export function silhouette({ sheet, cell }, n, row) {
 
 /** One picture with every frame of every creature, at `k` pixels per game unit. `at[type]` is where its row starts; the one below it looks left.
  * `foot` is how far down in its frame it stands. */
-export function paintCreatures(k, types = Object.keys(BODY)) {
+export function paintCreatures(k, types = [...Object.keys(BODY), ...Object.keys(SQUAD)]) {
   return Object.fromEntries(types.map((type) => {
-    const size = WALKERS[type].size * k;
-    const cell = Math.ceil(size * REACH[type] * 2);
-    const foot = cell - size * GROUND;
+    const man = SQUAD[type]?.[0];
+    const size = (ENEMIES[type] ?? MEN[man]).size * k;
+    const cell = Math.ceil(man ? MEN_REACH[man][0] * 2 * k : size * REACH[type] * 2);
+    const own = man ? k : size; // the horde is drawn in body radii, your side in game units
+    const foot = cell - (man ? (MEN_REACH[man][2] ?? MEN_GROUND) * k : size * GROUND);
     const sheet = Object.assign(document.createElement('canvas'), { width: cell * COUNT, height: cell * 2 }); // one each: a sheet for all is larger than some phones allow
     const g = sheet.getContext('2d');
-    for (let i = 0; i < COUNT * 2; i++) {
-      const left = i >= COUNT;
-      g.save();
-      g.setTransform(left ? -size : size, 0, 0, size, ((i % COUNT) + 0.5) * cell, (left ? cell : 0) + foot);
-      draw(g, type, i % COUNT);
-      g.restore();
+    for (let i = 0; i < COUNT; i++) {
+      for (const left of [false, true]) {
+        g.save();
+        g.beginPath(); g.rect(i * cell, left ? cell : 0, cell, cell); g.clip();
+        g.setTransform(left ? -own : own, 0, 0, own, (i + 0.5) * cell, (left ? cell : 0) + foot);
+        if (man) drawMan(g, type, i); else draw(g, type, i);
+        g.restore();
+      }
     }
     return [type, { sheet, cell, foot }];
   }));
