@@ -6,7 +6,7 @@ const FILES = [ // test/offline.test.js checks that nothing is missing
   'assets/bangers.woff2', 'assets/glow-1.webp', 'assets/glow-2.webp', 'assets/glow-3.webp', 'assets/glow-4.webp', 'assets/glow-5.webp',
   'assets/glow-6.webp', 'assets/healed-1.webp', 'assets/healed-2.webp', 'assets/healed-3.webp', 'assets/healed-4.webp', 'assets/healed-5.webp',
   'assets/healed-6.webp', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/map-1.webp', 'assets/map-2.webp', 'assets/map-3.webp',
-  'assets/map-4.webp', 'assets/map-5.webp', 'assets/map-6.webp', 'js/batch.js', 'js/camera.js', 'js/campaign.js', 'js/creatures.js', 'js/crowd.js',
+  'assets/map-4.webp', 'assets/map-5.webp', 'assets/map-6.webp', 'assets/title.webp', 'js/batch.js', 'js/camera.js', 'js/campaign.js', 'js/creatures.js', 'js/crowd.js',
   'js/data.js', 'js/fiends.js', 'js/icons.js', 'js/land.js', 'js/landmarks.js', 'js/lava.js', 'js/life.js', 'js/magic.js', 'js/main.js', 'js/maps.js',
   'js/men.js', 'js/music.js', 'js/paint.js', 'js/progress.js', 'js/props.js', 'js/realm.js', 'js/relics.js', 'js/scenery.js', 'js/sim.js',
   'js/skin.js', 'js/skull.js', 'js/snapshot.js', 'js/sound.js', 'js/tech.js', 'js/tide.js', 'js/tiles.js', 'js/tree.js', 'js/vfx.js', 'js/works.js', 'js/world.js',

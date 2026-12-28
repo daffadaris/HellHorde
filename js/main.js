@@ -3101,11 +3101,12 @@ function frame(now) {
 resize();
 let how = null;
 try { how = sessionStorage.getItem(GO_KEY); sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
+const logo = $('logo'); // it covered the screen while everything loaded
+logo.hidden = Boolean(how);
+logo.classList.remove('loading');
 if (how) begin(how);
 else {
   bigMap(peek(profile) ? undefined : MAPS[0].id); // somebody new only has to tap Fight
-  const logo = $('logo');
-  logo.hidden = false;
   for (const end of ['animationend', 'pointerdown', 'keydown']) addEventListener(end, () => { logo.hidden = true; }, { once: true });
 }
 requestAnimationFrame(frame);

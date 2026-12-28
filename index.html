@@ -138,6 +138,7 @@
   .cover.logo h1 { font-size: clamp(56px, 25vh, 140px); }
   #cover { z-index: 3; } /* the menu lies over the big map */
   #logo { z-index: 4; background: none; pointer-events: none; animation: logo 2.4s ease-in forwards; }
+  #logo.loading { background: linear-gradient(#1f161340, #1f161373), url(assets/title.webp) center / cover var(--ink); pointer-events: auto; animation: none; } /* until the script has started: hides the empty bars */
   @keyframes logo { 0%, 75% { opacity: 1; } to { opacity: 0; } }
   .cover p { margin: 0; max-width: 60ch; font-size: 16px; text-shadow: var(--rim); }
   .cover > div { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
@@ -304,9 +305,9 @@
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="cover" class="cover"></div>
 <section id="land" aria-label="The big map" hidden></section>
-<div id="logo" class="cover logo" aria-hidden="true" hidden><h1>HellHorde</h1></div>
+<div id="logo" class="cover logo loading" aria-hidden="true"><h1>HellHorde</h1></div>
 <div id="rotate" class="cover"><h1>HellHorde</h1><p>Turn your phone sideways to play.</p></div>
-<noscript>HellHorde needs JavaScript.</noscript>
+<noscript><style>#logo { display: none; }</style>HellHorde needs JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
