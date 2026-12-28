@@ -3,7 +3,19 @@ import { MAPS } from './maps.js';
 import { KIT, NODES, SOULS, kitPart } from './tech.js';
 
 const KEY = 'hellhorde-progress';
-export const runKey = (id) => `hellhorde-run-4-${id}`; // where a battle under way is saved
+const WON = 'hellhorde-won'; // the furthest map won, from before there were stars
+const GUIDED = 'hellhorde-guided';
+const runOf = (id) => `hellhorde-run-4-${id}`;
+
+/** The profiles of a device. The first keeps the names from before there were any, so older saves are simply profile 1. */
+export const PROFILES = [1, 2, 3];
+const PROFILE_KEY = 'hellhorde-profile';
+/** The one being played. It is read once: another one needs a fresh start of the page. */
+export let profile = 1;
+try { profile = PROFILES.find((n) => n === Number(localStorage.getItem(PROFILE_KEY))) ?? 1; } catch { /* storage blocked: there is only one */ }
+const keyIn = (n, key) => (n === 1 ? key : `${key}@${n}`);
+export const runKey = (id) => keyIn(profile, runOf(id)); // where a battle under way is saved
+export const GUIDE_KEY = keyIn(profile, GUIDED); // whether the guide of the first wave is over
 const whole = (n) => Math.max(0, Math.floor(Number(n)) || 0);
 
 /** Reads what was saved; anything odd in it counts as nothing. `won` is the furthest map won, from before there were stars. */
@@ -88,9 +100,42 @@ export function pack(p, id) {
   return true;
 }
 
+const progressIn = (n) => readProgress(localStorage.getItem(keyIn(n, KEY)), Number(localStorage.getItem(keyIn(n, WON))) || 0);
 export function loadProgress() {
-  try { return readProgress(localStorage.getItem(KEY), Number(localStorage.getItem('hellhorde-won')) || 0); } catch { return readProgress(null); } // storage blocked: nothing is kept
+  try { return progressIn(profile); } catch { return readProgress(null); } // storage blocked: nothing is kept
 }
 export function saveProgress(p) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* lasts until the page closes */ }
+  try { localStorage.setItem(keyIn(profile, KEY), JSON.stringify(p)); } catch { /* lasts until the page closes */ }
+}
+
+// ---------- profiles ----------
+
+const keys = () => [KEY, WON, GUIDED, ...MAPS.map((m) => runOf(m.id))]; // all that belongs to a profile
+const saved = (n) => Object.fromEntries(keys().map((key) => [key, localStorage.getItem(keyIn(n, key))]).filter(([, text]) => text !== null));
+function replace(n, saves) {
+  for (const key of keys()) localStorage.removeItem(keyIn(n, key));
+  for (const [key, text] of Object.entries(saves)) localStorage.setItem(keyIn(n, key), text);
+}
+/** The progress in profile `n`, or null when it is empty. */
+export function peek(n) {
+  try { return Object.keys(saved(n)).length ? progressIn(n) : null; } catch { return null; }
+}
+/** Makes `n` the profile of the next start of the page. False when nothing can be kept. */
+export function playAs(n) {
+  try { localStorage.setItem(PROFILE_KEY, n); return true; } catch { return false; }
+}
+export const erase = (n) => replace(n, {});
+/** Profile `n` as the text of a file. */
+export const backup = (n) => JSON.stringify({ hellhorde: 1, saves: saved(n) });
+/** Puts a backup in place of profile `n`. False, with nothing changed, when it is not one or does not fit. */
+export function restore(n, text) {
+  try {
+    const { hellhorde, saves } = JSON.parse(text);
+    const known = Object.entries(saves).filter(([key]) => keys().includes(key));
+    if (hellhorde !== 1 || !known.length) return false;
+    for (const [, value] of known) JSON.parse(value);
+    const before = saved(n);
+    try { replace(n, Object.fromEntries(known)); } catch (full) { replace(n, before); throw full; }
+    return true;
+  } catch { return false; }
 }

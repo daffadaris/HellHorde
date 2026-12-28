@@ -132,6 +132,9 @@
   .cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; text-align: center; background: radial-gradient(#1f161366, #1f1613d9); }
   .cover h1 { margin: 0; font: 400 clamp(34px, 12vh, 80px)/1 var(--title); letter-spacing: .03em; color: #ffc42e; -webkit-text-stroke: .13em #2b1a14; paint-order: stroke fill; text-shadow: 0 .06em 0 #b8321c, 0 .11em 0 #2b1a14; }
   .cover.logo h1 { font-size: clamp(56px, 25vh, 140px); }
+  #cover { z-index: 3; } /* the menu lies over the big map */
+  #logo { z-index: 4; background: none; pointer-events: none; animation: logo 2.4s ease-in forwards; }
+  @keyframes logo { 0%, 75% { opacity: 1; } to { opacity: 0; } }
   .cover p { margin: 0; max-width: 60ch; font-size: 16px; text-shadow: var(--rim); }
   .cover > div { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
   .cover button { min-width: 112px; min-height: 48px; }
@@ -142,6 +145,14 @@
   .cover dl div { display: grid; min-width: 96px; padding: 7px 14px; }
   .cover dd { margin: 0; font: 400 26px/1.1 var(--title); color: var(--gold); }
   .cover dt { order: 1; font-size: 13px; color: var(--dim); }
+
+  .profile { display: grid; grid-template-columns: 104px 160px repeat(4, 86px); align-items: center; gap: 4px; padding: 1px 4px 1px 12px; text-align: left; }
+  .profile.current { border-color: var(--gold); }
+  .profile h2 { margin: 0; font: 400 20px/1 var(--title); color: var(--gold); }
+  .profile small { display: block; font: 500 12px/1.2 system-ui, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; color: var(--dim); }
+  .profile span { display: flex; align-items: center; gap: 4px; font: 400 18px/1 var(--title); }
+  .cover .profile button { min-width: 0; min-height: 44px; font-size: 16px; }
+  @media (max-width: 700px) { .profile { grid-template-columns: 80px 126px repeat(4, 72px); gap: 2px; padding-left: 8px; } .profile h2 { font-size: 18px; } .profile span { gap: 2px; font-size: 15px; } .profile span canvas { zoom: .8; } .cover .profile button { font-size: 14px; border-width: 6px; } }
 
   /* The big map. Places on it are in percent, so the zoom of wide screens leaves them where they are. */
   #land { position: fixed; inset: 0; background: var(--ink); }
@@ -233,7 +244,7 @@
   .ranks .on { background: #4fe0b8; }
   .learn { justify-self: stretch; min-height: 48px; font-size: 20px; }
   .cover .stars { display: flex; gap: 6px; }
-  #rotate { display: none; background: var(--ink); }
+  #rotate { display: none; z-index: 5; background: var(--ink); }
   @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
   @media (max-width: 760px) { #core, #left { width: 62px; } #income { display: none; } #purse { padding-right: 10px; } #next { gap: 5px; padding: 0 5px; } #powers button { width: 66px; } #start { font-size: 18px; } #state { grid-template-columns: auto 66px auto; } }
   @media (max-height: 420px) { #menu { gap: 1px; } #menu header { min-height: 40px; } #menu small, #menu p { font-size: 12px; line-height: 1.1; } .cover { gap: 8px; padding-block: 6px; } .cover ul { gap: 3px; } .cover li { line-height: 1.15; } .cover li canvas { zoom: .75; } } /* the longest menu fits the smallest phone */
@@ -282,6 +293,7 @@
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="cover" class="cover"></div>
 <section id="land" aria-label="The big map" hidden></section>
+<div id="logo" class="cover logo" aria-hidden="true" hidden><h1>HellHorde</h1></div>
 <div id="rotate" class="cover"><h1>HellHorde</h1><p>Turn your phone sideways to play.</p></div>
 <noscript>HellHorde needs JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>

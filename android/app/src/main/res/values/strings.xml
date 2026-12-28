@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">HellHorde</string>
+    <string name="not_saved">The profile could not be saved to that file.</string>
 </resources>

@@ -33,8 +33,8 @@ function banner(g, won) { // blue where the battle is won, red where it waits
   ink(g, ellipse(0, -16.4, 2), '#ffc93c', 0.8);
 }
 
-/** `el` and `icon` are the page's own helpers. `fight(id, { hard })` starts a battle, `resume(id)` goes on with a saved one, `back` leaves the map, `nodePicture` and `nodeText` show a node of the tech tree. */
-export function campaign({ el, icon, progress, nodePicture, nodeText, fight, resume, back }) {
+/** `el` and `icon` are the page's own helpers. `fight(id, { hard })` starts a battle, `resume(id)` goes on with a saved one, `menu` opens the menu over the map, `nodePicture` and `nodeText` show a node of the tech tree. */
+export function campaign({ el, icon, progress, nodePicture, nodeText, fight, resume, menu }) {
   let chosen = null; // map id, 'tree' or null
   let packing = false; // the page where spells and towers are chosen is open, over the card of a battle
   let painted = '';
@@ -126,7 +126,7 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
     paint();
     const able = Object.keys(NODES).some((id) => canLearn(progress, id));
     root.replaceChildren(canvas, moving, ...flags(),
-      el('button', { className: 'leave', onclick: back, ariaLabel: 'Back to the title' }, signs('cross', 22)),
+      el('button', { className: 'leave', onclick: menu, ariaLabel: 'Menu' }, signs('menu', 24)),
       el('div', { className: 'plaque total', role: 'img', ariaLabel: `${earned(progress)} of ${MAPS.length * 4} stars, ${left(progress)} souls` }, signs('star', 26), `${earned(progress)}/${MAPS.length * 4}`, signs('soul', 26), `${left(progress)}`),
       el('button', { className: `upgrades${able ? ' primary waiting' : ''}`, onclick: () => choose('tree') }, signs('hammer', 34), 'Tech tree'),
       ...(chosen === 'tree' ? [tree.page] : chosen && packing ? [kitPage()] : chosen ? [card(MAPS.find((m) => m.id === chosen))] : []));
@@ -142,19 +142,20 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   }
 
   moving.addEventListener('click', () => { packing = false; if (chosen) choose(null); });
-  addEventListener('keydown', (event) => { if (event.key === 'Escape' && !root.hidden && !(chosen === 'tree' && tree.fold())) (packing ? (packing = false, choose(chosen)) : chosen ? choose(null) : back()); });
+  addEventListener('keydown', (event) => { if (event.key === 'Escape' && !root.hidden && !root.inert && !(chosen === 'tree' && tree.fold())) (packing ? (packing = false, choose(chosen)) : chosen ? choose(null) : menu()); });
   let later;
   addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!root.hidden) show(); }, 150); });
 
   return {
     starRow,
     hint: (id) => NEXT[starsWon(id)],
-    open(atTree = false) {
+    /** `what` is open from the start: the id of a map, or 'tree'. */
+    open(what) {
       chosen = null;
       packing = false;
       root.hidden = false;
       show();
-      if (atTree) { choose('tree'); return; }
+      if (what) { choose(what); return; }
       (root.querySelector('.flag.next') ?? [...root.querySelectorAll('.flag')].at(-1)).focus();
     },
     close() { root.hidden = true; alive.stop(); },

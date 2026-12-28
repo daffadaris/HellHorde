@@ -14,6 +14,7 @@
 - "ask me question everytime"
 - "some walls isnt clear when it has archer or not"
 - "some vfx need upgrade too, like ground scorch and meteor look ass"
+- "i want to add profile saving, also the first screen should be campaign map"
 - "use procedural geometry for all maps" (chosen: sharper, richer ground on the same six layouts)
 
 **Pitch:** Hell is creeping over the land, and you hold one walled town after another against hordes of up to a thousand tiny devils. *(inferred (strong))*
@@ -36,7 +37,7 @@
 - View: 2D · Camera: tilted from above, the whole battlefield fits one screen on every device. *(you asked)* Players can zoom in up to three times (pinch, mouse wheel, + and -) and drag to look around; a battle always starts with the whole map, and nothing needs the zoom. Things that fly over the field are drawn from straight above.
 
 ## First minute
-A new player lands directly in battle 1 with 260 gold. Arrows on the roads show where the horde will come from, and a guide points at a glowing spot: build a tower, look at the gate, sound the horn. Sixty devils pour over the bridges into the first shots. *(inferred (strong))*
+The game opens on the big map, with the logo over it for two seconds; there is no title screen. The button in the top left corner opens the menu: profiles, how to play, sound, music, full screen. A new player finds the card of battle 1 already open, so one tap on Fight starts it with 260 gold. *(you chose, 2026-12-28)* Arrows on the roads show where the horde will come from, and a guide points at a glowing spot: build a tower, look at the gate, sound the horn. Sixty devils pour over the bridges into the first shots. *(inferred (strong))*
 
 ## Challenge
 Each battle has 20 waves. New kinds of enemies arrive every few waves, the first boss comes in wave 10, and the last waves are the hardest. Losing costs the run, but the souls stay and buy upgrades. Battle 1 must be winnable with nothing researched *(you said)*.
@@ -58,6 +59,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 - [x] Combined forms and upgrades that need two parents and do something neither did
 - [x] Tech tree paid with souls; some nodes need or come with a won battle
 - [x] Big map with 22 places that heals as you win. Its land is generated (`node art/world.js <seed>` writes `js/world.js`): one big continent, two smaller lands and islands; the road hops between them, with four of its places on islands (6, 7, 10, 11); the whole map is made of small flat six-sided tiles, like in RimWorld, each of one kind (open, wood, hills, mountain, farm, or one small scene that fills it, the way Civilization VI does it), and a win heals the land tile by tile; open sea all around, drifting ice in the north only; small landmarks
+- [x] Three profiles per device, each with its own stars, souls, tech tree, running battles and first-battle guide. A profile can be saved to a file and loaded from one, here or on another device. Sound and music are set for the whole device. *(you chose, 2026-12-28)*
 - [ ] Music: four slow, creepy tracks, made by you (prompts in `design/music.md`)
 
 ## Keep

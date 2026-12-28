@@ -5,7 +5,7 @@ import { CORE, HARD, KINDS, LAST_WAVE, MANA, POWERS, SLOTS, SPARED, START_GOLD, 
 import { MAPS } from '../js/maps.js';
 import { STEP, armsOf, build, cast, coreMax, createGame, enemyHp, harvest, repairCost, starsOf, startWave, step, upgrade } from '../js/sim.js';
 import { BOARDS, KIT, NODES, SCREEN, SOULS, TABS, allOpen, isKnown, powerOf } from '../js/tech.js';
-import { canLearn, earned, forget, isOpen, isReady, learn, left, missing, nextCost, pack, prizes, rankIn, readProgress, record, techOf } from '../js/progress.js';
+import { PROFILES, backup, canLearn, earned, erase, forget, isOpen, isReady, learn, left, missing, nextCost, pack, peek, prizes, rankIn, readProgress, record, restore, runKey, saveProgress, techOf } from '../js/progress.js';
 
 const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
 const TOWER = slotsOf('tower')[2];
@@ -291,4 +291,59 @@ test('a battle takes two spells, five towers and six buildings along', () => {
   assert.equal(p.kit.towers.length, 1); // one tower always stays
   forget(p);
   assert.ok(p.kit.towers.length === 4 && !p.kit.towers.includes('beam') && !p.kit.powers.includes('freeze'));
+});
+
+// A store like the one of the browser that holds `room` characters.
+function withStorage(room, check) {
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => kept.get(key) ?? null,
+    removeItem: (key) => { kept.delete(key); },
+    setItem(key, text) {
+      if ([...kept].reduce((sum, [k, t]) => sum + (k === key ? 0 : t.length), String(text).length) > room) throw new Error('full');
+      kept.set(key, String(text));
+    },
+  };
+  try { check(kept); } finally { delete globalThis.localStorage; }
+}
+const played = (stars) => { const p = readProgress(null); record(p, 1, stars, false); return p; };
+
+test('what was saved before there were profiles is profile 1, and the others start empty', () => withStorage(1e6, () => {
+  localStorage.setItem('hellhorde-progress', JSON.stringify(played(2)));
+  assert.deepEqual(PROFILES.map((n) => peek(n) && earned(peek(n))), [2, null, null]);
+  assert.equal(runKey(3), 'hellhorde-run-4-3');
+}));
+
+test('a profile goes into a file and comes back into another one, running battle and all', () => withStorage(1e6, (kept) => {
+  saveProgress(played(3));
+  localStorage.setItem(runKey(2), '{"wave":7}');
+  assert.ok(restore(2, backup(1)));
+  assert.deepEqual(peek(2), peek(1));
+  assert.equal(kept.get('hellhorde-run-4-2@2'), '{"wave":7}');
+  erase(1);
+  assert.deepEqual(PROFILES.map((n) => peek(n) && earned(peek(n))), [null, 3, null]);
+}));
+
+test('loading replaces all of a profile, and only what belongs to one', () => withStorage(1e6, (kept) => {
+  saveProgress(played(1));
+  const file = JSON.parse(backup(1));
+  file.saves.other = '1';
+  localStorage.setItem('hellhorde-won', '4'); // would give stars that the file does not have
+  localStorage.setItem(runKey(2), '{"wave":7}');
+  assert.ok(restore(1, JSON.stringify(file)));
+  assert.deepEqual([...kept.keys()], ['hellhorde-progress']);
+  assert.equal(earned(peek(1)), 1);
+}));
+
+test('a file that is no profile, or does not fit, changes nothing', () => {
+  let file;
+  withStorage(1e6, () => { saveProgress(played(3)); localStorage.setItem(runKey(1), JSON.stringify('x'.repeat(2000))); file = backup(1); });
+  withStorage(1500, (kept) => {
+    saveProgress(played(1));
+    const before = [...kept];
+    for (const text of ['', 'null', '[]', '{}', '{"hellhorde":1}', '{"hellhorde":1,"saves":{"other":"1"}}', '{"hellhorde":2,"saves":{"hellhorde-progress":"{}"}}', '{"hellhorde":1,"saves":{"hellhorde-progress":"{oops"}}', file]) {
+      assert.equal(restore(1, text), false, text.slice(0, 60));
+      assert.deepEqual([...kept], before);
+    }
+  });
 });

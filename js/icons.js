@@ -314,6 +314,7 @@ const SIGNS = {
   pause: { colors: CREAM, parts: [pair(shape([2, -6.6], [5.6, -6.6], [5.6, 6.6], [2, 6.6]), MAIN)] },
   play: { colors: CREAM, parts: [[shape([-4.6, -7], [7, 0], [-4.6, 7]), MAIN]] },
   fast: { colors: CREAM, parts: [[shape([-8.6, -6.6], [0.4, 0], [-8.6, 6.6]), MAIN], [shape([0.4, -6.6], [9.4, 0], [0.4, 6.6]), MAIN]] },
+  menu: { colors: CREAM, parts: [-6.6, -1.4, 3.8].map((y) => [shape([-7.6, y], [7.6, y], [7.6, y + 2.8], [-7.6, y + 2.8]), MAIN]) },
   cross: { colors: CREAM, parts: [[shape([-6.6, -4.4], [-4.4, -6.6], [6.6, 4.4], [4.4, 6.6]), MAIN], [shape([6.6, -4.4], [4.4, -6.6], [-6.6, 4.4], [-4.4, 6.6]), MAIN]] },
 };
 

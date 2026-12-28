@@ -8,7 +8,7 @@ import {
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
-import { loadProgress, prizes, record, runKey, saveProgress, techOf } from './progress.js';
+import { GUIDE_KEY, PROFILES, backup, earned, erase, left, loadProgress, peek, playAs, prizes, profile, record, restore, runKey, saveProgress, techOf } from './progress.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
@@ -36,7 +36,7 @@ let selected = null; // slot index, 'core', 'wave' (enemy info) or null
 let heart = CORES[0]; // the core that was tapped, where there are two
 let armed = null; // what the next tap on the map does: { power, x, y } calls down a power (one with a line is dragged from there `to` its end), { slot, x, y } sends a squad there
 let speed = 1;
-let covered = true; // title, pause or end screen is up
+let covered = true; // the big map, the menu, pause or the end screen is up
 let clock = 0;
 let owed = 0; // time not simulated yet
 let shake = 0; // what is left of the last blow, and how hard it was
@@ -1751,7 +1751,6 @@ function draw(dt) {
 
 // ---------- guided first wave ----------
 
-const GUIDE_KEY = 'hellhorde-guided';
 let guiding = true;
 let smote = false;
 try { guiding = localStorage.getItem(GUIDE_KEY) !== '2'; } catch { /* storage blocked: guide shows every time */ }
@@ -2299,6 +2298,7 @@ function cover(title, content, buttons) {
   covered = true;
   armed = null;
   select(null);
+  $('land').inert = true; // it may lie under this
   $('cover').hidden = false;
   $('cover').classList.toggle('logo', title === 'HellHorde');
   $('cover').replaceChildren(
@@ -2373,7 +2373,7 @@ function musicButton() {
 const GO_KEY = 'hellhorde-go';
 function enter(id, how) {
   if (id === MAP.id) return begin(how);
-  try { sessionStorage.setItem(GO_KEY, how); } catch { /* the title comes up first */ }
+  try { sessionStorage.setItem(GO_KEY, how); } catch { /* the big map comes up first */ }
   location.search = `?map=${id}`;
 }
 function begin(how) { // 'new', 'hard', or 'saved' to go on with the saved run
@@ -2400,28 +2400,58 @@ const land = campaign({
     land.close();
     confirmNew(() => bigMap(), run.wave, start);
   },
-  back: () => titleScreen(),
+  menu: () => menuScreen(),
 });
-function bigMap(tree = false) {
+function bigMap(what) {
   covered = true;
   select(null);
   $('cover').hidden = true;
-  land.open(tree);
+  $('land').inert = false;
+  land.open(what);
 }
-const techTree = () => bigMap(true);
+const techTree = () => bigMap('tree');
 
-function titleScreen() {
-  land.close();
-  const run = loadSave();
-  if (run) game = run; // the picture behind the title
-  const begun = progress.souls > 0 || MAPS.some((m) => progress.stars[m.id]) || (run && (run.wave > 1 || run.built.some(Boolean))) || MAP !== MAPS[0];
+// Over the big map.
+function menuScreen() {
   cover('HellHorde', [line(`Hell is emptying onto your land. Hold every wall for ${LAST_WAVE} waves.`)], [
-    ['Play', begun ? () => bigMap() : () => newRun()], // the first battle starts at once
-    ['How to play', () => howTo(titleScreen)],
+    ['To the map', () => bigMap()],
+    ['Profiles', () => profilesScreen()],
+    ['How to play', () => howTo(menuScreen)],
     soundButton(),
     musicButton(),
     ...fullscreenButton(),
   ]);
+}
+
+function profilesScreen(news = 'Each profile has its own stars, souls, tech tree and battles.') {
+  const ask = (title, text, does, then) => () => cover(title, [line(text)], [['Keep it', () => profilesScreen()], [does, then]]);
+  cover('Profiles', [line(news), ...PROFILES.map((n) => {
+    const p = peek(n);
+    const gone = 'Its stars, souls, tech tree and battles will be gone for good, unless you save it to a file first.';
+    const buttons = [
+      [p ? 'Play' : 'Start', n === profile ? () => bigMap() : () => openProfile(n)],
+      ['Save file', () => el('a', { href: `data:application/json,${encodeURIComponent(backup(n))}`, download: `hellhorde-profile-${n}.json` }).click(), !p], // not a blob: the Android app could not read that
+      ['Load file', p ? ask(`Replace profile ${n}?`, gone, 'Choose a file', () => loadFile(n)) : () => loadFile(n)],
+      ['Delete', ask(`Delete profile ${n}?`, gone, 'Delete', () => { erase(n); if (n === profile) openProfile(n); else profilesScreen(); }), !p],
+    ];
+    return el('section', { className: `plaque profile${n === profile ? ' current' : ''}`, ariaLabel: `Profile ${n}` },
+      el('h2', {}, `Profile ${n}`, el('small', { textContent: n === profile ? 'playing now' : '' })),
+      el('span', {}, ...(p ? [signIcon('star', 22), `${earned(p)}/${MAPS.length * 4}`, signIcon('soul', 22), `${left(p)}`] : ['Empty'])),
+      ...buttons.map(([textContent, onclick, disabled = false]) => el('button', { textContent, onclick, disabled })));
+  })], [['Back', menuScreen]]);
+}
+function openProfile(n) {
+  if (playAs(n)) location.href = location.pathname;
+  else profilesScreen('This browser keeps no saves, so there is only this one profile.');
+}
+function loadFile(n) {
+  const input = el('input', { type: 'file', accept: '.json,application/json' });
+  input.onchange = async () => {
+    const [file] = input.files;
+    if (file.size < 4e6 && restore(n, await file.text().catch(() => ''))) openProfile(n);
+    else profilesScreen('That file could not be loaded as a profile. Nothing was changed.');
+  };
+  input.click();
 }
 
 function pauseScreen() {
@@ -2703,5 +2733,10 @@ resize();
 let how = null;
 try { how = sessionStorage.getItem(GO_KEY); sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
 if (how) begin(how);
-else titleScreen();
+else {
+  bigMap(peek(profile) ? undefined : MAPS[0].id); // somebody new only has to tap Fight
+  const logo = $('logo');
+  logo.hidden = false;
+  for (const end of ['animationend', 'pointerdown', 'keydown']) addEventListener(end, () => { logo.hidden = true; }, { once: true });
+}
 requestAnimationFrame(frame);
