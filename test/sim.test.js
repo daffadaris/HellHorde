@@ -273,6 +273,8 @@ test('every form does something the plain tower can not', () => {
   const cold = versus('frost', 'blizzard', 4, [['imp', -40, 0], ['imp', 30, 30], ['imp', -20, -40]], 0.2).all;
   assert.ok(cold.every((e) => e.slowLeft > 0), 'a Blizzard reaches all around');
   assert.ok(versus('frost', 'blizzard', 5, crowdOf(6), 8.2).all.every((e) => e.frozen > 0), 'and freezes when mastered');
+  const gusts = (level) => { const { game } = versus('frost', 'blizzard', level, crowdOf(6, 'brute', 1e6)); const holds = []; for (let i = 0; i < 8.2 / STEP; i++) { step(game); holds.push(...game.events.filter((e) => e.type === 'gust').map((e) => e.hold)); } return holds; };
+  assert.deepEqual([gusts(4), gusts(5)].map((all) => all.filter(Boolean)), [[], [2]], 'its frost is drawn for as long as it holds, and only when mastered');
 
   const glass = versus('frost', 'shatter', 5, [['imp', -40, 0], ['imp', -44, 0]], 0.6);
   const [a, b] = glass.all;

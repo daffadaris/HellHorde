@@ -361,6 +361,52 @@ function draw(g, type, frame) {
   });
 }
 
+/** How high up a cursed creature turns to gold, in body radii above the ground. Whatever flies has its feet up in the air. */
+export const goldTo = (type) => (WALKERS[type].flies ? 5.1 : 1.9);
+/** What a curse lays over a creature: one frame of its sheet, `n` across and `row` down, in gold from its feet up to its chest. `k` is pixels per game unit. One at a time, as all of a boss at once would hold up the game. */
+export function halfGold({ sheet, cell, foot }, type, k, n, row) {
+  const gold = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
+  const g = gold.getContext('2d');
+  const lay = (how) => { g.globalCompositeOperation = how; g.drawImage(sheet, n * cell, row * cell, cell, cell, 0, 0, cell, cell); };
+  const over = (how, color) => { g.globalCompositeOperation = how; g.fillStyle = color; g.fillRect(0, 0, cell, cell); };
+  lay('source-over');
+  over('saturation', '#808080'); // light and dark stay, so the lines and shades of the creature do too
+  over('color-dodge', '#8c8c8c');
+  over('multiply', '#ffc62e');
+  lay('destination-in');
+  const unit = WALKERS[type].size * k;
+  const edge = Array.from({ length: 9 }, (_, j) => [(j / 8) * cell, foot - unit * goldTo(type) + (j % 2 ? 0.3 : -0.16) * unit * (0.6 + ((j * 5) % 4) * 0.25)]); // ragged, and it shines
+  g.globalCompositeOperation = 'source-atop';
+  g.strokeStyle = '#fff3b4';
+  g.lineWidth = unit * 0.22;
+  g.beginPath();
+  for (const [x, y] of edge) g.lineTo(x, y);
+  g.stroke();
+  g.globalCompositeOperation = 'destination-out';
+  g.lineTo(cell, 0);
+  g.lineTo(0, 0);
+  g.fill();
+  return gold;
+}
+
+/** One frame of a sheet, `n` across and `row` down, as a flat dark shape, cut like a stencil: its lines are left open, or a small one would be a blot. The shadow at its feet is left out. */
+export function silhouette({ sheet, cell }, n, row) {
+  const dark = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
+  const g = dark.getContext('2d');
+  g.drawImage(sheet, n * cell, row * cell, cell, cell, 0, 0, cell, cell);
+  const picture = g.getImageData(0, 0, cell, cell);
+  const { data } = picture;
+  for (let i = 0; i < data.length; i += 4) {
+    const light = (data[i] + data[i + 1] + data[i + 2]) / 3; // that of INK is 30
+    data[i + 3] = data[i + 3] < 200 ? 0 : Math.max(0, Math.min(255, (light - 36) * 9));
+  }
+  g.putImageData(picture, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = INK;
+  g.fillRect(0, 0, cell, cell);
+  return dark;
+}
+
 /** One picture with every frame of every creature, at `k` pixels per game unit. `at[type]` is where its row starts; the one below it looks left.
  * `foot` is how far down in its frame it stands. */
 export function paintCreatures(k, types = Object.keys(BODY)) {

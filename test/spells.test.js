@@ -156,11 +156,24 @@ test('Dragon ride: burns the line that was dragged, or the road after a tap, and
   assert.ok(Math.abs(gap(wide.a, wide.b) - POWERS.dragon.long) < 1);
 });
 
+test('Meteor: says whom it hit and who fell, for the dark shapes in its flash', () => {
+  const game = field([{ ...SPOT }, { ...SPOT, type: 'boss' }, { ...SPOT, under: true }, { ...BACK }]);
+  game.enemies[0].hp = 10;
+  call(game, 'meteor', SPOT);
+  const struck = [];
+  run(game, 1, () => struck.push(...game.events.filter((e) => e.power === 'meteor')));
+  assert.deepEqual(struck[0].at.map((o) => [o.type, o.fell]), [['imp', true], ['boss', false]]);
+});
+
 test('Banish: back to the gate, bosses only part of the way, and Scars cost a quarter', () => {
   const game = field([{ ...SPOT }, { ...SPOT, type: 'winged' }, { ...SPOT, type: 'boss' }, { ...BACK, x: BACK.x, y: BACK.y }], ['scars']);
   const [imp, winged, boss] = game.enemies;
   call(game, 'banish', SPOT);
-  run(game, 1.4);
+  const struck = [];
+  run(game, 1.4, () => struck.push(...game.events.filter((e) => e.power === 'banish')));
+  const { at } = struck[0];
+  assert.deepEqual(at.map((o) => o.type), ['imp', 'winged', undefined], 'the doors swallow all but the boss');
+  for (const { to } of at.slice(0, 2)) assert.ok(Math.min(...PORTALS.map((p) => gap(p, to))) < 30, 'and show at which gate they come out');
   for (const e of [imp, winged]) assert.ok(Math.min(...PORTALS.map((p) => gap(p, e))) < 60 && !e.over && Math.abs(lost(e) - 2.5e5) < 1);
   assert.ok(gap(boss, SPOT) > 50 && gap(boss, SPOT) < POWERS.banish.hauls + 5, `${gap(boss, SPOT)}`);
   assert.equal(lost(boss), 0);

@@ -1,5 +1,5 @@
 // What the spells leave on the field: the hedge of a Thorn wall, the pool of a Black hole, the rings of Fury and Banish, the coin over a cursed devil.
-import { INK, cel, ellipse, hash, ink, shape } from './paint.js';
+import { INK, cel, ellipse, ink, shape } from './paint.js';
 
 const ring = (n, at) => shape(...Array.from({ length: n }, (_, i) => at((i / n) * 6.283, i)));
 const on = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
@@ -37,36 +37,6 @@ export function hole(g, r, gathers) {
     ink(g, shape(...edge(-1), ...edge(1).reverse()), color, 0);
   }
   ink(g, ellipse(0, 0, r * 0.3), '#0a040f', 0.5, glow);
-}
-
-/** The ring under a Fury: tongues of fire that lean the way it turns. */
-export function furyRing(g, r) {
-  g.globalAlpha = 0.18;
-  ink(g, ellipse(0, 0, r), '#ff3a1e', 0);
-  g.globalAlpha = 1;
-  const n = Math.round(r / 2.4);
-  const tongue = (i, k) => { // a flame that licks outwards, now this way, now that; no two alike, or the ring looks like a saw
-    const [a, tall, lean] = [(i / n) * 6.283, (4.5 + hash(i, 3) * 8.5) * k, (hash(i, 7) - 0.5) * 0.36];
-    const wide = (3.4 / n) * k;
-    return shape(on(a - wide, r - 4), [...on(a - wide * 1.3, r + tall * 0.4), ...on(a + lean, r + tall)], [...on(a + lean * 0.2 + wide * 0.2, r + tall * 0.45), ...on(a + wide, r - 4)]);
-  };
-  for (let i = 0; i < n; i++) ink(g, tongue(i, 1), i % 2 ? '#ff5a2e' : '#e23a1c', 0.6, '#7a1c10');
-  for (let i = 0; i < n; i++) ink(g, tongue(i, 0.55), '#ffb43a', 0.1, '#ffb43a');
-  for (const [w, c] of [[3.4, '#7a1c10'], [2.2, '#ffb43a']]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(ellipse(0, 0, r - 4)); }
-}
-
-/** The way back that opens under those who are banished: a gate laid on the ground, its bars all point outwards. */
-export function portal(g, r) {
-  g.globalAlpha = 0.35;
-  ink(g, ellipse(0, 0, r), '#3a7fd8', 0);
-  g.globalAlpha = 1;
-  for (const [w, c] of [[2.8, INK], [1.5, '#8fd0ff']]) for (const d of [r - 1.6, r * 0.6]) { g.lineWidth = w; g.strokeStyle = c; g.stroke(ellipse(0, 0, d)); }
-  for (let i = 0; i < 9; i++) { const a = i * 0.698; ink(g, shape(on(a - 0.16, r * 0.68), on(a, r * 0.9), on(a + 0.16, r * 0.68), on(a, r * 0.74)), '#f2fbff', 0.45); }
-  for (let i = 0; i < 3; i++) { // it turns in the middle
-    const a = i * 2.094;
-    ink(g, shape(on(a, r * 0.54), [...on(a + 0.9, r * 0.5), ...on(a + 1.5, r * 0.14)], [...on(a + 0.7, r * 0.3), ...on(a, r * 0.54)]), '#8fd0ff', 0.4);
-  }
-  ink(g, ellipse(0, 0, r * 0.13), '#f2fbff', 0.5);
 }
 
 export const cursed = (g) => { // a gold piece with a death's head

@@ -1386,7 +1386,7 @@ function fireTowers(game, dt) {
     }
     if (b.form === 'blizzard') { // no shots: it howls over everyone in reach
       b.gusts = (b.gusts ?? 0) + 1;
-      const hold = arms.hold && b.gusts % arms.every === 0;
+      const hold = b.gusts % arms.every === 0 ? arms.hold : 0; // seconds
       for (const e of seen) {
         chill(e, arms.slow, 1);
         if (hold && !e.def.king) e.frozen = Math.max(e.frozen, arms.hold);
@@ -1915,7 +1915,9 @@ function landPowers(game, dt) {
     }
     for (const e of game.enemies) {
       if (Math.hypot(e.x - s.x, e.y - s.y) > p.radius + e.def.size) continue;
+      const stood = e.hp > 0 && !e.under;
       if (p.dmg) hurt(game, e, p.dmg * growth, s.power);
+      if (s.power === 'meteor' && stood) (event.at ??= []).push({ x: e.x, y: e.y, type: e.pig > 0 ? 'piglet' : e.type, aim: e.aim, fell: e.hp <= 0 });
       if (p.hold) e.frozen = Math.max(e.frozen, p.hold * weak);
       if (p.stun) daze(e, p.stun);
       if (p.gilds) { mark(e, p.lasts, p.marks * weak); gild(e, p.lasts, p.gilds * weak); e.hops = p.hops ?? false; }
@@ -1932,10 +1934,12 @@ function banish(game, s, r, { hauls, wounds }) {
   const from = [];
   for (const e of around(game, s, r)) {
     if (e.under || e.aloft) continue;
-    from.push({ x: e.x, y: e.y });
+    const was = { x: e.x, y: e.y };
+    from.push(was);
     if (e.def.king) { Object.assign(e, { haul: hauls, by: null }); continue; }
     const gate = gatesAt(game.wave, e.type).reduce((a, b) => (Math.hypot(b.x - e.x, b.y - e.y) < Math.hypot(a.x - e.x, a.y - e.y) ? b : a));
     const [x, y] = [gate.x + random(game) * 8 - 4, gate.y + random(game) * 24 - 12];
+    Object.assign(was, { type: e.type, aim: e.aim, to: { x, y } });
     Object.assign(e, { x, y, px: x, py: y, over: false, bridge: e.def.flies ? 0 : chooseBridge(game, e.type, gate, () => 1 + random(game) * 0.3), held: null, haul: 0, tune: 0, shove: 0 });
     if (wounds) hurt(game, e, e.maxHp * wounds, 'banish');
   }
