@@ -22,7 +22,7 @@
 
 **Genre:** Tower defense with huge hordes, a walled town and an economy.
 
-**Controls:** Tap or click a spot to build or upgrade, tap a spell and then its target, drag a line for the Dragon ride. Everything also works by keyboard: arrows, Enter, 1 and 2 for spells, Space for the horn. *(inferred (strong))*
+**Controls:** Tap or click a spot to build or upgrade, tap a spell and then its target, drag a line for the Dragon ride. Everything also works by keyboard: arrows, Enter, 1 and 2 for spells, Space for the horn. *(inferred (strong))* With a menu open 1 to 9 take a card; U upgrades but never picks a form, X pressed twice sells, Z undoes, R repairs all, F changes the speed, P pauses. The list is under Keys in the settings, on computers only. *(you chose, 2026-12-28)*
 
 **Hooks:** The horde weighs the danger and takes the safer road, so where you build decides where it walks. It picks between the roads and never makes one of its own: it fills a road, spreads out where roads meet and before the walls, and only a camp draws some of it up a hill *(you asked, 2026-12-28)*. Winning turns the burnt land green again. *(inferred (strong))*
 

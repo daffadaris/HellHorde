@@ -35,6 +35,7 @@ const crowded = batch(paper);
 const CROWD = 150; // from this many on the field it pays
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 900px)'); // shows only the speed that is on, and a tap goes to the next one
+const keyboard = matchMedia('(hover: hover) and (pointer: fine)'); // a computer, as far as a page can tell
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 
 let game = createGame();
@@ -2413,7 +2414,7 @@ let tipShown = '';
 function showTip(options = []) {
   const o = options.find((x) => x.name === about);
   const tip = $('tip');
-  const foot = !o ? '' : o.cost > game.gold ? 'Not enough gold' : picked === o.name && !o.locked ? 'Tap again to confirm' : '';
+  const foot = !o ? '' : o.cost > game.gold ? 'Not enough gold' : picked === o.name && !o.locked ? (touched ? 'Tap again to confirm' : 'Press X again to sell') : '';
   const now = o ? JSON.stringify([selected, o.name, o.more ?? o.info, foot, menuShown]) : '';
   if (now === tipShown) return;
   tipShown = now;
@@ -2491,7 +2492,6 @@ function updateMenu() {
   if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
 
   shownOptions = options;
-  const usable = (o) => !o.locked && o.cost <= game.gold;
   const wanted = hint()?.option;
   const many = options.length > 3;
   const amount = (o) => (o.cost < 0 ? `+${-o.cost}` : `${o.cost}`);
@@ -2523,6 +2523,7 @@ function updateMenu() {
   showTip(options);
 }
 let shownOptions = [];
+const usable = (o) => !o.locked && o.cost <= game.gold;
 function point(name) {
   about = name;
   showTip(shownOptions);
@@ -2736,8 +2737,14 @@ function menuScreen() {
   ]);
 }
 function settingsScreen(back) {
-  cover('Settings', [line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton()]);
+  cover('Settings', [line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton(), ...(keyboard.matches ? [['Keys', () => keysScreen(() => settingsScreen(back))]] : [])]);
 }
+const KEYS = [
+  ['← →', 'Choose a spot'], ['Enter', 'Open its menu, press a card'], ['1 to 9', 'Take a card of the open menu'], ['1 2', 'Ready a spell, with no menu open'],
+  ['U', 'Upgrade'], ['X X', 'Sell: press it twice'], ['Z', 'Undo, between waves'], ['R', 'Repair all, between waves'],
+  ['Space', 'Sound the horn, or cast'], ['F', 'Next speed'], ['P', 'Pause'], ['Esc', 'Close the menu, or pause'], ['+ −', 'Zoom'], ['0', 'The whole map'],
+];
+const keysScreen = (back) => cover('Keys', [el('ul', { className: 'keys' }, ...KEYS.map(([keys, does]) => el('li', {}, el('span', {}, ...(/ to /.test(keys) ? [keys] : keys.split(' ')).map((k) => el('kbd', { textContent: k }))), does)))], [['Back', back]]);
 
 function profilesScreen(news = 'Each profile has its own stars, souls, tech tree and battles.') {
   const ask = (title, text, does, then) => () => cover(title, [line(text)], [['Keep it', () => profilesScreen()], [does, then]]);
@@ -2950,6 +2957,36 @@ addEventListener('click', (event) => {
   if (event.target === view) event.stopPropagation();
   endMoment();
 }, { capture: true });
+// The keys for what else takes the mouse. The page Keys in the settings lists them all. False when the key does nothing here.
+function shortcut(key) {
+  const cards = selected === null || selected === 'wave' ? null : shownOptions;
+  const take = (o) => { if (usable(o)) choose(o); else point(o.name); }; // the tooltip says what is missing
+  if (cards && /^[1-9]$/.test(key)) {
+    const card = cards[key - 1];
+    if (card && card.cost >= 0) take(card); // to sell takes two presses of its own key
+    return true;
+  }
+  const does = {
+    f: () => setSpeed((speed % 3) + 1),
+    p: pause,
+    z: undo,
+    r: () => { if (!$('repair').hidden) $('repair').click(); },
+    u: () => {
+      const next = cards?.filter((o) => o.works && !o.kind) ?? [];
+      if (next[0]?.choice) toast('Choose its form', 'Press the number of the card'); // that is for good
+      else if (next[0]) take(next[0]);
+    },
+    x: () => {
+      const sale = cards?.find((o) => o.cost < 0);
+      if (!sale) return;
+      if (picked === sale.name) { choose(sale); return; }
+      picked = sale.name;
+      point(sale.name);
+    },
+  }[key];
+  does?.();
+  return Boolean(does);
+}
 addEventListener('keydown', (event) => {
   if (covered) return;
   if (elsewhere() && [' ', 'Enter', 'Escape'].includes(event.key)) {
@@ -2965,6 +3002,8 @@ addEventListener('keydown', (event) => {
   }
   const times = { '+': 1.25, '=': 1.25, '-': 0.8, 0: 0 }[event.key]; // 0 shows the whole map again
   if (times !== undefined && !event.ctrlKey && !event.metaKey && !elsewhere()) zoomBy(times, { x: frameOf().w, y: frameOf().h });
+  if (event.ctrlKey || event.metaKey || event.altKey) return; // those belong to the browser
+  if (!event.repeat && !elsewhere() && shortcut(event.key.toLowerCase())) return;
   const power = Object.keys(POWERS).filter((id) => canUse(game, id))[Number(event.key) - 1];
   if (power && !event.repeat) { arm(power); view.focus(); }
   if (event.key === ' ') { // the horn, also while a button clicked earlier still has the focus
@@ -2997,10 +3036,11 @@ for (const [id, p] of Object.entries(POWERS)) {
   $(id).onclick = () => { arm(id); view.focus(); };
 }
 $('start').onclick = start;
-for (const [id, n] of Object.entries(SPEEDS)) $(id).onclick = () => {
-  speed = narrow.matches ? (n % 3) + 1 : n;
-  try { localStorage.setItem(SPEED_KEY, speed); } catch { /* until the page closes */ }
-};
+function setSpeed(n) {
+  speed = n;
+  try { localStorage.setItem(SPEED_KEY, n); } catch { /* until the page closes */ }
+}
+for (const [id, n] of Object.entries(SPEEDS)) $(id).onclick = () => setSpeed(narrow.matches ? (n % 3) + 1 : n);
 for (const node of document.querySelectorAll('[data-sign]')) node.prepend(signIcon(...node.dataset.sign.split(' ')));
 $('devil').append(enemyIcon('imp', 28));
 $('pause').onclick = pause;

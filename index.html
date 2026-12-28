@@ -145,6 +145,10 @@
   .cover .primary { min-width: 150px; font-size: 22px; }
   .cover ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; max-width: 660px; text-align: left; }
   .cover li { display: flex; align-items: center; gap: 12px; font-size: 14px; text-shadow: var(--rim); }
+  .cover .keys { grid-template-columns: repeat(2, auto); gap: 5px 26px; }
+  .cover .keys span { display: flex; justify-content: flex-end; gap: 4px; min-width: 74px; }
+  kbd { min-width: 26px; padding: 3px 7px; border: 2px solid #6d625c; border-radius: 6px; background: var(--ink); color: var(--gold); font: 400 16px/1.1 var(--title); text-align: center; }
+  @media (max-height: 420px) { .cover .keys { gap: 1px 26px; } .cover .keys li { font-size: 13px; } kbd { padding: 1px 6px; border-width: 1px; font-size: 14px; } }
   .cover dl { display: flex; gap: 10px; margin: 0; }
   .cover dl div { display: grid; min-width: 96px; padding: 7px 14px; }
   .cover dd { margin: 0; font: 400 26px/1.1 var(--title); color: var(--gold); }
@@ -257,7 +261,7 @@
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="Battlefield. Left and right arrows select a build spot, Enter opens and presses menu buttons, 1 and 2 ready a spell, Space sounds the horn, plus and minus zoom, 0 shows the whole map, Escape closes the menu."></canvas>
+<canvas id="view" tabindex="0" aria-label="Battlefield. Left and right arrows select a build spot, Enter opens and presses menu buttons, 1 and 2 ready a spell or, with a menu open, 1 to 9 take a card, U upgrades, X twice sells, Z undoes, R repairs all, F changes the speed, P pauses, Space sounds the horn, plus and minus zoom, 0 shows the whole map, Escape closes the menu."></canvas>
 <div id="hud">
   <div id="purse" class="plaque"><i data-sign="coin 26"></i><div><span id="gold" aria-label="Gold"></span><span id="income"></span></div></div>
   <div id="state" class="plaque">
