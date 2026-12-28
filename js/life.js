@@ -12,7 +12,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HEALING = 1.9; // seconds until the last tile of a country begins to turn green
 const FLIP = 0.32; // seconds a tile takes to turn over
 const SIZE = 1.05; // creatures are drawn this much larger than in a battle
-const TALLEST = 4.8; // body radius of the greatest, or a Hell King would hide the flag
+const TALLEST = 4.8; // body radius of the greatest, or a boss would hide the flag
 const [MOUTH, FIRE] = LANDMARKS.slice(-2);
 const SPEED = 9; // units a second along the road
 

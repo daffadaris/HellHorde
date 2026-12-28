@@ -2,13 +2,13 @@
 // body radii, looking right, feet on 0,0, three flat colors, one oversized feature each.
 import { ellipse, shape } from './paint.js';
 
-export const FIEND_REACH = { bomber: 5.3, shaman: 5.7, winged: 6.2, brood: 4.6, furnace: 5.4, digger: 5.4, caller: 5.6, risen: 4.6, scorpion: 5.6, salamander: 5, archfiend: 6 }; // half a frame, in body radii
+export const FIEND_REACH = { bomber: 5.3, shaman: 5.7, winged: 6.2, brood: 4.6, digger: 5.4, caller: 5.6, risen: 4.6, scorpion: 5.6, salamander: 5 }; // half a frame, in body radii
 export const FIEND_COLORS = {
   bomber: ['#5a3b2a', '#c9853f', '#ffe45c'], shaman: ['#2f6b34', '#7ccf4a', '#f6f0d2'], winged: ['#7a1650', '#e0408f', '#ffe1b8'],
-  brood: ['#7d8a3a', '#d3dc7a', '#c82838'], furnace: ['#3b3540', '#8f8893', '#ff9a24'],
+  brood: ['#7d8a3a', '#d3dc7a', '#c82838'],
   digger: ['#4f3b38', '#a3877a', '#ff9f8c'],
   caller: ['#5c4a12', '#c9a227', '#b8ffd9'], risen: ['#b09c66', '#fbf1d0', '#35d68c'], scorpion: ['#66201a', '#c4502e', '#ffd98a'],
-  salamander: ['#40344c', '#ffd21f', '#fff6c9'], archfiend: ['#8c1f42', '#ecdcc6', '#ff8f1f'],
+  salamander: ['#40344c', '#ffd21f', '#fff6c9'],
 };
 const [SHADE, MAIN, ACCENT, DARK] = [0, 1, 2, 3];
 
@@ -16,8 +16,6 @@ export function paintFiends({ strip, arm, leg, fang, held, placed, moved, turned
   // A crack with something glowing at the bottom: [x, y, half width] along it.
   const crack = (...points) => [[strip(...points.map(([x, y, w]) => [x, y, w * 1.25])), SHADE, 0], [strip(...points.map(([x, y, w]) => [x, y, w * 0.5])), ACCENT, 0]];
   const larger = (parts, k, x, y) => placed(parts, new DOMMatrix().translate(x, y).scale(k).translate(-x, -y));
-  // Corners of a jaw that has swung open by `a` degrees.
-  const turnedPoint = (a, ...points) => points.map(([x, y]) => { const [c, s] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)]; return [(x + 0.3) * c - (y - 0.1) * s - 0.3, (x + 0.3) * s + (y - 0.1) * c + 0.1]; });
   const body = {
     // A wiry runner bent double under a powder keg bigger than itself, with the fuse lit.
     bomber({ step, lift, reach, raised }) {
@@ -231,49 +229,6 @@ export function paintFiends({ strip, arm, leg, fang, held, placed, moved, turned
         foot(1, step, MAIN), foot(-1.1, -step, MAIN),
       ];
     },
-    // The one the Mouth was keeping back: a pale giant that is mostly jaws, dragging its fists, with antlers that burn at the tips.
-    archfiend({ step, lift, reach, raised }) {
-      const y = -1.75 - lift * 0.3;
-      const blow = reach > 0.5;
-      const gape = raised ? 34 : blow ? 6 : 15 + lift * 30;
-      const [hx, hy, tilt] = raised ? [0.75, y - 2.5, -30] : blow ? [1.75, y - 1.55, 16] : [1.3, y - 1.95 - lift * 0.3, 2];
-      const tooth = (x, v, w, h) => [shape([x - w, v], [x + w * 0.1, v + h], [x + w, v]), MAIN, 0.6];
-      const horn = (x, v, tx, tv, w) => [shape([x - w, v], [(x + tx) / 2 - w * 1.4, (v + tv) / 2 + 0.5, tx, tv], [(x + tx) / 2 + w * 0.9, (v + tv) / 2 + 0.15, x + w, v]), SHADE];
-      const flame = (x, v, k, s = 1) => [shape(...[[-0.22, 0.18], [-0.75, -0.35, -0.3, -0.85], [0, -1.2, -0.3, -1.75 - lift], [0.6, -1.45, 0.45, -0.7], [0.62, -0.8, 0.66, -1.05], [0.95, -0.2, 0.26, 0.18]].map((q) => q.map((n, i) => (i % 2 ? v + n * k : x + n * k * s)))), ACCENT, 0.7]; // no two of a size
-      const antler = (beam, tines, sizes) => [
-        ...tines.map(([x, v, tx, tv]) => [strip([x, v, 0.2], [(x + tx) / 2, (v + tv) / 2 + 0.12, 0.16], [tx, tv, 0.08]), SHADE]),
-        [strip(...beam.map(([x, v], i) => [x, v, 0.3 - i * 0.065])), SHADE], ...[beam[3], ...tines.map((t) => t.slice(2))].map(([x, v], i) => flame(x, v, sizes[i], i % 2 ? -1 : 1)),
-      ];
-      const claws = (x, v, color) => [[shape([x - 0.55, v - 0.45], [x, v - 0.75, x + 0.6, v - 0.4], [x + 0.75, v + 0.1], [x - 0.5, v + 0.2]), color], ...[-0.35, 0.1, 0.55].map((d) => [shape([x + d - 0.17, v + 0.02], [x + d + 0.35, v + 0.15, x + d + 0.3, v + 0.6], [x + d + 0.18, v + 0.02]), SHADE, 0.6])];
-      const [fx, fy] = raised ? [2.7, y - 3.1] : blow ? [3.4, -0.7] : [2.5 - step * 0.35, -0.62];
-      const [nx, ny] = raised ? [-2.3, y - 2.6] : blow ? [2.3, -0.65] : [0.55 + step * 0.45, -0.6];
-      const foot = (x, w, color) => [[leg(x, y + 0.2, step * 0.1, w), color]];
-      const skull = [
-        ...antler([[0.9, -1], [1.6, -1.75], [1.75, -2.5], [1.45, -3.2]], [[1.55, -1.7, 2.5, -2.1], [1.75, -2.4, 2.5, -2.95]], [0.72, 0.62, 0.42]),
-        ...antler([[-0.35, -0.95], [-1.25, -1.7], [-1.45, -2.6], [-0.95, -3.45]], [[-1.1, -1.6, -2.3, -1.75], [-1.45, -2.35, -2.45, -2.85], [-0.8, -1.3, -0.35, -2.2]], [0.8, 0.45, 0.68, 0.36]),
-        [shape([-0.5, 0], [0.4, -0.7], [2.3, -0.35], [2.2, 0.1], ...turnedPoint(gape, [2.2, 0.35], [0.5, 0.75])), DARK],
-        ...(gape > 10 ? [[(([a, b, c, d, e, f]) => shape(a, [...b, ...c], [...d, ...e], f))(turnedPoint(gape / 2, [0.3, -0.1], [1, -0.05], [1.95, -0.12], [1.25, 0.3], [0.7, 0.32], [0.3, 0.32])), ACCENT, 0]] : []), // the fire in its throat, a tongue behind the teeth
-        ...turned([
-          [shape([-0.8, -0.1], [0.1, 0.25], [2.2, 0.3], [2.75, 0], [2.7, 0.75, 1.7, 0.95], [0.3, 1.25, -0.75, 0.75]), MAIN],
-          tooth(0.75, 0.32, 0.15, -0.4), tooth(1.25, 0.32, 0.15, -0.45), tooth(1.75, 0.32, 0.15, -0.4), tooth(2.4, 0.2, 0.2, -0.75),
-        ], gape, -0.3, 0.1),
-        tooth(0.7, -0.18, 0.16, 0.4), tooth(1.15, -0.14, 0.16, 0.5), tooth(1.6, -0.14, 0.16, 0.42), tooth(2.2, -0.2, 0.21, 0.75),
-        [shape([-0.95, 0.35], [-1.35, -1, -0.2, -1.4], [0.9, -1.75, 1.5, -1.1], [2.5, -1, 2.7, -0.45], [2.65, -0.15], [0.4, -0.12], [-0.2, 0.55]), MAIN],
-        [shape([0.2, -0.95], [1, -1.2], [1.55, -0.95], [1.2, -0.62], [0.5, -0.6]), SHADE, 0], [shape([0.6, -0.88], [1.35, -0.85], [1.05, -0.65]), ACCENT, 0],
-        [shape([2.2, -0.75], [2.5, -0.65], [2.25, -0.55]), DARK, 0],
-      ];
-      return [
-        [strip([-1, y + 0.2, 0.3], [-2, y + 0.9, 0.22], [-3, y + 0.7, 0.16], [-3.4, y - 0.1 - lift, 0.12]), MAIN], [shape([-3.4, y - 0.05 - lift], [-4.1, y - 0.35 - lift, -4, y - 0.65 - lift], [-3.45, y - 1.3 - lift], [-2.8, y - 0.75 - lift], [-2.75, y - 0.4 - lift, -3.4, y - 0.05 - lift]), SHADE],
-        [arm([1.1, y - 1.5, 0.5], raised ? [2.1, y - 1.9, 0.42] : [2.2 + (blow ? 0.4 : 0), y - 0.75, 0.42], [fx, fy - 0.2, 0.36]), SHADE], ...claws(fx, fy, SHADE),
-        ...foot(0.55 - step * 0.3, 1.5, SHADE), ...foot(-0.75 + step * 0.3, 1.7, MAIN),
-        ...[[-1.6, -1, -2.5, -1.4], [-1.5, -1.8, -2.4, -2.5]].map(([x, v, tx, tv]) => horn(x, y + v + 0.3, tx, y + tv + 0.3, 0.36)),
-        [shape([-1.2, y + 0.45], [-2.1, y - 0.6, -1.7, y - 1.7], [-1.2, y - 2.8, 0.2, y - 2.7], [1.6, y - 2.4, 1.75, y - 1.2], [1.6, y, 0.8, y + 0.5], [-0.2, y + 0.8, -1.2, y + 0.45]), MAIN],
-        [shape([0.3, y - 0.95], [1.5, y - 1], [1.45, y - 0.3], [0.95, y + 0.25], [0.35, y - 0.1]), SHADE, 0], [strip([0.45, y - 0.6, 0.07], [1.4, y - 0.7, 0.07]), MAIN, 0], [strip([0.5, y - 0.2, 0.07], [1.25, y - 0.3, 0.07]), MAIN, 0],
-        [shape([-1, y + 0.05], [0.3, y + 0.45], [1.1, y + 0.05], [1, y + 0.9], [0.55, y + 0.65], [0.2, y + 1.2], [-0.2, y + 0.75], [-0.7, y + 1.1]), SHADE],
-        ...placed(turned(skull, tilt, 0, 0), new DOMMatrix().translate(hx, hy).scale(0.98, 1.24)),
-        [arm([-0.75, y - 1.55, 0.68], raised ? [-1.7, y - 1.4, 0.52] : [blow ? 0.6 : -0.75 + step * 0.15, y - 0.55, 0.5], [nx, ny - 0.2, 0.42]), MAIN], ...claws(nx, ny, MAIN),
-      ];
-    },
     // What gets up of a devil: its horns, its ribs and a leg bone for a club.
     risen({ step, lift, reach, raised }) {
       const y = -1.35 - lift;
@@ -291,42 +246,6 @@ export function paintFiends({ strip, arm, leg, fang, held, placed, moved, turned
         [strip([0.7, y - 1.12, 0.04], [0.72, y - 0.92, 0.04]), DARK, 0], [strip([0.95, y - 1.12, 0.04], [0.95, y - 0.92, 0.04]), DARK, 0], [shape([1.42, y - 1.45], [1.6, y - 1.38], [1.45, y - 1.25]), DARK, 0],
         [strip([...at(-0.5, 0), 0.13], [...at(1.5, 0), 0.13]), MAIN], ...[-0.22, 0.22].map((n) => [ellipse(...at(1.65, n), 0.25), MAIN, 0.8]),
         [strip([0.1, y - 0.95, 0.15], [raised ? -0.5 : 0.45, y - 0.35 - (raised ? 0.6 : 0), 0.12], [hx, hy, 0.17]), MAIN],
-      ];
-    },
-    // A kiln that walks: a cracked iron belly with a mouth full of fire, crooked chimneys for shoulders, fists of cooled slag, a small head sunk between them.
-    furnace({ step, lift, reach, raised }) {
-      const y = -1.5 - lift * 0.3;
-      const blow = Math.max(0, reach);
-      const glow = lift * 1.2;
-      const [fx, fy] = raised ? [1.1, y - 3.6] : blow ? [2.2, -0.75] : [-1.75 + step * 0.3, -0.85];
-      const [ex, ey] = raised ? [-0.6, y - 2.9] : blow ? [0.2, y - 1.05] : [-2.15 + step * 0.1, y - 0.55];
-      const chimney = (x, top, w, bend, color) => { // built of lumps, one leaning on the other
-        const mid = (top - 1.6) / 2;
-        return [
-          [shape([x - w * 1.15, y - 1.5], [x - w * 0.95 + bend * 0.5, y + mid + 0.5], [x - w * 1.2 + bend, y + mid], [x - w * 0.75 + bend * 0.7, y + mid - 0.45], [x - w * 0.95 + bend * 0.2, y + top], [x + w * 0.95 + bend * 0.2, y + top], [x + w * 0.7 + bend * 0.8, y + mid - 0.4], [x + w * 1.05 + bend, y + mid + 0.1], [x + w * 0.8 + bend * 0.4, y + mid + 0.55], [x + w * 1.2, y - 1.5]), color],
-          [shape([x - w * 0.8, y + top - 0.1], [x - w * 1.5, y + top - 0.8 - glow, x - w * 0.7, y + top - 1.3 - glow], [x - w * 0.35, y + top - 0.8], [x + w * 0.15, y + top - 1.75 - glow], [x + w * 0.5, y + top - 0.85], [x + w * 1.1, y + top - 1.15], [x + w * 1.3, y + top - 0.4, x + w * 0.8, y + top - 0.05]), ACCENT],
-          [shape([x - w * 1.35, y + top + 0.35], [x - w * 1.5, y + top - 0.05], [x - w * 0.9, y + top - 0.35], [x - w * 0.35, y + top - 0.08], [x + w * 0.3, y + top - 0.3], [x + w * 0.75, y + top - 0.02], [x + w * 1.4, y + top - 0.25], [x + w * 1.25, y + top + 0.4], [x, y + top + 0.22]), SHADE], // a broken rim
-        ];
-      };
-      const fist = (x, v, color = SHADE) => [shape([x - 0.8, v + 0.05], [x - 0.75, v - 0.5], [x - 0.25, v - 0.62], [x + 0.05, v - 0.82], [x + 0.55, v - 0.6], [x + 0.95, v - 0.2], [x + 0.75, v + 0.2], [x + 0.85, v + 0.6], [x + 0.1, v + 0.72], [x - 0.65, v + 0.62]), color];
-      const foot = (x, w, color) => [shape([x - 0.55 * w, y + 0.6], [x + 0.5 * w, y + 0.6], [x + 0.45 * w, -0.6], [x + 0.9 * w, -0.45], [x + 1.05 * w, 0], [x - 0.7 * w, 0], [x - 0.85 * w, -0.35], [x - 0.55 * w, -0.65]), color];
-      const bar = (x, bow) => [strip([x - 0.05, y - 0.95, 0.13], [x + bow, y - 0.2, 0.09], [x + 0.05, y + 0.66, 0.14]), SHADE, 0.6];
-      return [
-        [arm([1.2, y - 1.3, 0.42], [2 + blow * 0.5, y - 0.8, 0.36], [2.35 + blow - step * 0.15, -0.95, 0.34]), SHADE], fist(2.45 + blow, -0.65),
-        foot(0.65 - step * 0.35, 0.85, SHADE), foot(-0.65 + step * 0.35, 0.95, MAIN),
-        ...turned(chimney(-1.05, -3.6, 0.5, -0.3, MAIN), -20, -1, y - 1.4), ...turned(chimney(-0.1, -3.1, 0.38, 0.26, MAIN), -4, 0, y - 1.4),
-        [shape([-1.35, y + 0.75], [-1.95, y + 0.1], [-1.95, y - 0.75], [-1.65, y - 1.5], [-1.05, y - 2.1], [-0.2, y - 2.3], [0.7, y - 2.15], [1.5, y - 1.6], [1.8, y - 0.7], [1.75, y + 0.15], [1.25, y + 0.75], [0, y + 1.05, -1.35, y + 0.75]), MAIN], // cast in one rough piece
-        ...crack([-1.75, y - 0.7, 0.05], [-1.35, y - 0.95, 0.13], [-1.15, y - 1.4, 0.13], [-0.6, y - 1.55, 0.12], [-0.35, y - 1.95, 0.05]), ...crack([-1.3, y - 1.05, 0.11], [-1.05, y - 0.6, 0.1], [-1.2, y - 0.2, 0.05]), ...crack([0.55, y - 1.95, 0.05], [0.75, y - 1.45, 0.12], [0.6, y - 1.1, 0.05]),
-        [shape([-0.75, y + 0.35], [-0.8, y - 0.35], [-0.35, y - 0.85], [0.1, y - 0.8], [0.45, y - 1.1], [1.05, y - 0.75], [1.45, y - 0.15], [1.3, y + 0.45], [0.35, y + 0.75, -0.75, y + 0.35]), DARK],
-        [shape([-0.5, y + 0.33], [-0.65, y - 0.1, -0.25, y - 0.35 - glow], [0, y - 0.1], [0.3, y - 0.75 - glow], [0.65, y - 0.15], [1, y - 0.5 - glow], [1.3, y, 1.15, y + 0.38], [0.35, y + 0.58, -0.5, y + 0.33]), ACCENT, 0],
-        bar(-0.22, -0.12), bar(0.38, 0.1), bar(0.95, 0.16),
-        [shape([1, y - 2.35], [0.35, y - 2.9, 0.55, y - 3.55], [1, y - 3.1, 1.5, y - 2.75]), SHADE], [shape([1.9, y - 2.5], [2.4, y - 2.9, 2.45, y - 3.45], [2.8, y - 2.8, 2.35, y - 2.2]), SHADE], // horns of slag
-        [shape([0.65, y - 1.3], [0.6, y - 2.05], [0.95, y - 2.75], [1.45, y - 2.6], [1.85, y - 2.85], [2.4, y - 2.5], [2.7, y - 1.85], [2.35, y - 1.35]), MAIN], // a head like a lump of ore
-        [shape([1.15, y - 2.2], [1.65, y - 2.12], [1.85, y - 1.85], [1.5, y - 1.72], [1.1, y - 1.85]), DARK, 0], [shape([1.25, y - 2.06], [1.7, y - 1.93], [1.35, y - 1.84]), ACCENT, 0], [shape([2.05, y - 2.1], [2.5, y - 2.15], [2.55, y - 1.85], [2.15, y - 1.78]), DARK, 0], [shape([2.12, y - 1.94], [2.45, y - 2.05], [2.35, y - 1.86]), ACCENT, 0], // two holes, not alike
-        [strip([1, y - 2.36, 0.08], [1.85, y - 2.02, 0.12], [2.6, y - 2.24, 0.07]), SHADE, 0],
-        [shape([0.7, y - 1.65], [1.15, y - 1.45], [1.7, y - 1.52], [2.3, y - 1.4], [2.8, y - 1.7], [2.85, y - 1.05], [2.45, y - 0.72], [1.4, y - 0.7], [0.85, y - 1.05]), SHADE], [fang(1.4, y - 1.38, 0.15, 0.4, -0.06), ACCENT], [fang(1.95, y - 1.4, 0.11, 0.24), ACCENT], [fang(2.4, y - 1.4, 0.16, 0.48, 0.06), ACCENT],
-        [arm([-1.1, y - 1.3, 0.55], [ex, ey, 0.42], [fx - 0.1, fy - 0.3, 0.4]), MAIN],
-        fist(fx, fy), [strip([fx - 0.78, fy - 0.3, 0.05], [fx - 0.4, fy - 0.2, 0.1], [fx - 0.2, fy + 0.1, 0.12], [fx + 0.25, fy + 0.15, 0.11], [fx + 0.45, fy + 0.45, 0.08], [fx + 0.5, fy + 0.65, 0.03]), ACCENT, 0], [strip([fx + 0.2, fy + 0.13, 0.1], [fx + 0.35, fy - 0.2, 0.08], [fx + 0.3, fy - 0.65, 0.03]), ACCENT, 0], // still hot inside
       ];
     },
   };
@@ -367,13 +286,6 @@ export function paintFiends({ strip, arm, leg, fang, held, placed, moved, turned
       [shape([-0.9, -0.05], [-2.4, 0.1, -3.7, -0.5], [-2.6, -0.8, -1.2, -0.75], [0.3, -1.05, 1.4, -0.6], [2.6, -0.8, 3.1, -0.2], [2.4, 0.05, 1.3, -0.05]), MAIN],
       [strip([-2.3, -0.4, 0.05], [-1.8, -0.55, 0.12], [-1.3, -0.35, 0.11], [-0.7, -0.55, 0.13], [-0.1, -0.35, 0.12], [0.6, -0.55, 0.05]), SHADE, 0], [strip([2.1, -0.55, 0.06], [2.5, -0.4, 0.06]), DARK, 0],
     ],
-    archfiend: () => [
-      [shape([-2.3, 0], [-2.5, -1.3, -1, -1.6], [0.8, -1.8, 1.4, -0.8], [1.5, 0]), MAIN], [arm([-1, -0.9, 0.5], [-2, -0.4, 0.4], [-3.4, -0.25, 0.3]), MAIN],
-      [shape([1, 0], [0.8, -0.9], [1.6, -0.5], [3.6, -0.4], [3.7, 0]), MAIN], [shape([1.1, -0.8], [3.4, -0.5], [3.3, -0.75], [1.4, -1.2]), DARK],
-      [shape([0.7, -0.8], [0.5, -2, 1.7, -2.1], [3, -2, 3.8, -1.2], [3.7, -0.9], [1.6, -1]), MAIN], ...[1.9, 2.5, 3.3].map((x) => [shape([x - 0.15, -1], [x, -0.6], [x + 0.17, -0.97]), MAIN, 0.6]),
-      [strip([1.1, -1.8, 0.28], [0.3, -2.4, 0.22], [-0.7, -2.4, 0.1]), SHADE], [strip([0.4, -2.3, 0.18], [0.1, -3.1, 0.08]), SHADE], [strip([1.8, -1.9, 0.26], [2.1, -2.7, 0.2], [1.7, -3.3, 0.09]), SHADE], [strip([2.05, -2.5, 0.16], [2.8, -2.9, 0.07]), SHADE],
-      [strip([1.6, -1.6, 0.08], [2.3, -1.45, 0.08]), DARK, 0],
-    ],
     caller: () => [
       ...[[-1.1, -1.7], [-0.4, -2]].map(([a, b]) => [shape([a, -0.5], [a - 0.7, b * 0.7, a - 0.3, b], [a - 0.1, b * 0.7, a + 0.4, -0.6]), ACCENT]),
       [strip([-1.7, -0.3, 0.2], [-2.6, -0.7, 0.14], [-3.1, -0.15, 0.1]), SHADE],
@@ -384,14 +296,6 @@ export function paintFiends({ strip, arm, leg, fang, held, placed, moved, turned
       [strip([-1.9, -0.15, 0.15], [-0.6, -0.4, 0.15]), SHADE], [strip([-0.9, -0.12, 0.16], [0.7, -0.45, 0.16]), MAIN], [strip([0.2, -0.1, 0.13], [1.7, -0.2, 0.13]), MAIN],
       ...[-0.7, -0.2].map((x) => [shape([x, -0.2], [x - 0.1, -1, x + 0.6, -0.9], [x + 0.1, -0.7, x + 0.25, -0.2]), MAIN]),
       [shape([0.6, -0.2], [0.5, -1, 1.1, -1], [1.8, -0.9, 1.9, -0.3], [1.3, -0.05, 0.6, -0.2]), MAIN], [shape([1.05, -0.75], [1.5, -0.65], [1.25, -0.4]), DARK, 0],
-    ],
-    furnace: () => [
-      ...[[-1.2, -1.6, -58], [-1.1, -2, -16]].flatMap(([x, y, a]) => turned([[shape([x - 0.4, y + 1], [x - 0.5, y + 0.2], [x - 0.25, y - 0.7], [x + 0.3, y - 0.7], [x + 0.25, y + 0.1], [x + 0.45, y + 1]), MAIN], [shape([x - 0.5, y - 0.35], [x - 0.45, y - 0.85], [x, y - 0.65], [x + 0.5, y - 0.9], [x + 0.4, y - 0.4]), SHADE]], a, x, y + 1)),
-      [shape([-1.8, 0], [-2, -1.4, -0.8, -1.7], [0.8, -1.9, 1.4, -1], [1.7, -0.3, 1.5, 0]), MAIN],
-      [shape([-0.8, -0.2], [-0.9, -1.1, 0.1, -1.2], [1, -1, 0.9, -0.25]), DARK], [shape([-0.5, -0.25], [-0.2, -0.6], [0.1, -0.4], [0.4, -0.7], [0.6, -0.25]), ACCENT, 0],
-      ...[-0.3, 0.3].map((x) => [strip([x, -1.1, 0.09], [x + 0.05, -0.2, 0.09]), SHADE, 0.6]),
-      [shape([1.3, 0], [1.2, -0.95, 1.9, -1], [2.8, -0.9, 2.8, 0]), MAIN], [strip([1.7, -0.7, 0.09], [2.4, -0.55, 0.09]), DARK, 0], [fang(2, -0.1, 0.13, 0.4), ACCENT],
-      [arm([-0.9, -0.9, 0.42], [-1.5, -0.4, 0.36], [-2.4, -0.35, 0.34]), MAIN], [shape([-3.5, 0], [-3.6, -0.5], [-3.1, -0.95], [-2.6, -0.75], [-2.25, -0.4], [-2.35, 0]), SHADE],
     ],
   };
   return { body, dead };

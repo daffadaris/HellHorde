@@ -97,12 +97,12 @@ test('Dragon ride: burns the line that was dragged, or the road after a tap, and
 });
 
 test('Meteor: says whom it hit and who fell, for the dark shapes in its flash', () => {
-  const game = field([{ ...SPOT }, { ...SPOT, type: 'boss' }, { ...SPOT, under: true }, { ...BACK }]);
+  const game = field([{ ...SPOT }, { ...SPOT, type: 'maw' }, { ...SPOT, under: true }, { ...BACK }]);
   game.enemies[0].hp = 10;
   call(game, 'meteor', SPOT);
   const struck = [];
   run(game, 1, () => struck.push(...game.events.filter((e) => e.power === 'meteor')));
-  assert.deepEqual(struck[0].at.map((o) => [o.type, o.fell]), [['imp', true], ['boss', false]]);
+  assert.deepEqual(struck[0].at.map((o) => [o.type, o.fell]), [['imp', true], ['maw', false]]);
 });
 
 test('a Mage school repeats every spell, and nothing of them outlives the wave', () => {

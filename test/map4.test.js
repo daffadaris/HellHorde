@@ -61,8 +61,8 @@ test('the skull gate stays shut until its wave, and from there they walk straigh
   assert.ok(route.length > 40 && route.every((p) => overRift(p.x, p.y)));
 });
 
-test('a Hell King only fits through the two great gates', () => {
-  for (let wave = 1; wave <= LAST_WAVE; wave++) assert.deepEqual(gatesAt(wave, 'boss'), PORTALS.slice(0, 2));
+test('a boss only fits through the two great gates', () => {
+  for (let wave = 1; wave <= LAST_WAVE; wave++) assert.deepEqual(gatesAt(wave, 'widow'), PORTALS.slice(0, 2));
   assert.equal(gatesAt(opening, 'imp').length, 5);
 });
 
@@ -99,7 +99,7 @@ test('burnt bodies, and those far away, stay down', () => {
 test('the bell reaches flyers too, stops everyone for a moment and breaks the risen', () => {
   const [slot] = slotsOf('chapel');
   const { x, y } = SLOTS[slot];
-  const game = fight([devil('imp', x + 40, y + 30), devil('winged', x + 50, y + 20), devil('risen', x + 40, y + 40), devil('boss', x + 60, y + 30), devil('imp', x + 300, y)], (g) => assert.ok(build(g, slot, 'chapel')));
+  const game = fight([devil('imp', x + 40, y + 30), devil('winged', x + 50, y + 20), devil('risen', x + 40, y + 40), devil('headsman', x + 60, y + 30), devil('imp', x + 300, y)], (g) => assert.ok(build(g, slot, 'chapel')));
   step(game);
   const [imp, winged, risen, king, far] = game.enemies.map((e) => 1e9 - e.hp);
   assert.ok(imp > 0 && winged === imp && king > 0 && far === 0);

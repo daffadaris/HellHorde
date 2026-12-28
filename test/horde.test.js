@@ -28,7 +28,8 @@ test('both maps bring enemies of their own, a new one after wave 10, and end wit
   for (let w = 1; w <= LAST_WAVE; w++) assert.ok(waveGroups(w).length <= 4, `wave ${w} does not fit in the bar`);
   for (const type of ['winged', 'brood', 'bomber', 'shaman']) assert.ok(first(type) > 3, type);
   assert.ok(first('shaman') > 10);
-  assert.equal(first('furnace'), LAST_WAVE);
+  assert.equal(first('widow'), LAST_WAVE);
+  assert.equal(first('headsman'), 10);
 });
 
 test('a Winged devil flies over standing walls to the nearest building, then to the core', () => {
@@ -105,23 +106,6 @@ test('Mites crawl out of a dead Broodmother, on her side of the rift, and the wa
   assert.deepEqual(game.enemies.map((e) => [e.type, e.hp, e.over]), Array(ENEMIES.brood.brood).fill(['mite', enemyHp('mite', 1), false]));
   run(game, 3);
   assert.ok(new Set(game.enemies.map((e) => `${Math.round(e.x)},${Math.round(e.y)}`)).size > 4, 'they stay in one spot');
-});
-
-test('a Furnace silences the towers around it for a while, not those further off, and Frost hurts it most', () => {
-  const { x, y } = SLOTS[TOWER];
-  const shots = (dx) => {
-    const game = fight([['furnace', x + dx, y, 1e9], ['imp', x - 20, y, 1e9]], (g) => raise(g, TOWER, 'bolt'));
-    let n = 0;
-    run(game, ENEMIES.furnace.scorch.every + 2, (g) => {
-      Object.assign(g.enemies[0], { x: x + dx, y });
-      Object.assign(g.enemies[1], { x: x - 20, y });
-      if (g.time > ENEMIES.furnace.scorch.every + 0.1) n += g.events.filter((e) => e.type === 'fire').length;
-    });
-    return n;
-  };
-  assert.equal(shots(-ENEMIES.furnace.reach + 10), 0);
-  assert.ok(shots(-ENEMIES.furnace.reach - 10) > 0);
-  assert.ok(ENEMIES.furnace.takes.frost > 1);
 });
 
 test('hounds of a real wave turn on a camp close to their road', () => {

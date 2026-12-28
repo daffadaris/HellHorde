@@ -3,7 +3,7 @@ import { MAP, FIELD, sunk, gatesAt, BONES, cliffs, along, onBridge, TIDAL, highT
 import { GAIN, KIT, SOULS, canUse, improved, isKnown, powerOf, rank } from './tech.js';
 
 // The same fields in the same order for every type keeps the horde's code fast.
-const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, { hp, speed, atk, bounty, size, takes = {}, raids = false, hunts = false, king = false, flies = 0, heals = 0, blast = 0, reach = 0, brood = 0, scorch = null, digs = false, raises = 0, hurls = 0, every = 1, swims = false, rouses = 0 }]) => [type, { hp, speed, atk, bounty, size, takes, raids, hunts, king, flies, heals, blast, reach, brood, scorch, digs, raises, hurls, every, swims, rouses }]));
+const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, { hp, speed, atk, bounty, size, takes = {}, raids = false, hunts = false, king = false, flies = 0, heals = 0, blast = 0, reach = 0, brood = 0, trick = null, digs = false, raises = 0, hurls = 0, every = 1, swims = false }]) => [type, { hp, speed, atk, bounty, size, takes, raids, hunts, king, flies, heals, blast, reach, brood, trick, digs, raises, hurls, every, swims }]));
 export const STEP = 1 / 30; // drawing smooths the moves in between
 
 /** `tech` holds the ranks researched in the tech tree (null: all is open, nothing improved), `hard` makes it the battle's hard trial. */
@@ -252,6 +252,7 @@ function preyOf(map, { x, y }) {
 const FEAR = 0.35;
 /** The bridge an enemy heads for: the shortest way, unless towers make another one safer. `mood` varies per enemy. */
 export function chooseBridge(game, type, from, mood = () => 1) {
+  if (MAP.ways?.[type]) return MAP.ways[type][1];
   const map = mapOf(game);
   const field = ENEMIES[type].raids ? map.raid : map.all;
   const cost = BRIDGES.map((bridge, b) => (highTide(game.wave) && TIDAL.includes(bridge) ? Infinity : CROSSING[b].dist[cellAt(from.x, from.y)] + field.dist[farSide[b]] + map.risk[b] * FEAR * ENEMIES[type].fear) * mood(b));
@@ -332,7 +333,7 @@ export function clearOut(game) {
     const towers = KIT.towers.all.filter((id) => isKnown(game, id));
     game.kit = [...kit, ...(kit.some((id) => towers.includes(id)) ? [] : towers.slice(0, KIT.towers.max)), ...KIT.buildings.all.filter((id) => !kit.includes(id))];
   }
-  return gone.length > 0 || fewer;
+  return gone.length > 0 || fewer || [...game.enemies, ...game.queue].some(({ type }) => !ENEMIES[type]);
 }
 
 /** Raises what stands on a slot by a level. After level 3 it needs the `form` it is to take. */
@@ -530,7 +531,7 @@ function moveTroops(game, dt) {
 
     if (g.seek) lookOut(game, t, g, dt);
     const duel = t.type === 'slayer' && t.goal; // he wants nobody else
-    // Keep as many as he can within arm's reach busy; Brutes count for three, and a Hell King walks on regardless.
+    // Keep as many as he can within arm's reach busy; Brutes count for three, and a boss walks on regardless.
     const near = [];
     const reach = size + 4;
     const wide = Math.ceil((reach + 6) / HASH);
@@ -779,7 +780,7 @@ function devil(game, type, x, y, bridge, over) {
   const hp = enemyHp(type, game.wave, game.hard);
   return {
     type, def: TRAITS[type], hp, maxHp: hp, x, y, px: x, py: y, bridge, over,
-    cooldown: random(game), rhythm: 0.5 + random(game) * 0.9, slow: 0, slowLeft: 0, frozen: 0, stun: -9, burn: 0, burnLeft: 0, catching: false, brittle: 1, brittleLeft: 0, burst: 0, held: null, wounded: -1, thirds: 3, wet: false, marked: 0, marks: 0, haul: 0, by: null, aloft: null, shove: 0, blowX: 0, blowY: 0, hurt: 0, aim: 0, striking: false, under: false, left: Infinity,
+    cooldown: random(game), rhythm: 0.5 + random(game) * 0.9, slow: 0, slowLeft: 0, frozen: 0, stun: -9, burn: 0, burnLeft: 0, catching: false, brittle: 1, brittleLeft: 0, burst: 0, held: null, wounded: -1, trick: ENEMIES[type].trick?.every ?? 0, wind: 0, rest: 0, haste: 0, hasteLeft: 0, wet: false, marked: 0, marks: 0, haul: 0, by: null, aloft: null, shove: 0, blowX: 0, blowY: 0, hurt: 0, aim: 0, striking: false, under: false, left: Infinity,
   };
 }
 
@@ -847,9 +848,10 @@ function moveEnemy(game, map, e, self, dt) {
   e.stun -= dt;
   e.brittleLeft -= dt;
   e.marked -= dt;
+  e.hasteLeft -= dt;
   if (e.aloft) { soar(game, e, dt); return; }
   if (e.shove > 0) { blown(game, map, e, dt); return; }
-  if (e.frozen > 0 || e.stun > 0) return;
+  if (e.frozen > 0 || e.stun > 0 || e.wind > 0 || e.rest > 0) return; // `wind` and `rest`: a boss is busy with its trick
 
   const c = cellAt(e.x, e.y);
   if (TOWN_SIDE[c]) e.over = true;
@@ -867,7 +869,7 @@ function moveEnemy(game, map, e, self, dt) {
   }
 
   if (def.digs) dig(game, e, c);
-  let speed = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * (e.under ? 0.6 : 1);
+  let speed = def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * (e.hasteLeft > 0 ? 1 + e.haste : 1) * (e.under ? 0.6 : 1);
   if (HIGH[c]) speed *= CLIMB;
   const trap = map.trapAt[c];
   if (trap >= 0) speed *= stepOnTrap(game, trap, e);
@@ -1145,7 +1147,7 @@ function workMagic(game, dt) {
   const beat = ticks(game, dt, 1);
   if (beat && game.bodies.length) game.bodies = game.bodies.filter((b) => b.until > game.time);
   for (const e of game.enemies) {
-    const { heals, scorch, reach } = e.def;
+    const { heals, trick, reach } = e.def;
     if (e.hp <= 0 || e.frozen > 0 || e.stun > 0) continue;
     if (heals && beat) {
       const weak = around(game, e, reach).filter((o) => o.hp < o.maxHp && !o.def.heals); // they can't keep each other alive
@@ -1153,11 +1155,62 @@ function workMagic(game, dt) {
       if (weak.length) game.events.push({ type: 'heal', x: e.x, y: e.y, r: reach });
     }
     if (e.def.raises && ticks(game, dt, 0.5, e.rhythm)) raise(game, e);
-    if (!scorch || !ticks(game, dt, 1 / scorch.every)) continue;
-    const shut = game.built.flatMap((b, i) => (b && gear(b).range && !gear(b).men && !b.hp && Math.hypot(SLOTS[i].x - e.x, SLOTS[i].y - e.y) < reach ? [i] : []));
-    for (const i of shut) Object.assign(game.built[i], { cooldown: scorch.for, on: [] });
-    if (shut.length) game.events.push({ type: 'scorch', x: e.x, y: e.y, r: reach, seconds: scorch.for, at: shut.map((i) => ({ x: SLOTS[i].x, y: SLOTS[i].y })) });
+    if (trick) perform(game, e, trick, dt);
   }
+}
+
+// What a boss can do, by the kind of its `trick`: whom it reaches now, nearest first, and what happens to them.
+const byGap = (e, list, at = (o) => o) => list.map((o) => ({ o, d: Math.hypot(at(o).x - e.x, at(o).y - e.y) })).filter(({ d }) => d < e.def.reach).sort((a, b) => a.d - b.d).map(({ o }) => o);
+const TRICKS = {
+  gulp: {
+    reaches: (game, e) => byGap(e, game.troops.filter((t) => t.hp > 0 && !t.fleeting && !HEROES[t.type] && MEN[t.type].size < 4)), // heroes and giants stick in his throat
+    act(game, e, { heals }, [t]) {
+      Object.assign(t, { hp: 0, back: armsOfMan(game, t).back, striking: false });
+      if (game.fell.length < 40) game.fell.push({ x: t.x, y: t.y });
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * heals);
+      game.events.push({ type: 'gulp', x: e.x, y: e.y, man: t.type, level: game.built[t.slot]?.level ?? 1, to: { x: t.x, y: t.y } });
+    },
+  },
+  web: {
+    reaches: (game, e) => byGap(e, [...SLOTS.keys()].filter((i) => SLOTS[i].place === 'tower' && game.built[i] && !game.built[i].web), (i) => SLOTS[i]),
+    act(game, e, { count, lasts, taps }, near) {
+      const at = near.slice(0, count);
+      for (const i of at) Object.assign(game.built[i], { web: { left: lasts, taps }, on: [] });
+      game.events.push({ type: 'web', x: e.x, y: e.y, at });
+    },
+  },
+  drum: {
+    reaches: (game, e) => around(game, e, e.def.reach).filter((o) => !o.def.king),
+    act(game, e, { haste, lasts }, near) {
+      for (const o of near) Object.assign(o, { haste, hasteLeft: lasts });
+      game.events.push({ type: 'drum', x: e.x, y: e.y, r: e.def.reach });
+    },
+  },
+};
+/** It counts down to its trick, waits until somebody is in reach, and shows what is coming before it does it. */
+function perform(game, e, trick, dt) {
+  const { reaches, act } = TRICKS[trick.kind];
+  e.rest -= dt;
+  if (e.wind > 0) {
+    if ((e.wind -= dt) > 0) return;
+    const near = reaches(game, e);
+    Object.assign(e, { wind: 0, trick: trick.every, rest: near.length ? trick.rests : 0 }); // whoever got away in time is safe
+    if (near.length) act(game, e, trick, near);
+    return;
+  }
+  if ((e.trick -= dt) > 0) return;
+  const [first] = reaches(game, e);
+  if (first === undefined) return;
+  const at = SLOTS[first] ?? first;
+  Object.assign(e, { wind: trick.winds, striking: false, aim: Math.atan2(at.y - e.y, at.x - e.x) });
+  game.events.push({ type: 'wind', x: e.x, y: e.y });
+}
+/** A tap on a tower under a web: the last one tears it off. Says whether there was one. */
+export function tear(game, slot) {
+  const b = game.built[slot];
+  if (!b?.web) return false;
+  if (--b.web.taps <= 0) b.web = null;
+  return true;
 }
 
 const BURNS = ['fire', 'nest', 'meteor', 'bell']; // what these kill stays dead
@@ -1177,7 +1230,7 @@ function hurt(game, e, dmg, kind, quiet = kind === 'fire' || kind === 'beam') {
   const hit = dmg * (kind in POWERS || kind === 'core' ? 1 : game.edge) * (e.def.takes[kind] ?? 1) * (e.brittleLeft > 0 ? e.brittle : 1) * (e.marked > 0 ? 1 + e.marks : 1);
   e.hp -= hit;
   if (!quiet) e.hurt = 0.1;
-  if (e.hp > 0) { if (e.def.rouses) rouse(game, e); return; }
+  if (e.hp > 0) return;
   const { bounty } = e.def;
   const tithe = Math.max(0, ...game.tithes.filter((t) => Math.hypot(t.x - e.x, t.y - e.y) < t.r).map((t) => t.gold)); // one camp's share, not all
   game.gold += bounty + tithe;
@@ -1196,21 +1249,6 @@ function hurt(game, e, dmg, kind, quiet = kind === 'fire' || kind === 'beam') {
 // What marks a devil: the stronger and the longer one stays.
 function mark(e, seconds, marks) { e.marks = e.marked > 0 ? Math.max(e.marks, marks) : marks; e.marked = Math.max(e.marked, seconds); }
 
-// The Archfiend roars each time a third of its health is gone.
-function rouse(game, e) {
-  const thirds = Math.ceil((e.hp / e.maxHp) * 3);
-  if (thirds >= e.thirds) return;
-  e.thirds = thirds;
-  const pools = SLOTS.filter((_, i) => sunk(i, game.wave));
-  for (const pool of pools) {
-    const shore = Array.from({ length: 16 }, (_, k) => ({ x: pool.x + Math.cos(k * 0.393) * 18, y: pool.y + Math.sin(k * 0.393) * 18 })).filter((p) => TOWN_SIDE[cellAt(p.x, p.y)]);
-    for (let i = 0; i < e.def.rouses && shore.length; i++) {
-      const { x, y } = shore[i % shore.length];
-      game.hatched.push(devil(game, 'imp', x, y, 0, true));
-    }
-  }
-  game.events.push({ type: 'roar', x: e.x, y: e.y, at: pools.map(({ x, y }) => ({ x, y })) });
-}
 const around = (game, { x, y }, r) => game.enemies.filter((e) => e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r + e.def.size);
 const BURN = 3; // seconds
 function ignite(e, burn, catching) {
@@ -1218,7 +1256,7 @@ function ignite(e, burn, catching) {
   e.burnLeft = BURN;
   e.catching = catching;
 }
-// Hell Kings can't be stunned, and nobody twice within three seconds: many Earthshakers would hold the horde forever.
+// Bosses can't be stunned, and nobody twice within three seconds: many Earthshakers would hold the horde forever.
 function daze(e, seconds) {
   if (!e.def.king && !(e.stun > -3)) e.stun = seconds;
 }
@@ -1233,7 +1271,8 @@ function chill(e, slow, seconds) {
 function fireTowers(game, dt) {
   game.built.forEach((b, i) => {
     const arms = b && armsOf(game, b);
-    if (!arms?.range || arms.men) return;
+    if (b?.web && (b.web.left -= dt) <= 0) b.web = null;
+    if (!arms?.range || arms.men || b.web) return;
     b.cooldown -= dt * (game.alarm > 0 ? 2 : 1);
     if (b.cooldown > 0) return;
     const { x, y } = SLOTS[i];
@@ -1703,7 +1742,7 @@ export function step(game, dt = STEP) {
   game.fires = [];
   game.strikes = [];
   game.alarm = game.charge = 0;
-  for (const b of game.built) if (b) b.on = []; // the dead must not end up in the saved run
+  for (const b of game.built) if (b) Object.assign(b, { on: [], web: null }); // the dead must not end up in the saved run
   settleWave(game);
   if (game.wave === LAST_WAVE) {
     game.phase = 'won';

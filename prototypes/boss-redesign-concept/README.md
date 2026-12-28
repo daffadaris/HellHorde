@@ -6,4 +6,6 @@ PROTOTYPE - NOT FOR PRODUCTION
 
 Run `npm start` and open `/prototypes/boss-redesign-concept/`. The page shows every pose of Bellymaw, the Cinder Widow and the Warlord, then all of them beside a tower, a soldier and an imp at one scale, with the champions of wave 10 and a webbed tower.
 
-**Status:** waits for the user's approval. The game still has the Hell King, the Furnace and the Archfiend.
+**Status:** concluded.
+
+**Findings:** the user approved the three bosses and their tricks, and asked for a better spider, a better tongue, champions that are creatures of their own (the first ones were small copies of the bosses) and joints without seams. The drawings were rewritten in `js/bosses.js`; the page shows those.

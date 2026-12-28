@@ -259,8 +259,8 @@ test('every form does something the plain tower can not', () => {
   const [brute, imp] = ['brute', 'imp'].map((type) => versus('bolt', 'impaler', 4, [[type, -40, 0]], 0.6).lost()[0]);
   assert.deepEqual([brute, imp], [KINDS.bolt.forms.impaler.steps[0].dmg, brute], 'an Impaler ignores armor');
 
-  const shaken = versus('cannon', 'quake', 4, [...crowdOf(6), ['boss', -46, 0]], 0.5).all;
-  assert.ok(shaken.slice(0, 6).some((e) => e.stun > 0) && !(shaken[6].stun > 0), 'Hell Kings stay on their feet');
+  const shaken = versus('cannon', 'quake', 4, [...crowdOf(6), ['maw', -46, 0]], 0.5).all;
+  assert.ok(shaken.slice(0, 6).some((e) => e.stun > 0) && !(shaken[6].stun > 0), 'bosses stay on their feet');
 
   const fire = versus('cannon', 'hellfire', 4, crowdOf(6), 0.6);
   const before = fire.lost();
@@ -339,20 +339,20 @@ test('every form of a trap does something the plain trap can not', () => {
   assert.ok(Math.abs(1e9 - lit.hp - burn) <= burn / 4, `burned for ${1e9 - lit.hp} in a second, not ${burn}`);
   assert.ok(lit.burnLeft > 0);
 
-  const held = over('grasp', 4, [['imp', 0], ['boss', 4]]);
+  const held = over('grasp', 4, [['imp', 0], ['maw', 4]]);
   run(held, 1);
-  assert.ok(Math.abs(held.enemies[0].x - x) < 3 && held.enemies[0].stun > 0 && !(held.enemies[1].stun > 0), 'hands hold all but Hell Kings');
+  assert.ok(Math.abs(held.enemies[0].x - x) < 3 && held.enemies[0].stun > 0 && !(held.enemies[1].stun > 0), 'hands hold all but bosses');
 
   const maw = over('maw', 4, [['imp', 0]]);
   maw.built[TRAP].full = KINDS.spikes.forms.maw.steps[0].room;
   run(maw, 0.5);
   assert.equal(maw.kills, 1, 'a full maw makes room again');
 
-  const grave = over('grave', 4, [['brute', 0], ['boss', 2]]);
+  const grave = over('grave', 4, [['brute', 0], ['maw', 2]]);
   const [, king] = grave.enemies;
   run(grave, 2);
   assert.equal(grave.built[TRAP].full, 1);
-  assert.equal(Math.round(king.hp / 1e6), 900, 'it wounds a Hell King once');
+  assert.equal(Math.round(king.hp / 1e6), 900, 'it wounds a boss once');
 });
 
 test('every form of a building does something the plain building can not', () => {
@@ -466,7 +466,7 @@ test('nobody is left behind: every wave ends', () => {
 // ---------- soul beam and masons ----------
 
 test('a soul beam picks the toughest and burns hotter; its forms split it or feed it', () => {
-  const plain = versus('beam', undefined, 3, [['imp', -40, 0, 1e6], ['boss', -44, 0]], 1);
+  const plain = versus('beam', undefined, 3, [['imp', -40, 0, 1e6], ['maw', -44, 0]], 1);
   assert.ok(plain.lost()[1] > 80 && plain.lost()[0] <= 3 * GUARD.dmg, 'only guards shoot at the imp');
   const first = plain.lost()[1];
   run(plain.game, 3);
@@ -477,7 +477,7 @@ test('a soul beam picks the toughest and burns hotter; its forms split it or fee
   const split = versus('beam', 'prism', 4, [['imp', -40, 0], ['imp', -44, 6], ['imp', -40, -6], ['imp', -46, 0]], 0.3);
   assert.equal(split.lost().filter((l) => l > 0).length, 3);
 
-  const fed = versus('beam', 'eater', 4, [['imp', -40, 0, 5], ['boss', -60, 0]]);
+  const fed = versus('beam', 'eater', 4, [['imp', -40, 0, 5], ['maw', -60, 0]]);
   fed.all[1].hp = 1; // the imp counts as the toughest
   fed.all[1].maxHp = 1;
   run(fed.game, 1);
@@ -526,7 +526,7 @@ test('soldiers stand on a road, hold devils up and kill them, and more than they
   assert.ok(met.enemies[0].hp < 200 && met.enemies[0].x < alone.enemies[0].x - 20);
 });
 
-test('fallen soldiers come back from their Barracks, the living heal, and a Hell King walks through them', () => {
+test('fallen soldiers come back from their Barracks, the living heal, and a boss walks through them', () => {
   const { game } = garrison(1, undefined, ({ x, y }) => [['imp', -40, 0]]);
   const [t] = game.troops;
   t.hp = 0;
@@ -539,11 +539,11 @@ test('fallen soldiers come back from their Barracks, the living heal, and a Hell
   assert.ok(Math.hypot(t.x - t.hx, t.y - t.hy) < 2, 'back at his post');
   assert.ok(game.troops[1].hp > 40);
 
-  const { game: king } = garrison(3, undefined, ({ x, y }) => [['boss', x - 26, y]]);
+  const { game: king } = garrison(3, undefined, ({ x, y }) => [['maw', x - 26, y]]);
   run(king, 1);
   const { left } = king.enemies[0];
   run(king, 5);
-  assert.ok(king.enemies[0].left < left - 100, 'nobody stops a Hell King');
+  assert.ok(king.enemies[0].left < left - 100, 'nobody stops a boss');
   assert.ok(king.troops.some((o) => o.hp < o.life), 'but he hits them');
 });
 

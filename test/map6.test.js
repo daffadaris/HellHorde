@@ -9,7 +9,7 @@ const { STEP, build, cast, createGame, earlyBonus, income, previewRoute, startWa
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
-const devil = (type, x, y, hp = 1e9) => ({ type, def: { takes: {}, ...ENEMIES[type] }, hp, maxHp: hp, x, y, px: x, py: y, bridge: 0, over: overRift(x, y), under: false, thirds: 3, wet: false, cooldown: 0, rhythm: 0, slow: 0, slowLeft: 0, frozen: 0, stun: -9, shove: 0, burn: 0, burnLeft: 0, brittle: 1, brittleLeft: 0, hurt: 0, aim: 0, left: 100 });
+const devil = (type, x, y, hp = 1e9) => ({ type, def: { takes: {}, ...ENEMIES[type] }, hp, maxHp: hp, x, y, px: x, py: y, bridge: 0, over: overRift(x, y), under: false, wet: false, cooldown: 0, rhythm: 0, slow: 0, slowLeft: 0, frozen: 0, stun: -9, shove: 0, burn: 0, burnLeft: 0, brittle: 1, brittleLeft: 0, hurt: 0, aim: 0, left: 100 });
 function fight(enemies, setup = () => {}) {
   const game = createGame(1);
   game.gold = 5000;
@@ -40,7 +40,7 @@ test('the plan is sound: free spots, a closed wall, and enough ground the lava n
 
 test('every portal reaches the wall', () => {
   const quiet = createGame(1);
-  for (const p of PORTALS) for (const type of ['imp', 'salamander', 'archfiend']) { const end = previewRoute(quiet, type, p).at(-1); assert.ok(Math.abs(outside(end.x, end.y)) < 30, `${type} from ${p.x},${p.y}`); }
+  for (const p of PORTALS) for (const type of ['imp', 'salamander', 'warlord']) { const end = previewRoute(quiet, type, p).at(-1); assert.ok(Math.abs(outside(end.x, end.y)) < 30, `${type} from ${p.x},${p.y}`); }
 });
 
 test('the lava takes a spot for good and pays back all that was spent on it, soldiers and all', () => {
@@ -93,28 +93,6 @@ test('a Salamander swims where others need a bridge, and the wall stops it', () 
   assert.ok(ENEMIES.salamander.takes.frost >= 3);
 });
 
-test('the Archfiend roars at each third, and devils climb out of every pool and find the fort', () => {
-  const boss = devil('archfiend', 700, 190, 9000);
-  const game = fight([boss], (g) => { g.wave = 20; });
-  Object.assign(game, { coreHp: 1e9 });
-  const roars = [];
-  const listen = (g) => { g.coreHp = 1e9; roars.push(...g.events.filter((e) => e.type === 'roar')); };
-  run(game, 1, listen);
-  assert.equal(roars.length, 0);
-  const strike = (hp) => { boss.hp = hp; game.mana = 100; assert.ok(cast(game, 'smite', boss.x, boss.y)); };
-  strike(5900);
-  run(game, 1, listen);
-  assert.equal(roars.length, 1);
-  assert.equal(roars[0].at.length, LOW.length);
-  assert.equal(game.enemies.filter((e) => e.type === 'imp').length, LOW.length * ENEMIES.archfiend.rouses);
-  strike(2900);
-  run(game, 1, listen);
-  assert.equal(roars.length, 2);
-  boss.def.speed = 0;
-  run(game, 45, listen);
-  for (const e of game.enemies.filter((o) => o.type === 'imp')) assert.ok(outside(e.x, e.y) < 40, `one is stuck at ${Math.round(e.x)},${Math.round(e.y)}`);
-});
-
 test('the sluice waits for a crowd on its road and then burns all of it', () => {
   const [x, y] = MAP.sluice[2];
   const crowd = (n) => Array.from({ length: n }, (_, i) => Object.assign(devil('imp', x - 6 + i, y, 1e5), { stun: 60 }));
@@ -141,12 +119,12 @@ test('the griffin dives on the thickest crowd, flyers too', () => {
   assert.ok(crowd.some((e) => e.type === 'winged' && e.hp < 1e5));
 });
 
-test('the lava rises in light waves, Salamanders start small, and only the last wave brings the Archfiend', () => {
+test('the lava rises in light waves, Salamanders start small, and only the last wave brings the Warlord', () => {
   const size = (w) => waveGroups(w).reduce((sum, g) => sum + g.count, 0);
   for (const w of new Set(LOW.map((i) => SLOTS[i].sinks))) assert.ok(size(w) < size(w + 1), `wave ${w} is no breather`);
   const first = Array.from({ length: LAST_WAVE }, (_, i) => i + 1).find((w) => waveGroups(w).some((g) => g.type === 'salamander'));
   assert.ok(first >= 3 && waveGroups(first).find((g) => g.type === 'salamander').count <= 8);
-  for (let w = 1; w <= LAST_WAVE; w++) { assert.ok(waveGroups(w).length <= 4); assert.equal(waveGroups(w).some((g) => g.type === 'archfiend'), w === LAST_WAVE); }
+  for (let w = 1; w <= LAST_WAVE; w++) { assert.ok(waveGroups(w).length <= 4); assert.equal(waveGroups(w).some((g) => g.type === 'warlord'), w === LAST_WAVE); }
   assert.ok(KINDS.griffin.steps[0].cost + KINDS.sluice.steps[0].cost < 5 * income(createGame(1)).total + 1000);
 });
 

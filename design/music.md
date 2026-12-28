@@ -19,7 +19,7 @@ All four share a key and a slow tempo, so the game can fade from one to the next
 
 ## assets/music-boss.mp3 (while a boss is alive)
 
-    Instrumental only, no vocals. Creepy, slow, crushing dark fantasy music for a giant demon king walking in. 60 BPM, D minor, about 90 seconds. Huge slow drums, very low brass swells, a deep pipe organ, dissonant strings and a tolling bell. Heavy and full of dread, never fast. Keep the same level from start to end, with no intro and no final ending, so it can loop.
+    Instrumental only, no vocals. Creepy, slow, crushing dark fantasy music for a giant monster walking in. 60 BPM, D minor, about 90 seconds. Huge slow drums, very low brass swells, a deep pipe organ, dissonant strings and a tolling bell. Heavy and full of dread, never fast. Keep the same level from start to end, with no intro and no final ending, so it can loop.
 
 ## assets/music-dawn.mp3 (after a win)
 

@@ -7,22 +7,26 @@
 // - Mains differ in lightness, not only in hue, for color-blind players.
 import { ENEMIES, MEN } from './data.js';
 import { ARMY } from './army.js';
+import { BOSSES } from './bosses.js';
 import { FIEND_COLORS, FIEND_REACH, paintFiends } from './fiends.js';
 import { INK, ellipse, shape } from './paint.js';
 
-export const FRAMES = { walk: 0, windup: 4, blow: 5, hurt: 6, dead: 7 };
+export const FRAMES = { walk: 0, windup: 4, blow: 5, hurt: 6, special: 6, dead: 7, after: 8 }; // bosses never flinch: that frame shows their trick. Only Bellymaw has the last one
 const COUNT = 8;
-const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1, boss: 4.9 }; // half a frame, in body radii
-/** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii. */
+const REACH = { imp: 4.1, hound: 4.1, mite: 3.45, brute: 3.9, raider: 4.1 }; // half a frame, in body radii
+/** The ground under a body: how far ahead of its feet the middle lies, and half its width, in body radii; then how high its health bar hangs, if not as high as others'. */
 export const STANCE = {
-  hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], furnace: [0.1, 1.8], archfiend: [0.2, 1.9],
+  hound: [0, 1.7], mite: [0, 1.7], brute: [0.4, 1.8], brood: [-0.5, 2.6], digger: [0.2, 2], scorpion: [0, 2.1], salamander: [-0.2, 2.6], 
+  maw: [0, 1.8, 3.5], widow: [0, 2, 3.5], warlord: [0, 1.5, 4], tusker: [0.2, 1.6, 3.8], headsman: [0, 1.3], gatehound: [0.2, 1.6, 4.4],
 };
 export const PLAIN = [0, 1.25]; // everyone else
 const GROUND = 0.6; // how far above the lower edge of its frame it stands, in body radii
 // Shade, main color, accent.
 export const COLORS = {
   imp: ['#b01c22', '#ff4a34', '#ffe9b0'], hound: ['#8f3a12', '#f58a1c', '#fff3c4'], mite: ['#6e7f94', '#eef5f8', '#c82838'],
-  brute: ['#6f3fb4', '#a868f0', '#fbeeff'], raider: ['#0f5f60', '#2cc7b8', '#ffd55a'], boss: ['#43303f', '#b81d33', '#ffb62e'],
+  brute: ['#6f3fb4', '#a868f0', '#fbeeff'], raider: ['#0f5f60', '#2cc7b8', '#ffd55a'], 
+  maw: ['#5c321a', '#b8692f', '#f0cf9c'], widow: ['#43302c', '#8a2c40', '#ffa63c'], warlord: ['#5c1c1c', '#c23a32', '#f0dcc0'],
+  tusker: ['#40282a', '#9a5a48', '#f0dcb4'], headsman: ['#2f201c', '#74503f', '#ffc23a'], gatehound: ['#463029', '#9a7260', '#ff9a34'],
 };
 const [SHADE, MAIN, ACCENT, DARK] = [0, 1, 2, 3];
 
@@ -67,20 +71,6 @@ const fork = (at, far) => [
   [strip([...at(far - 2.5, 0), 0.09], [...at(far, 0), 0.09]), ACCENT],
   [shape(at(far - 0.1, -0.12), [...at(far - 0.1, -0.7), ...at(far + 1, -0.72)], at(far + 0.35, -0.3), at(far + 1.2, 0), at(far + 0.35, 0.3), at(far + 1, 0.72), [...at(far - 0.1, 0.7), ...at(far - 0.1, 0.12)]), ACCENT],
 ];
-const axe = (at, far) => [
-  [strip([...at(far - 2.15, 0), 0.13], [...at(far + 0.9, 0), 0.13]), ACCENT],
-  [shape(at(far, -0.1), [...at(far + 0.1, -0.7), ...at(far - 0.35, -1.25)], [...at(far + 1.7, -1.1), ...at(far + 1.6, 0)], [...at(far + 1.7, 1.1), ...at(far - 0.35, 1.25)], [...at(far + 0.1, 0.7), ...at(far, 0.1)]), SHADE],
-  [shape(at(far - 0.35, -1.25), [...at(far + 1.7, -1.1), ...at(far + 1.6, 0)], [...at(far + 1.7, 1.1), ...at(far - 0.35, 1.25)], [...at(far + 1.25, 0.95), ...at(far + 1.2, 0)], [...at(far + 1.25, -0.95), ...at(far - 0.35, -1.25)]), ACCENT],
-];
-// A hand closed around something at `d`: the back of it above, three clawed fingers over the front.
-const grip = (at, d, color) => [
-  [shape(at(d - 0.38, 0.1), [...at(d - 0.44, -0.44), ...at(d, -0.44)], [...at(d + 0.44, -0.44), ...at(d + 0.38, 0.1)]), color],
-  ...[-0.26, 0, 0.26].flatMap((k) => [
-    [shape(at(d + k - 0.09, 0.2), at(d + k + 0.1, 0.2), [...at(d + k + 0.12, 0.42), ...at(d + k - 0.06, 0.5)]), ACCENT, 0.7],
-    [shape(at(d + k - 0.13, 0.24), at(d + k - 0.13, -0.06), [...at(d + k, -0.24), ...at(d + k + 0.13, -0.06)], at(d + k + 0.13, 0.24), [...at(d + k, 0.36), ...at(d + k - 0.13, 0.24)]), color, 0.7],
-  ]),
-];
-const hoof = (x, w) => [[shape([x - 0.26 * w, 0], [x - 0.2 * w, -0.34 * w], [x + 0.2 * w, -0.4 * w], [x + 0.48 * w, 0]), ACCENT], [strip([x + 0.2 * w, 0, 0.04], [x + 0.08 * w, -0.26 * w, 0.02]), DARK, 0]];
 // Half a pair of pincers, opened by `a`; `s` is the side it bulges to.
 function pincer(x, y, a, s) {
   const at = held(x, y, a);
@@ -204,47 +194,6 @@ const BODY = {
       ], reach > 0.5 ? 12 : 0, 0, y + 0.3),
     ];
   },
-  // The Hell King: a goat's long face under horns wider than his shoulders, bent over an axe he carries low, wings folded behind him.
-  boss({ step, lift, reach, raised }) {
-    const y = -1.7 - lift * 0.4;
-    const blow = reach > 0.5;
-    const flap = raised ? 0.9 : lift * 1.4 + reach * 0.3; // the wings go up and the tail down to let the axe swing back
-    const stride = blow ? 0.65 : step * 0.35;
-    const lean = (parts) => (blow ? turned(parts, 13, 0, y + 0.3) : parts);
-    const at = raised ? held(-1.6, y - 0.4, -2.95) : blow ? held(1.6, y - 0.35, 0.3) : held(1.65, y, -0.12);
-    const [near, far] = raised ? [0.55, -0.5] : [-0.5, 0.72]; // where his hands are on the shaft
-    const farArm = [strip(...(raised ? [[1.2, y - 1.15, 0.42], [0.2, y - 0.5, 0.35]] : [[1.2, y - 1.2, 0.44], [2.25, y - 0.95, 0.34]]), [...at(far, 0), 0.28]), raised ? MAIN : SHADE];
-    const nearArm = [[arm([-0.5, y - 1.3, 0.46], raised ? [-1.15, y - 0.85, 0.36] : [-0.3, y - 0.3, 0.37], [...at(near, 0), 0.29]), MAIN], ...grip(at, near, MAIN)];
-    return [
-      ...lean([
-      [shape([0.7, y - 1.7], [1, y - 2.9 - flap, 2.3, y - 3.4 - flap], [2, y - 2.7, 2.75, y - 2.1 - flap], [2, y - 2, 1.7, y - 1.2]), MAIN], [strip([1, y - 2, 0.12], [2.15, y - 3.2 - flap, 0.05]), SHADE, 0],
-      [shape([-0.2, y - 1.5], [-0.9, y - 3 - flap, -2.2, y - 3.5 - flap], [-2, y - 2.8, -3.1, y - 2 - flap], [-2.4, y - 1.8, -2.9, y - 0.5 - flap * (raised ? 1 : 0.5)], [-2, y - 0.9, -1.7, y + 0.1], [-1.2, y - 0.4, -0.4, y - 0.3]), MAIN],
-      ...[[-2.05, -3.3 - flap], [-2.85, -1.95 - flap], [-2.65, -0.65 - flap * (raised ? 1 : 0.5)]].map(([x, v]) => [strip([-0.5, y - 1.3, 0.2], [x * 0.55, y + v * 0.72 - 0.35, 0.14], [x, y + v, 0.05]), SHADE, 0]), // the fingers of the wing
-      ]),
-      ...moved([[shape([-0.4, y + 0.3], [-1.6, y + 1.1, -2, y + 0.2], [-2.35, y + 0.3], [-2, y - 0.5], [-1.45, y + 0.05], [-1.75, y + 0.1], [-1.4, y + 0.5, -0.4, y - 0.1]), MAIN]], 0, raised ? 0.45 : 0),
-      [leg(0.4, y + 0.15, 0.1 + stride, 1.25), SHADE], ...hoof(0.5 + stride, 1.25),
-      [leg(-0.45, y + 0.15, -0.05 - stride, 1.4), MAIN], ...hoof(-0.5 - stride, 1.4),
-      ...lean([
-      ...(raised ? axe(at, 1.3) : [farArm]),
-      [shape([-0.65, y + 0.2], [-0.8, y - 0.5, -1, y - 1.1], [-1, y - 2.1, 0.1, y - 2.1], [1.5, y - 2.1, 1.6, y - 1.2], [1.5, y - 0.6, 0.85, y - 0.4], [0.7, y - 0.1, 0.65, y + 0.2]), MAIN],
-      [shape([-0.2, y - 1.05], [0.65, y - 0.8], [1.55, y - 1.1], [1.35, y - 0.5], [0.7, y - 0.12], [0.05, y - 0.4]), SHADE, 0.5], [shape([0.65, y - 0.72], [0.9, y - 0.48], [0.66, y - 0.24], [0.42, y - 0.46]), ACCENT, 0], // his breastplate
-      [shape([-0.72, y + 0.05], [0, y + 0.25, 0.75, y + 0.05], [0.95, y + 0.6, 0.8, y + 0.95], [0.4, y + 0.7], [0.1, y + 1.15], [-0.25, y + 0.7], [-0.8, y + 1], [-0.95, y + 0.5, -0.72, y + 0.05]), DARK],
-      [shape([-0.75, y - 0.08], [0, y + 0.12, 0.75, y - 0.08], [0.75, y + 0.18], [0, y + 0.38, -0.75, y + 0.18]), ACCENT],
-      ...(raised ? [...nearArm, farArm, ...grip(at, far, MAIN)] : [...axe(at, 1.3), ...grip(at, far, SHADE), ...nearArm]),
-      [shape([-0.35, y - 1.25], [-1.2, y - 0.9, -1.5, y - 1.5], [-1.45, y - 1.8], [-1.75, y - 2.4], [-1.1, y - 2.1], [-0.4, y - 2.3, -0.2, y - 1.8]), SHADE], [shape([-1.48, y - 1.75], [-1.75, y - 2.4], [-1.1, y - 2.1]), ACCENT, 0], // a spiked shoulder plate
-      [shape([-0.35, y - 1.85], [-0.1, y - 2.6, 0.6, y - 2.9], [1.6, y - 2.4], [1.35, y - 2, 1.4, y - 1.55], [0.5, y - 1.2, -0.35, y - 1.85]), MAIN], // the neck
-      ...moved([
-      [shape([0.3, y - 2.45], [-1.7, y - 2.6, -1.15, y - 4.3], [-0.75, y - 3.3, 0.7, y - 3.1]), ACCENT],
-      [shape([0.95, y - 3.05], [1.6, y - 3.4, 1.7, y - 4.4], [2.5, y - 3.4, 1.45, y - 2.6]), ACCENT],
-      [shape([0.15, y - 2], [-0.1, y - 3.2, 0.75, y - 3.15], [1.4, y - 3.1, 1.55, y - 2.6], [1.7, y - 2.35, 2.15, y - 2.1], [2.5, y - 1.8, 2.15, y - 1.5], [1.7, y - 1.35, 1.3, y - 1.5], [0.5, y - 1.3, 0.15, y - 2]), MAIN],
-      [shape([0.75, y - 1.75], [1.4, y - 1, 2.1, y - 1.05], [2.6, y - 1.15, 2.5, y - 1.6], [1.7, y - 1.5, 0.75, y - 1.75]), MAIN], // a jaw that juts out under his nose
-      [shape([1.05, y - 1.72], [1.7, y - 1.6, 2.4, y - 1.72], [2, y - 1.4, 1.05, y - 1.72]), DARK, 0],
-      [shape([1.65, y - 1.42], [1.7, y - 1.85, 1.62, y - 2.02], [1.95, y - 1.8, 1.98, y - 1.42]), ACCENT], [shape([2.12, y - 1.42], [2.2, y - 1.75, 2.2, y - 1.95], [2.48, y - 1.7, 2.42, y - 1.45]), ACCENT], spot(2.02, y - 2, 0.08, DARK),
-      [shape([0.7, y - 2.55], [1.4, y - 2.28], [1.2, y - 2.05, 0.85, y - 2.15], [0.65, y - 2.25, 0.7, y - 2.55]), ACCENT, 0], [shape([1.05, y - 2.4], [1.22, y - 2.34], [1.08, y - 2.12]), DARK, 0], [strip([0.55, y - 2.72, 0.07], [1.5, y - 2.32, 0.1]), DARK, 0],
-      ], 0.3, -0.6),
-      ]),
-    ];
-  },
 };
 
 // How they lie when they are dead: sprawled where they fell, limbs and weapons apart, so the kinds still differ.
@@ -296,21 +245,6 @@ const DEAD = {
     [shape([1.45, -1], [0.9, -1.5, 0.3, -1.4], [-0.3, -1.4, -0.75, -1.15], [-0.1, -1.05, 0.3, -0.5], [0.5, -0.1, 1.05, -0.2], [1.1, -0.6, 1.45, -1]), MAIN],
     [shape([1.25, -0.92], [0.7, -0.85, 0.75, -0.45], [0.9, -0.3, 1.1, -0.4]), DARK, 0],
   ],
-  boss: () => [
-    ...placed(axe(held(0, 0, 0), 0), new DOMMatrix([1, 0, 0, 0.4, 3.05, -0.25])), // flat on the ground
-    ...moved([
-    [shape([0, -0.8], [-0.5, -2.2, -1.9, -2.7], [-1.9, -2, -3, -1.9], [-2.5, -1.4, -2.9, -0.7], [-1.5, -0.8, -0.6, -0.3]), MAIN],
-    ...[[-1.8, -2.55], [-2.8, -1.8]].map(([x, v]) => [strip([-0.3, -0.9, 0.18], [x, v, 0.05]), SHADE, 0]),
-    [strip([-1.3, -0.7, 0.45], [-2.3, -1.2, 0.33], [-3, -0.7, 0.22]), SHADE], [shape([-2.8, -0.9], [-2.75, -0.5], [-3.5, -0.35], [-3.4, -0.8]), ACCENT],
-    [shape([-1.7, 0], [-1.7, -1.1, -0.6, -1.2], [0.6, -1.5, 1.2, -0.9], [1.4, 0, 1.1, 0]), MAIN],
-    [shape([-1.15, -1.08], [-0.75, -1.2], [-0.6, -0.6, -0.75, 0], [-1.2, 0], [-1, -0.6, -1.15, -1.08]), ACCENT],
-    [strip([-1.4, -0.42, 0.46], [-2.4, -0.5, 0.34], [-3.3, -0.24, 0.22]), MAIN], [shape([-3.15, -0.48], [-3.15, -0.02], [-3.95, 0], [-3.8, -0.5]), ACCENT],
-    [shape([1.3, -1.15], [-0.1, -1.4, 0.35, -2.9], [0.8, -2, 1.8, -1.6]), ACCENT],
-    [shape([0.95, -0.3], [0.8, -1.5, 1.6, -1.6], [2.3, -1.6, 2.6, -1.05], [3.6, -0.85, 3.5, -0.4], [3.2, 0, 1.3, 0]), MAIN], [strip([1.8, -0.36, 0.05], [3.3, -0.36, 0.05]), DARK, 0],
-    [shape([1.95, -1.4], [2.7, -1.6, 2.9, -2.6], [3.5, -1.6, 2.5, -1]), ACCENT], [strip([1.65, -1.05, 0.09], [2.35, -0.85, 0.09]), DARK, 0], [fang(2.9, -0.34, 0.14, 0.45), ACCENT],
-    [arm([-0.05, -0.85, 0.42], [-0.45, -0.3, 0.33], [0.4, -0.24, 0.27]), MAIN], ...grip(held(0.55, -0.24, 1.57), 0, MAIN),
-    ], -0.7, 0),
-  ],
 };
 
 // The enemies with tricks of their own are drawn the same way.
@@ -329,6 +263,15 @@ const POSES = [
   { step: 0.7, lift: 0, reach: 0.9 },
   { step: 0.4, lift: 0.3, reach: -0.4 },
 ];
+
+// Bosses and champions are painted like your side, see js/bosses.js: half a frame, the room below the feet and half the width of the shadow, in game units.
+const BIG = { maw: [40, 8, 21], widow: [42, 8, 25], warlord: [42, 8, 17], tusker: [31, 6, 14], headsman: [36, 6, 10], gatehound: [36, 6, 13] };
+const STATES = { [FRAMES.windup]: 'back', [FRAMES.blow]: 'blow', [FRAMES.special]: 'special', [FRAMES.dead]: 'dead', [FRAMES.after]: 'after' };
+function drawBig(g, type, frame) {
+  const wide = BIG[type][2];
+  g.fillStyle = 'rgba(30,14,20,.36)'; g.fill(ellipse(0, -1.4, wide, wide * 0.24));
+  BOSSES[type](g, { ...POSES[frame], state: STATES[frame] ?? 'rest' });
+}
 
 function draw(g, type, frame) {
   const dead = frame === FRAMES.dead;
@@ -397,21 +340,23 @@ export function silhouette({ sheet, cell }, n, row) {
 
 /** One picture with every frame of every creature, at `k` pixels per game unit. `at[type]` is where its row starts; the one below it looks left.
  * `foot` is how far down in its frame it stands. */
-export function paintCreatures(k, types = [...Object.keys(BODY), ...Object.keys(SQUAD)]) {
+export function paintCreatures(k, types = [...Object.keys(BODY), ...Object.keys(BIG), ...Object.keys(SQUAD)]) {
   return Object.fromEntries(types.map((type) => {
     const man = SQUAD[type]?.[0];
+    const frames = type === 'maw' ? COUNT + 1 : COUNT;
+    const [half, below] = man ? [MEN_REACH[man][0], MEN_REACH[man][2] ?? MEN_GROUND] : BIG[type] ?? [];
     const size = (ENEMIES[type] ?? MEN[man]).size * k;
-    const cell = Math.ceil(man ? MEN_REACH[man][0] * 2 * k : size * REACH[type] * 2);
-    const own = man ? k : size; // the horde is drawn in body radii, your side in game units
-    const foot = cell - (man ? (MEN_REACH[man][2] ?? MEN_GROUND) * k : size * GROUND);
-    const sheet = Object.assign(document.createElement('canvas'), { width: cell * COUNT, height: cell * 2 }); // one each: a sheet for all is larger than some phones allow
+    const cell = Math.ceil(half ? half * 2 * k : size * REACH[type] * 2);
+    const own = half ? k : size; // the horde is drawn in body radii, bosses and your side in game units
+    const foot = cell - (half ? below * k : size * GROUND);
+    const sheet = Object.assign(document.createElement('canvas'), { width: cell * frames, height: cell * 2 }); // one each: a sheet for all is larger than some phones allow
     const g = sheet.getContext('2d');
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < frames; i++) {
       for (const left of [false, true]) {
         g.save();
         g.beginPath(); g.rect(i * cell, left ? cell : 0, cell, cell); g.clip();
         g.setTransform(left ? -own : own, 0, 0, own, (i + 0.5) * cell, (left ? cell : 0) + foot);
-        if (man) drawMan(g, type, i); else draw(g, type, i);
+        if (man) drawMan(g, type, i); else if (BIG[type]) drawBig(g, type, i); else draw(g, type, i);
         g.restore();
       }
     }

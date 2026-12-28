@@ -10,7 +10,7 @@ const PLAN = ['mine', 'mine', 'mason', 'mine', 'forge', 'mine'];
 const ARMS = ['bolt', 'cannon', 'frost', 'beam', 'barracks', 'archers', 'tar', 'spikes'];
 
 // How many enemies one shot of a kind usually hits, by how tightly they pack.
-const CROWD = { mite: 1.5, imp: 1, hound: 0.8, raider: 0.7, brute: 0.45, boss: 0.1, bomber: 0.7, shaman: 0.4, winged: 0.7, brood: 0.45, furnace: 0.1, digger: 0.55, caller: 0.4, risen: 1, scorpion: 0.5, salamander: 0.5, archfiend: 0.1 };
+const CROWD = { mite: 1.5, imp: 1, hound: 0.8, raider: 0.7, brute: 0.45, tusker: 0.1, headsman: 0.1, gatehound: 0.1, maw: 0.1, widow: 0.1, warlord: 0.1, bomber: 0.7, shaman: 0.4, winged: 0.7, brood: 0.45, digger: 0.55, caller: 0.4, risen: 1, scorpion: 0.5, salamander: 0.5 };
 const reach = (g) => Math.min(g.pierce, 9) * 0.6 * (1 + ((g.fan ?? 1) - 1) * 0.6) || g.arrows || ((g.splash ?? g.range * 0.35) / 6) ** 2;
 
 // How well a kind works on the enemies of the next three waves, weighted by their health.

@@ -39,7 +39,7 @@ test('every devil a bolt goes through tells the screen where it was hit', () => 
   for (const e of game.enemies) assert.ok(lost(e) > 0 && hits.some((h) => h.kind === 'bolt' && gap(h, e) < 1), `nothing shows at ${e.x}, ${e.y}`);
 });
 
-test('a hook drags them back along their way, but no Hell King', () => {
+test('a hook drags them back along their way, but no boss', () => {
   const way = (type) => {
     const game = scene('hook', 'chains', [{ type }]);
     const [e] = game.enemies;
@@ -50,7 +50,7 @@ test('a hook drags them back along their way, but no Hell King', () => {
     return most;
   };
   assert.ok(way('imp') > 40);
-  assert.ok(way('boss') < 25);
+  assert.ok(way('maw') < 25);
 });
 
 test('a thrown Brute hits harder than a thrown Devil', () => {

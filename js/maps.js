@@ -217,7 +217,7 @@ export const MAPS = [
     spot: 12,
     name: 'The Bone Fields',
     tough: 0.98,
-    king: 0.7,
+    king: 0.61,
     field: { w: 960, h: 552 },
     view: { x0: -20, x1: 980, y0: 24, y1: 546 },
     painted: { x0: -250, x1: 1210 },
@@ -235,7 +235,7 @@ export const MAPS = [
     bridges: [[628, 112, -1, 0], [622, 286, -1, 0], [404, 392, 0, -1], [186, 410, 0, -1]],
     portals: [[905, 84], [912, 300], [596, 490], [304, 498], [506, 282]],
     late: { 4: 11 }, // this gate opens with that wave
-    great: [0, 1], // only these are big enough for a Hell King
+    great: [0, 1], // only these are big enough for a boss
     bones: [[540, 274, 22, 13]], // the skull of the giant: nobody walks through it
     ribs: 1, // this crossing is its chest
     // What the old battle left behind: the rest of the giant, the knights who fell around their tomb, the graves by the chapel.
@@ -297,6 +297,7 @@ export const MAPS = [
     name: 'The Twin Towns',
     tough: 0.325, // the same gold has to guard two towns
     king: 0.5,
+    ways: { maw: [0, 1], widow: [2, 3] }, // the gate and the bridge of each boss, so that each goes for a town of its own
     field: { w: 960, h: 552 },
     view: { x0: -20, x1: 980, y0: 24, y1: 546 },
     painted: { x0: -250, x1: 1210 },

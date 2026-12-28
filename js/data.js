@@ -25,7 +25,7 @@ export const onBridge = (p, b) => Math.abs(along(p, b)) <= b.long && Math.abs((p
 export const PORTALS = points(MAP.portals);
 export const opening = MAP.late ? Math.min(...Object.values(MAP.late)) : 0; // the wave in which the last gate opens, 0 where all are open from the start
 /** The gates an enemy can come through in a wave. */
-export const gatesAt = (wave, type) => PORTALS.filter((_, i) => wave >= (MAP.late?.[i] ?? 0) && (!MAP.great || !ENEMIES[type]?.king || MAP.great.includes(i)));
+export const gatesAt = (wave, type) => PORTALS.filter((_, i) => wave >= (MAP.late?.[i] ?? 0) && (!MAP.great || !ENEMIES[type]?.king || MAP.great.includes(i)) && i === (MAP.ways?.[type]?.[0] ?? i));
 export const BONES = MAP.bones ?? [];
 export const RAVINES = MAP.ravines.map((line) => line.map(wide));
 export const OUTPOSTS = points(MAP.outposts);
@@ -268,15 +268,20 @@ export const POWER_GROWTH = 1.07;
 // `takes` scales the damage from a kind, `raids` sends it to your most valuable building, `hunts` to a gold camp near its way.
 // `king` marks bosses, whom nothing holds, throws or swallows. `flies` is how high above the ground it is drawn: it passes over everything, and nothing on the ground touches it.
 // `heals` is the share of their health the devils within `reach` get back each second, `blast` what its death does to soldiers, walls and buildings within `reach`,
-// `swims` lets it cross lava anywhere, `rouses` is how many devils burst out of every sunk spot each time it has lost a third of its health,
-// `digs` takes it under standing walls, `hurls` is how far it throws at them, once in `every` seconds, `raises` how many of the dead within `reach` it calls up every two seconds, `brood` the Mites that crawl out of it, `scorch` how often it shuts the towers within `reach` down, and for how long.
+// `swims` lets it cross lava anywhere, 
+// `digs` takes it under standing walls, `hurls` is how far it throws at them, once in `every` seconds, `raises` how many of the dead within `reach` it calls up every two seconds, `brood` the Mites that crawl out of it.
+// `trick` is what a boss does every `every` seconds once somebody is within `reach`, after standing still for `winds` seconds and before `rests` more:
+// 'gulp' swallows the nearest soldier and gives back `heals` of its health, 'web' shuts the `count` nearest towers for `lasts` seconds or `taps` taps, 'drum' makes the devils around it run `haste` faster for `lasts` seconds.
 export const ENEMIES = {
   imp: { name: 'Devil', brief: 'The bulk of the horde', many: 'Devils', blurb: 'Tiny, red and endless: the bulk of the horde. Anything kills it.', hp: 9, speed: 34, atk: 1, bounty: 0.42, fear: 1, size: 2.3 },
   hound: { name: 'Hound', brief: 'Fast, hunts gold camps', many: 'Hounds', blurb: 'Fast, and turns on gold camps. Cannons barely hurt it: use Bolts and archers.', hp: 11, speed: 58, atk: 1, bounty: 0.6, fear: 0.3, size: 2.8, hunts: true, takes: { cannon: 0.3 } },
   mite: { name: 'Mite', brief: 'Weak, but packed tight', many: 'Mites', blurb: 'Weaker still, and packed tight. Use Cannons.', hp: 4, speed: 40, atk: 0.4, bounty: 0.15, fear: 0.6, size: 1.8 },
   brute: { name: 'Brute', brief: 'Armored, smashes walls', many: 'Brutes', blurb: 'Armored: Bolts and arrows barely hurt it. Smashes walls. Use Cannons and Soul beams.', hp: 120, speed: 22, atk: 12, bounty: 5, fear: 0.6, size: 4.6, takes: { bolt: 0.3, archers: 0.25 } },
   raider: { name: 'Raider', brief: 'Runs for your best building', many: 'Raiders', blurb: 'Runs for your most valuable building, gold camps too. Slow it with Frost.', hp: 34, speed: 52, atk: 4, bounty: 2, fear: 2, size: 2.8, raids: true },
-  boss: { name: 'Hell King', brief: 'Huge, and never stops', many: 'Hell Kings', blurb: 'Huge health. Freeze it, and burn it down with Soul beams.', hp: 1200, speed: 15, atk: 60, bounty: 120, fear: 0.4, size: 12, king: true, takes: { cannon: 0.5 } },
+  tusker: { name: 'Tusker', brief: 'Champion: runs you over', many: 'Tuskers', blurb: 'The champion of wave 10, a boar with a burning mane. Soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1150, speed: 17, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
+  headsman: { name: 'Headsman', brief: 'Champion: chops walls', many: 'Headsmen', blurb: 'The champion of wave 10. His axe goes through walls, and soldiers can\'t stop him. Freeze him, and burn him down with Soul beams.', hp: 1000, speed: 15, atk: 55, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
+  gatehound: { name: 'Gatehound', brief: 'Champion: three heads', many: 'Gatehounds', blurb: 'The champion of wave 10, watchdog of the Mouth. It is quick for its size, and soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1250, speed: 18, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
+  maw: { name: 'Bellymaw', brief: 'Swallows your soldiers', many: 'Bellymaws', blurb: 'His tongue takes the nearest soldier, and he heals from it. When he opens his mouth, send your soldiers away.', hp: 1200, speed: 15, atk: 60, bounty: 120, fear: 0.4, size: 12, king: true, reach: 62, trick: { kind: 'gulp', every: 8, winds: 1, rests: 1.5, heals: 0.05 }, takes: { cannon: 0.5 } },
   bomber: { name: 'Bomber', brief: 'Blows up walls and men', many: 'Bombers', blurb: 'Blows up on soldiers, walls and buildings, or where it dies. Shoot it early.', hp: 20, speed: 42, atk: 1, bounty: 1.6, fear: 0.4, size: 2.9, blast: 70, reach: 15 },
   shaman: { name: 'Shaman', brief: 'Heals the others: smite it', many: 'Shamans', blurb: 'Heals the devils around it. Smite it: lightning loves its staff.', hp: 60, speed: 30, atk: 2, bounty: 6, fear: 1.4, size: 3.2, heals: 0.1, reach: 34, takes: { smite: 6 } },
   winged: { name: 'Winged devil', brief: 'Flies over your walls', many: 'Winged devils', blurb: 'Flies over walls, traps and soldiers. Cannons can\'t aim that high: use Bolts and archers.', hp: 16, speed: 40, atk: 2, bounty: 1.2, fear: 0, size: 2.7, flies: 11, takes: { cannon: 0 } },
@@ -285,9 +290,9 @@ export const ENEMIES = {
   caller: { name: 'Bonecaller', brief: 'Raises the dead: burn them', many: 'Bonecallers', blurb: 'Raises the devils that fall around it as bones. Kill it first, or use fire: burnt bodies stay down.', hp: 75, speed: 28, atk: 2, bounty: 6, fear: 1.2, size: 3.4, raises: 4, reach: 40, takes: { bell: 2 } },
   scorpion: { name: 'Scorpion', brief: 'Hurls rocks at walls', many: 'Scorpions', blurb: 'Stops far from your walls and hurls rocks at them with its tail. Go out and get it: Barracks and towers beside the roads.', hp: 70, speed: 26, atk: 45, every: 3.5, bounty: 5, fear: 0.4, size: 4.4, hurls: 105 },
   salamander: { name: 'Salamander', brief: 'Swims through the lava', many: 'Salamanders', blurb: 'Needs no bridge: it swims through the lava, and only its fin shows. Frost turns it to stone.', hp: 55, speed: 30, atk: 6, bounty: 2.6, fear: 0.3, size: 3.9, swims: true, takes: { frost: 5 } },
-  archfiend: { name: 'Archfiend', brief: 'Calls devils out of the lava', many: 'Archfiends', blurb: 'The last one. With every third of its health lost it roars, and devils burst out of every spot the lava took.', hp: 3200, speed: 14, atk: 80, bounty: 200, fear: 0.2, size: 13, king: true, rouses: 12, takes: { cannon: 0.5 } },
+  warlord: { name: 'Warlord', brief: 'His drum makes them run', many: 'Warlords', blurb: 'The last one. When he drums, all devils around him run faster. Freeze or slow the crowd he walks in.', hp: 3600, speed: 14, atk: 80, bounty: 200, fear: 0.2, size: 13, king: true, reach: 90, trick: { kind: 'drum', every: 12, winds: 1, rests: 0.9, lasts: 4, haste: 0.5 }, takes: { cannon: 0.5 } },
   risen: { name: 'Bone devil', brief: 'Raised from the dead', many: 'Bone devils', blurb: 'A dead devil on its feet again. It pays nothing.', hp: 7, speed: 26, atk: 1, bounty: 0, fear: 0.6, size: 2.3, takes: { bell: 4 } },
-  furnace: { name: 'Furnace', brief: 'Shuts down towers', many: 'Furnaces', blurb: 'Its heat shuts down the towers around it. Frost cracks it.', hp: 1500, speed: 14, atk: 70, bounty: 150, fear: 0.2, size: 12, king: true, scorch: { every: 7, for: 3 }, reach: 72, takes: { cannon: 0.5, frost: 5 } },
+  widow: { name: 'Cinder Widow', brief: 'Webs your towers shut', many: 'Cinder Widows', blurb: 'She throws webs over towers, and they stop shooting. Tap a webbed tower three times to tear it free. Frost hurts her most.', hp: 1500, speed: 14, atk: 70, bounty: 150, fear: 0.2, size: 12, king: true, reach: 95, trick: { kind: 'web', every: 10, winds: 1, rests: 0.9, count: 2, lasts: 8, taps: 3 }, takes: { cannon: 0.5, frost: 5 } },
 };
 export const HP_GROWTH = 1.135;
 export const LATE_GROWTH = 1.05; // on top of that after wave 10, when towers take their final forms
@@ -297,7 +302,7 @@ export const waveBonus = (wave) => 36 + wave * 4;
 export const EARLY_BONUS = 0.5; // share of the living enemies' bounty paid for calling the next wave on top of them
 
 // One list per map, one row per wave with at most four entries, or the bar at the top gets too long; each is [type, count, seconds to pour in, seconds before the first].
-// Every map brings enemies of its own, and keeps one of them for the second half.
+// Every map brings enemies of its own, and keeps one of them for the second half. Wave 10 brings a champion, only the last wave a boss.
 const ALL_WAVES = { 1: [
   [['imp', 60, 8, 0]],
   [['imp', 90, 9, 0]],
@@ -308,7 +313,7 @@ const ALL_WAVES = { 1: [
   [['imp', 190, 10, 0], ['brute', 8, 5, 3]],
   [['imp', 180, 9, 0], ['raider', 24, 3, 5]],
   [['imp', 220, 11, 0], ['mite', 150, 8, 3], ['brute', 10, 5, 4]],
-  [['imp', 240, 12, 0], ['boss', 1, 1, 4]],
+  [['imp', 240, 12, 0], ['tusker', 1, 1, 4]],
   [['imp', 230, 10, 0], ['hound', 100, 8, 4], ['bomber', 12, 4, 5]],
   [['imp', 300, 12, 0], ['raider', 45, 4, 5]],
   [['imp', 340, 13, 0], ['mite', 230, 9, 3], ['brute', 14, 7, 4]],
@@ -318,7 +323,7 @@ const ALL_WAVES = { 1: [
   [['imp', 470, 15, 0], ['hound', 160, 9, 6], ['bomber', 40, 9, 5]],
   [['imp', 330, 12, 0], ['brute', 38, 12, 2], ['raider', 80, 7, 7]],
   [['imp', 620, 16, 0], ['mite', 380, 12, 4], ['bomber', 30, 8, 7]],
-  [['imp', 640, 17, 0], ['brute', 26, 12, 4], ['boss', 1, 1, 6], ['shaman', 6, 9, 5]],
+  [['imp', 640, 17, 0], ['brute', 26, 12, 4], ['maw', 1, 1, 6], ['shaman', 6, 9, 5]],
 ], 2: [
   [['imp', 60, 8, 0]],
   [['imp', 80, 9, 0], ['mite', 30, 4, 4]],
@@ -329,7 +334,7 @@ const ALL_WAVES = { 1: [
   [['imp', 180, 10, 0], ['raider', 20, 4, 4]],
   [['imp', 170, 10, 0], ['brood', 9, 6, 2], ['hound', 40, 4, 6]],
   [['imp', 210, 11, 0], ['winged', 45, 8, 4]],
-  [['imp', 230, 12, 0], ['brute', 10, 7, 3], ['boss', 1, 1, 5]],
+  [['imp', 230, 12, 0], ['brute', 10, 7, 3], ['headsman', 1, 1, 5]],
   [['imp', 240, 11, 0], ['brood', 18, 9, 2], ['bomber', 14, 4, 6]],
   [['imp', 280, 12, 0], ['hound', 120, 8, 4], ['raider', 25, 4, 6]],
   [['imp', 330, 13, 0], ['winged', 80, 10, 3], ['shaman', 4, 6, 4]],
@@ -339,7 +344,7 @@ const ALL_WAVES = { 1: [
   [['imp', 400, 14, 0], ['brute', 30, 11, 2], ['shaman', 6, 9, 3]],
   [['imp', 460, 15, 0], ['brood', 36, 12, 3], ['hound', 150, 8, 6]],
   [['imp', 560, 16, 0], ['winged', 140, 12, 4], ['bomber', 40, 9, 6]],
-  [['imp', 620, 17, 0], ['brood', 30, 12, 4], ['furnace', 1, 1, 6], ['winged', 90, 8, 12]],
+  [['imp', 620, 17, 0], ['brood', 30, 12, 4], ['widow', 1, 1, 6], ['winged', 90, 8, 12]],
 ], 3: [
   [['imp', 60, 8, 0]],
   [['imp', 85, 9, 0], ['hound', 10, 2, 5]],
@@ -350,7 +355,7 @@ const ALL_WAVES = { 1: [
   [['imp', 180, 10, 0], ['mite', 60, 5, 3], ['raider', 20, 4, 5]],
   [['imp', 180, 10, 0], ['digger', 18, 6, 2], ['hound', 40, 4, 6]],
   [['imp', 220, 11, 0], ['brute', 10, 6, 3], ['bomber', 12, 4, 6]],
-  [['imp', 240, 12, 0], ['mite', 120, 8, 3], ['boss', 1, 1, 5]],
+  [['imp', 240, 12, 0], ['mite', 120, 8, 3], ['tusker', 1, 1, 5]],
   [['imp', 240, 11, 0], ['digger', 24, 8, 2], ['winged', 40, 7, 4]],
   [['imp', 290, 12, 0], ['raider', 45, 5, 5], ['shaman', 4, 7, 3]],
   [['imp', 330, 13, 0], ['brood', 16, 9, 2], ['hound', 100, 8, 5]],
@@ -360,7 +365,7 @@ const ALL_WAVES = { 1: [
   [['imp', 430, 14, 0], ['brute', 34, 12, 2], ['shaman', 6, 9, 3]],
   [['imp', 470, 15, 0], ['brood', 30, 12, 3], ['raider', 80, 7, 6]],
   [['imp', 580, 16, 0], ['digger', 80, 12, 3], ['winged', 90, 10, 5]],
-  [['imp', 620, 17, 0], ['digger', 50, 10, 4], ['boss', 1, 1, 5], ['furnace', 1, 1, 9]],
+  [['imp', 620, 17, 0], ['digger', 50, 10, 4], ['brood', 24, 10, 6], ['maw', 1, 1, 5]],
 ], 4: [
   [['imp', 60, 8, 0]],
   [['imp', 85, 9, 0], ['mite', 25, 4, 4]],
@@ -371,7 +376,7 @@ const ALL_WAVES = { 1: [
   [['imp', 180, 10, 0], ['raider', 22, 4, 5]],
   [['imp', 180, 10, 0], ['brute', 9, 6, 3], ['caller', 4, 6, 4]],
   [['imp', 210, 11, 0], ['mite', 120, 8, 3], ['shaman', 3, 6, 3]],
-  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['boss', 1, 1, 9]],
+  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['headsman', 1, 1, 9]],
   [['imp', 220, 11, 0], ['hound', 60, 6, 4]],
   [['imp', 280, 12, 0], ['caller', 6, 9, 2], ['bomber', 16, 5, 5]],
   [['imp', 310, 13, 0], ['brute', 13, 9, 2], ['raider', 28, 5, 6]],
@@ -381,7 +386,7 @@ const ALL_WAVES = { 1: [
   [['imp', 420, 14, 0], ['caller', 8, 10, 2], ['brute', 26, 11, 4]],
   [['imp', 460, 15, 0], ['raider', 80, 7, 6], ['bomber', 40, 9, 4]],
   [['imp', 580, 16, 0], ['caller', 12, 12, 2], ['winged', 90, 10, 5]],
-  [['imp', 600, 17, 0], ['caller', 12, 12, 3], ['brute', 24, 11, 5], ['boss', 1, 1, 6]],
+  [['imp', 600, 17, 0], ['caller', 12, 12, 3], ['brute', 24, 11, 5], ['widow', 1, 1, 6]],
 ], 5: [
   [['imp', 60, 8, 0]],
   [['imp', 85, 9, 0], ['mite', 25, 4, 4]],
@@ -392,7 +397,7 @@ const ALL_WAVES = { 1: [
   [['imp', 180, 10, 0], ['raider', 22, 4, 5]],
   [['imp', 180, 10, 0], ['brute', 9, 6, 3], ['scorpion', 5, 6, 4]],
   [['imp', 220, 11, 0], ['mite', 130, 8, 3], ['bomber', 10, 4, 5]],
-  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['boss', 1, 1, 9]],
+  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['headsman', 1, 1, 9]],
   [['imp', 240, 11, 0], ['winged', 45, 7, 4]],
   [['imp', 280, 12, 0], ['scorpion', 8, 9, 2], ['shaman', 4, 6, 4]],
   [['imp', 310, 13, 0], ['brute', 13, 9, 2], ['raider', 28, 5, 6]],
@@ -402,7 +407,7 @@ const ALL_WAVES = { 1: [
   [['imp', 420, 14, 0], ['scorpion', 12, 10, 2], ['brute', 26, 11, 4]],
   [['imp', 460, 15, 0], ['raider', 80, 7, 6], ['bomber', 40, 9, 4]],
   [['imp', 580, 16, 0], ['scorpion', 16, 12, 2], ['winged', 90, 10, 5]],
-  [['imp', 600, 17, 0], ['scorpion', 12, 12, 3], ['brute', 24, 11, 5], ['boss', 1, 1, 6]],
+  [['imp', 600, 17, 0], ['scorpion', 12, 12, 3], ['maw', 1, 1, 6], ['widow', 1, 1, 8]],
 ], 6: [
   [['imp', 60, 8, 0]],
   [['imp', 85, 9, 0], ['mite', 25, 4, 4]],
@@ -413,17 +418,17 @@ const ALL_WAVES = { 1: [
   [['imp', 170, 10, 0], ['raider', 18, 4, 5]],
   [['imp', 190, 10, 0], ['brute', 9, 6, 3], ['salamander', 12, 6, 4]],
   [['imp', 220, 11, 0], ['mite', 130, 8, 3], ['scorpion', 6, 6, 4]],
-  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['boss', 1, 1, 9]],
+  [['imp', 200, 12, 0], ['mite', 60, 6, 3], ['gatehound', 1, 1, 9]],
   [['imp', 230, 11, 0], ['winged', 40, 7, 4]],
   [['imp', 280, 12, 0], ['salamander', 30, 9, 2], ['shaman', 4, 6, 4]],
   [['imp', 310, 13, 0], ['brute', 13, 9, 2], ['digger', 28, 6, 5]],
   [['imp', 340, 13, 0], ['scorpion', 10, 9, 2], ['bomber', 20, 7, 4]],
   [['imp', 330, 13, 0], ['salamander', 30, 9, 3]],
-  [['imp', 380, 14, 0], ['furnace', 1, 1, 5], ['hound', 110, 8, 6]],
+  [['imp', 380, 14, 0], ['brute', 22, 10, 2], ['hound', 110, 8, 6]],
   [['imp', 420, 14, 0], ['salamander', 45, 11, 2], ['brute', 26, 11, 4]],
   [['imp', 460, 15, 0], ['raider', 80, 7, 6], ['scorpion', 12, 9, 4]],
   [['imp', 580, 16, 0], ['winged', 90, 10, 5], ['salamander', 60, 12, 3]],
-  [['imp', 600, 17, 0], ['brute', 24, 11, 5], ['salamander', 40, 12, 3], ['archfiend', 1, 1, 6]],
+  [['imp', 600, 17, 0], ['brute', 24, 11, 5], ['salamander', 40, 12, 3], ['warlord', 1, 1, 6]],
 ] };
 const WAVES = ALL_WAVES[MAP.id];
 /** Every enemy of a map, in the order they turn up. */

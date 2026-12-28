@@ -1,6 +1,6 @@
 // How the towers, their crews and the soldiers are painted: soft light from the left, a thin bright edge inside every dark line, grain, single stones, riveted plates.
 // Same units as js/works.js: the ground under the middle of a tower is 0,0 and things stand up towards -y.
-import { FLAT, hash, darker, lighter, ellipse, shape, ink, line, glow } from './paint.js';
+import { FLAT, INK, hash, darker, lighter, ellipse, shape, ink, line, glow } from './paint.js';
 
 export const [WOOD, DARKWOOD, IRON, STEEL, BRASS, SKIN] = ['#a8713f', '#6f4528', '#6d7588', '#b4bdca', '#d9a441', '#f0bd90'];
 /** Where a tower's wall meets the ground: a little in front of the middle, so that the whole tower covers its spot. */
@@ -36,6 +36,55 @@ export function limbOf(points, wide) {
     return [[x + (by - ay) * k, y - (bx - ax) * k], [x - (by - ay) * k, y + (bx - ax) * k]];
   });
   return [...sides.map((s) => s[0]), ...sides.map((s) => s[1]).reverse()];
+}
+/** The way from `a` over a bent elbow or knee to `b`. */
+export const bent = (a, e, b, round = 0.45) => {
+  const near = (p) => [e[0] + (p[0] - e[0]) * round, e[1] + (p[1] - e[1]) * round];
+  return [a, ...curve(near(a), e, near(b), 8), b];
+};
+/** Draws something that grows out of what is there already: invisible at `from`, solid at `to`, or with two numbers for `to` invisible up to the first distance from `from` and solid from the second. `box` is [left, top, right, bottom] around it. */
+export function rooted(g, box, from, to, draw, around = false) {
+  const m = g.getTransform();
+  const at = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+  const [x, y] = [0, 1].map((k) => Math.floor(Math.min(...at.map((p) => p[k]))) - 1);
+  const layer = Object.assign(document.createElement('canvas'), { width: Math.ceil(Math.max(...at.map((p) => p[0])) - x) + 2, height: Math.ceil(Math.max(...at.map((p) => p[1])) - y) + 2 });
+  const l = layer.getContext('2d');
+  l.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y);
+  draw(l);
+  const fade = around ? l.createRadialGradient(...from, to[0], ...from, to[1]) : l.createLinearGradient(...from, ...to);
+  fade.addColorStop(0.1, '#000');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  l.globalCompositeOperation = 'destination-out';
+  l.fillStyle = fade;
+  l.fillRect(box[0] - 2, box[1] - 2, box[2] - box[0] + 4, box[3] - box[1] + 4);
+  g.save();
+  g.resetTransform();
+  g.drawImage(layer, x, y);
+  g.restore();
+}
+/** An arm, a leg or a neck in one piece, round at its bends and ends. `wide(t)` is half its width at `t` from 0 to 1; over its first `root` units it grows out of the body behind it. */
+export function limb(g, points, wide, color, o = {}) {
+  const { w = 0.75, edge = 0.6, shine = 0.6, root = 0, inside } = o;
+  const steps = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+  const long = steps.reduce((a, b) => a + b, 0) || 1;
+  const discs = [];
+  let gone = 0;
+  steps.forEach((d, i) => {
+    const n = Math.max(1, Math.ceil(d / 0.3));
+    for (let k = 0; k <= n; k++) { const q = k / n; discs.push([points[i][0] + (points[i + 1][0] - points[i][0]) * q, points[i][1] + (points[i + 1][1] - points[i][1]) * q, wide((gone + d * q) / long)]); }
+    gone += d;
+  });
+  const blob = (more) => { const p = new Path2D(); for (const [x, y, r] of discs) { const k = Math.max(0.05, r + more); p.moveTo(x + k, y); p.arc(x, y, k, 0, Math.PI * 2); } return p; };
+  const box = [Math.min(...discs.map(([x, , r]) => x - r)), Math.min(...discs.map(([, y, r]) => y - r)), Math.max(...discs.map(([x, , r]) => x + r)), Math.max(...discs.map(([, y, r]) => y + r))];
+  const paint = (h) => {
+    h.fillStyle = INK; h.fill(blob(w / 2));
+    const body = blob(-w / 2);
+    h.save(); h.clip(body); h.fillStyle = lighter(color, shine); h.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+    h.save(); h.translate(edge, edge * 0.9); h.fillStyle = spread(h, [box[0], box[1], box[2] - box[0], box[3] - box[1]], color, o); h.fill(blob(0)); h.restore();
+    inside?.(h); h.restore();
+  };
+  if (!root) { paint(g); return; }
+  rooted(g, [box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1], points[0], [wide(0) + w / 2, wide(0) + w / 2 + root * 0.7], paint, true);
 }
 export const rivet = (g, x, y, r = 0.48, color = '#4d5464') => { ink(g, ellipse(x, y, r), color, 0.16); g.fillStyle = '#e9eef6'; g.fill(ellipse(x - r * 0.3, y - r * 0.35, r * 0.42)); };
 export const dim = (color, u) => (u < 0 ? lighter(color, Math.max(0, 0.26 - Math.abs(u + 0.5) * 0.45)) : darker(color, u * 0.46)); // as `u` runs over a round wall

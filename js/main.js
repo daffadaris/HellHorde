@@ -4,7 +4,7 @@ import {
 import { MAPS } from './maps.js';
 import {
   STEP, createGame, isGift, isShut, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
-  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed,
+  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed, tear,
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
@@ -15,8 +15,9 @@ import { CLOUD } from './cloud.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
-import { AREA, FLAT, INK, ellipse, hash, ink, shape } from './paint.js';
+import { AREA, FLAT, INK, ellipse, hash, ink, line as streak, shape } from './paint.js';
 import { paintCreatures, silhouette, FOOTMEN, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
+import { MOUTH, net, tongue, webbed } from './bosses.js';
 import { newTower, mouth } from './forts.js';
 import { archer } from './army.js';
 import { WALL_TOP, wallSection, archers, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
@@ -359,7 +360,9 @@ let arrows = [];
 let flashes = []; // lightning
 let ice = [];
 let pouring = 0; // seconds the gate of the sluice stays up
-let shut = []; // towers a Furnace has silenced
+let tongues = []; // of Bellymaws, with whom they caught
+let nets = []; // webs on their way to a tower
+const [LICK, THROW] = [0.8, 0.5]; // seconds each takes
 let words = []; // shouted over the biggest hits, like in a comic
 const TONES = { ghost: ['#7df5c2', '#dffff0', '#2f8f74'], plague: ['#a8d83a', '#e2ff8a', '#4f6b1c'], fire: ['#ff8a1e', '#ffd84a', '#9a3410'], flash: ['#ffe25a', '#fffbe0', '#c8641a'], smoke: ['#6b6066', '#8d8288', '#372c33'], dust: ['#cdb491', '#e8d6b6', '#7d6248'], frost: ['#a5e4fa', '#f0fcff', '#4a94bd'], soul: ['#b26cf2', '#ecd2ff', '#5a2a94'], wind: ['#d9efe8', '#ffffff', '#7fa8a2'] }; // main color, light, outline
 const MAX_BITS = 400;
@@ -592,12 +595,23 @@ const onEvent = {
     if (sunk(selected, game.wave)) select(null);
     if (sunk(armed?.slot, game.wave)) armed = null;
   },
-  roar(e) { // the Archfiend
-    sound('roar');
-    shout('ROOOAR!', e.x, e.y - 62, '#ff9a2e');
-    for (const r of [60, 100, 140]) rings.push({ x: e.x, y: e.y - 30, r, t: 0, life: 0.8, color: '255,160,70' });
-    for (const at of e.at) for (let i = 0; i < 6; i++) puff('fire', at.x + between(-12, 12), at.y + between(-9, 9), between(5, 9), between(0.4, 0.8), { vy: -30 });
-    rumble(6);
+  wind(e) { // a boss stops for its trick
+    sound('growl');
+    rings.push({ x: e.x, y: e.y, r: 34, t: 0, life: 0.9, color: '255,150,40' });
+  },
+  gulp(e) {
+    sound('lick');
+    tongues.push({ ...e, left: e.to.x < e.x, t: 0, life: LICK });
+  },
+  web(e) {
+    sound('web');
+    for (const i of e.at) nets.push({ x: e.x + Math.sign(SLOTS[i].x - e.x) * 34, y: e.y - 32, to: SLOTS[i], t: 0, life: THROW });
+  },
+  drum(e) {
+    sound('drum');
+    for (const [q, wait] of [[0.5, 0], [0.75, 0.12], [1, 0.24]]) rings.push({ x: e.x, y: e.y, r: e.r * q, t: -wait, life: 0.55, color: '255,120,50' });
+    shout('BOOM BOOM!', e.x, e.y - 52, '#ff9a2e');
+    rumble(3);
   },
   pour(e) {
     sound('pour');
@@ -723,13 +737,6 @@ const onEvent = {
     explode(e.x, e.y, e.r);
     if (Math.random() < 0.4) shout('KABOOM!', e.x, e.y - 12, '#ff8a3a');
     rumble(1.2);
-  },
-  scorch(e) {
-    sound('hiss');
-    rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.7, color: '255,150,40' });
-    for (const at of e.at) shut.push({ ...at, t: 0, life: e.seconds });
-    shout('HISSS!', e.x, e.y - 50, '#ff9a24');
-    rumble(1.5);
   },
   death(e) {
     lastFall = e;
@@ -871,7 +878,7 @@ function drawThrown() {
     ctx.translate(o.x + o.dx * far, o.y + o.dy * far - middle);
     if (o.fell) ctx.rotate((o.dx < 0 ? -1 : 1) * (0.28 + p * 0.9)); // head over heels, away from the blow
     ctx.globalAlpha = Math.min(1, (1 - p) * 2);
-    ctx.drawImage((stencils[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
+    ctx.drawImage((stencils[`dark${o.type}${o.left}`] ??= silhouette(horde[o.type], ENEMIES[o.type]?.king ? FRAMES.walk : FRAMES.hurt, o.left ? 1 : 0)), -wide / 2, -wide / 2, wide, wide);
     ctx.restore();
   }
 }
@@ -881,13 +888,19 @@ function updateEffects(dt) {
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 4; b.vy *= 1 - dt * 4; if (b.up !== undefined) { b.z = Math.max(0, b.z + b.up * dt); b.up -= 260 * dt; } }
   const alive = (list, life) => { for (const o of list) o.t += dt; return list.filter((o) => o.t < (life ?? o.life)); };
-  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, shut, lights, wrecks, thrown, frosts, winds, sprouts, ghosts, lances] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(shut), alive(lights), alive(wrecks), alive(thrown), alive(frosts), alive(winds), alive(sprouts), alive(ghosts), alive(lances)];
+  [marks, booms, rocks, puffs, bits, rings, flashes, ice, arrows, falls, words, lights, wrecks, thrown, frosts, winds, sprouts, ghosts, lances] = [alive(marks), alive(booms), alive(rocks), alive(puffs), alive(bits), alive(rings), alive(flashes), alive(ice), alive(arrows, 0.22), alive(falls, FALL), alive(words), alive(lights), alive(wrecks), alive(thrown), alive(frosts), alive(winds), alive(sprouts), alive(ghosts), alive(lances)];
   for (const i of ice) if (!i.broke && i.t >= i.hold) { i.broke = true; crumbs(SHARDS, i.x, i.y, 26, i.r * 2.4, 1.7, 'shard'); }
   for (const e of game.enemies) { // the ice bursts off whoever thaws
     if (e.iced && e.frozen <= 0) crumbs(SHARDS, e.x, e.y - e.def.size, 3, 38, 0.6 + e.def.size * 0.12, 'shard');
     e.iced = e.frozen > 0;
   }
-  for (const s of shut) if (Math.random() < dt * 14) puff('smoke', s.x + between(-6, 6), s.y - between(6, 20), between(3, 5), 0.9, { vx: 3, vy: -14, alpha: 0.75 });
+  for (const o of tongues) if (!o.home && o.t > LICK * 0.96) { // swallowed
+    o.home = true;
+    sound('gulp');
+    shout('GULP!', o.x, o.y - 48, '#ffb3b4');
+    for (let n = 0; n < 5; n++) puff('plague', o.x + between(-16, 16), o.y - between(4, 26), between(2, 3.5), 0.7, { vx: 0, vy: -14, alpha: 0.7 });
+  }
+  [tongues, nets] = [alive(tongues), alive(nets)];
   shake = Math.max(0, shake - dt * 14);
   shaken += dt;
   pouring = Math.max(0, pouring - dt);
@@ -1104,12 +1117,47 @@ function drawTower(b, i) {
   const moved = calm.matches ? 0 : SWAY[Math.floor(clock * 5 + i * 2.7) % SWAY.length];
   const picture = sprite(`tower${b.kind}${b.level}${b.form}${moved}`, TALL, (g) => newTower(g, b.kind, b.level, false, b.form, moved));
   const kick = b.kind === 'beam' || b.kind === 'barracks' || calm.matches ? 0 : Math.max(0, b.cooldown * gear(b).rate - 0.8) * 5; // from 1 to 0 after a shot
-  if (!kick) { put(picture, x, y, 0, 1, facesLeft(b, i)); return; }
+  if (!kick) put(picture, x, y, 0, 1, facesLeft(b, i));
+  if (b.web) { drawWeb(b, x, y); return; }
+  if (!kick) return;
   ctx.save(); // a shot presses it down
   ctx.translate(x, y + 7);
   ctx.scale(1 + kick * 0.05, 1 - kick * 0.07);
   put(picture, 0, -7, 0, 1, facesLeft(b, i));
   ctx.restore();
+}
+
+// The web of a Cinder Widow, once it has flown there, and what to do about it.
+function drawWeb({ web, level }, x, y) {
+  if (ENEMIES.widow.trick.lasts - web.left < THROW) return;
+  const torn = ENEMIES.widow.trick.taps - web.taps;
+  put(sprite(`web${torn}`, 26, (g) => webbed(g, torn)), x, y - level * 0.6);
+  const up = calm.matches ? 0 : Math.abs(Math.sin(clock * 5)) * 2;
+  put(sprite('tap', 14, (g) => { g.font = '9px Bangers'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 2.4; g.strokeStyle = INK; g.strokeText('TAP!', 0, 3); g.fillStyle = '#ffd23a'; g.fillText('TAP!', 0, 3); }), x, y - 27 - up, 0, Math.max(1, 1.3 / (css * eye.z))); // on a phone it must be read too
+}
+function drawNets() {
+  for (const { x, y, to, t, life } of nets) {
+    const p = t / life;
+    const at = [x + (to.x - x) * p, y + (to.y - 6 - y) * p - Math.sin(p * Math.PI) * 26];
+    streak(ctx, [[x, y], [(x + at[0]) / 2, (y + at[1]) / 2 - 6], at], 0.9, 'rgba(255,190,110,.8)');
+    put(sprite('net', 16, (g) => net(g, 9)), ...at, calm.matches ? 0 : p * 7, 0.6 + p * 0.9);
+  }
+}
+/** The tongue shoots out, takes hold and comes home with the soldier, smaller the nearer he is to the mouth. */
+function drawTongues() {
+  for (const { x, y, to, left, man, level, t, life } of tongues) {
+    const p = t / life;
+    const s = left ? -1 : 1;
+    const from = [x + MOUTH[0] * s, y + ENEMIES.maw.size * 0.4 + MOUTH[1]];
+    const waist = [to.x, to.y - 4];
+    const out = p < 0.26 ? (p / 0.26) ** 0.6 : p < 0.4 ? 1 : Math.max(0.05, 1 - ((p - 0.4) / 0.56) ** 1.7);
+    const tip = [from[0] + (waist[0] - from[0]) * out, from[1] + (waist[1] - from[1]) * out];
+    const { sheet, cell, foot } = horde[man === 'footman' ? FOOTMEN[Math.min(level, 3)] : man];
+    const wide = cell / grain;
+    const victim = (g) => { if (p > 0.4) g.scale(0.55 + out * 0.45, 0.55 + out * 0.45); g.rotate(p > 0.26 ? s * 0.5 : 0); g.drawImage(sheet, FRAMES.hurt * cell, left ? 0 : cell, cell, cell, -wide / 2, 5 - foot / grain, wide, wide); };
+    if (p < 0.26) { ctx.save(); ctx.translate(...waist); victim(ctx); ctx.restore(); }
+    tongue(ctx, from, tip, p < 0.26 || out <= 0.05 ? null : victim);
+  }
 }
 
 // Ruins and huts stand there from the start; paid for, they look alive. The dragon looks where it last breathed.
@@ -1196,6 +1244,8 @@ function drawPuff(tone, x, y, r) { // a cartoon cloud
 // How far an enemy is into its stride; `cooldown` is random until it first strikes, so nobody marches in step.
 const stride = (e) => (clock * e.def.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * 0.5) / e.def.size + e.cooldown * 4;
 function pose(e) {
+  if (e.wind > 0) return FRAMES.windup;
+  if (e.rest > 0) return e.type === 'maw' && e.rest < e.def.trick.rests - LICK ? FRAMES.after : FRAMES.special;
   if (e.hurt > 0 && e.def.size < 4) return FRAMES.hurt; // the big ones are hit all the time and have a health bar
   if (e.frozen > 0) return FRAMES.walk;
   if (e.striking) return e.cooldown > 0.72 ? FRAMES.blow : e.cooldown < 0.35 ? FRAMES.windup : FRAMES.walk; // the cooldown restarts at 1 when a blow lands
@@ -1252,10 +1302,11 @@ function drawEnemy(e) {
     ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cut, x - cell / grain / 2, y - 1 - cut / grain, cell / grain, cut / grain);
   } else ctx.drawImage(sheet, pose(e) * cell, e.facesLeft ? cell : 0, cell, cell, x - cell / grain / 2, y - foot / grain, cell / grain, cell / grain);
   // Wide bodies get wide marks. The middle of a wide body is not over its feet.
-  const [mid, wide] = STANCE[e.type] ?? PLAIN;
-  const [cx, over, top] = [x + mid * size * (e.facesLeft ? -1 : 1), (size * Math.sqrt(wide)) / 5, y - size * (e.def.rouses ? 8 : 3.6)];
+  const [mid, wide, tall = 4.4] = STANCE[e.type] ?? PLAIN;
+  const [cx, over, top] = [x + mid * size * (e.facesLeft ? -1 : 1), (size * Math.sqrt(wide)) / 5, y - size * (tall - 0.8)];
   if (e.frozen > 0) put(sprite('iceblock', 6, (g) => { ink(g, shape([-3.8, 5], [-4.6, 0], [-2.8, -4.4], [0.6, -5.4], [3.8, -3.6], [4.6, 1], [3.6, 5]), 'rgba(150,215,245,.4)', 0.6, '#2b6f9e'); g.fillStyle = 'rgba(240,252,255,.85)'; g.fill(shape([-3.5, 0], [-2.3, -3.6], [-0.9, -4.3], [-2.2, 0.4])); }), x, middle, 0, size * 0.42);
   else if (e.slowLeft > 0) for (const side of wide > 1.5 ? [-1, 1] : [0]) mark('frosted', 7, frosted, cx + side * (wide - 0.9) * size, y - flies, size * 0.21);
+  if (e.hasteLeft > 0 && !e.wet && !e.under) put(sprite('hasted', 5, (g) => { for (const [v, l] of [[-2, 3.4], [0.2, 4.4], [2.2, 2.8]]) { streak(g, [[-l, v], [0, v]], 1.3, '#5a2018'); streak(g, [[-l, v], [0, v]], 0.7, '#ffd23a'); } }), x - (e.facesLeft ? -1 : 1) * size * 1.5, middle, 0, size * 0.36, e.facesLeft); // it runs to the drum
   if (e.burnLeft > 0) put(sprite('burning', 6, (g) => { ink(g, shape([-2.4, 4], [-3.8, 0.4, -1.4, -1.6], [-0.8, -0.2], [0.4, -5], [1.4, -1], [4, 0.6, 2.4, 4]), '#ff7a1e', 0.5, '#8a2410'); g.fillStyle = '#ffe27a'; g.fill(shape([-1.2, 4], [-1.6, 1.6, 0.2, -1], [2, 1.6, 1.2, 4])); }), x + size * 0.3, middle - size * 0.3, 0, size * (0.3 + (calm.matches ? 0 : Math.sin(clock * 14 + e.sx) * 0.04)));
   if (e.brittleLeft > 0) mark('cracked', 7, cracked, cx, middle, over);
   if (e.marked > 0) mark('clawed', 7, clawed, cx, middle, over);
@@ -1263,8 +1314,7 @@ function drawEnemy(e) {
     const a = (calm.matches ? 0.5 : clock * 5) + i * 2.09;
     mark('star', 4, star, x + Math.cos(a) * size * 1.3, top - flies + Math.sin(a) * size * 0.45, Math.min(1.4, size * 0.2));
   }
-  if ((size > 4 || heals) && e.hp < e.maxHp) bar(x, y - size * (e.def.rouses ? 9.2 : 4.4) - 2, size * 2, // over the antlers
-    e.hp / e.maxHp);
+  if ((size > 4 || heals) && e.hp < e.maxHp) bar(x, y - size * tall - 2, size * 2, e.hp / e.maxHp);
 }
 
 function drawMan(t) {
@@ -1469,6 +1519,8 @@ function drawEffects() {
   }
   ctx.setLineDash([]);
   drawThrown();
+  drawNets();
+  drawTongues();
   ctx.lineJoin = 'round';
   for (const f of flashes) {
     const left = 1 - f.t / f.life;
@@ -1808,14 +1860,14 @@ const tideAt = (wave) => (highTide(wave)
   : { sign: 'low', name: 'Low tide', info: 'Causeways lie dry', more: 'The two causeways in the north lie dry, so they come from every side.' });
 
 const skullSign = (wave) => (wave >= opening
-  ? { sign: 'open', name: 'Skull gate open', info: 'They come out of the skull', more: 'The skull of the giant is a gate now. It lies on your side of the rift, so whoever comes out of it is at your wall soon. Hell Kings do not fit through it.' }
+  ? { sign: 'open', name: 'Skull gate open', info: 'They come out of the skull', more: 'The skull of the giant is a gate now. It lies on your side of the rift, so whoever comes out of it is at your wall soon. Bosses do not fit through it.' }
   : { sign: 'shut', name: 'Skull gate asleep', info: `Opens with wave ${opening}`, more: `With wave ${opening} the skull of the giant opens and becomes a gate. It lies on your side of the rift, so have towers near it by then.` });
 /** What is special about this map in a wave, if anything. */
 const signAt = (wave) => (TIDAL.length ? tideAt(wave) : opening ? skullSign(wave) : low.length ? lavaSign(wave) : null);
 const lavaSign = (wave) => {
   const next = Math.min(...[...rises].filter((w) => w > wave));
   const count = low.filter((s) => s.sinks === next).length;
-  return next === Infinity ? { sign: 'high', name: 'The lava is up', info: 'It rises no more', more: 'The lava has all it wanted. Salamanders still swim through it, and when the Archfiend roars, devils climb out of every pool.' }
+  return next === Infinity ? { sign: 'high', name: 'The lava is up', info: 'It rises no more', more: 'The lava has all it wanted. Salamanders still swim through it.' }
     : { sign: 'lava', name: `Lava: wave ${next}`, info: `It takes ${count} spots`, more: `When wave ${next} is next, the lava rises over ${count} tower spots by the road. They glow by then. Towers on them are lost, but you get back all the gold you spent on them.` };
 };
 
@@ -1889,7 +1941,7 @@ const percent = (share) => `${Math.round(share * 100)}%`;
 function stats(kind, level, form, of = game) {
   const t = armsOf(of, { kind, level, form });
   return {
-    hook: () => `Drags the toughest devil in reach far back, ${t.dmg} damage. Hell Kings are too heavy`,
+    hook: () => `Drags the toughest devil in reach far back, ${t.dmg} damage. Bosses are too heavy`,
     chains: () => `Drags ${t.hooks} of them far back at once, ${t.dmg} damage each`,
     crusher: () => `Drags the toughest far back and crushes it: ${t.dmg} damage`,
     slinger: () => `Throws the toughest devil into the crowd: ${t.dmg} damage and ${percent(t.slings)} of its health to all it lands on`,
@@ -1917,7 +1969,7 @@ function stats(kind, level, form, of = game) {
     grasp: () => `Slows ${percent(t.drag)}, holds each for ${t.hold} seconds`,
     spikes: () => `Swallows ${t.room} a wave, Brutes fill it fast`,
     maw: () => `Swallows ${t.room}, and ${t.eats} more every second`,
-    grave: () => `Swallows ${t.room} of any size, cuts Hell Kings by ${percent(t.wound)}`,
+    grave: () => `Swallows ${t.room} of any size, cuts bosses by ${percent(t.wound)}`,
     mine: () => `+${t.pay} gold each wave`,
     vein: () => `+${t.pay} gold each wave`,
     well: () => `+${t.pay} gold each wave, +${t.mana} mana a second in fights`,
@@ -1963,7 +2015,7 @@ const GOOD_AT = { // a few words each: they have to fit on a card
   storm: 'Against swarms', impaler: 'Against the big ones', quake: 'Stops a rush', hellfire: 'Holds a road',
   blizzard: 'Holds an area', shatter: 'Helps other towers', marksmen: 'Against the toughest', torch: 'Against swarms',
   shields: 'Holds firm', hunters: 'Big game', 
-  prism: 'Against many Brutes', eater: 'Against Hell Kings',
+  prism: 'Against many Brutes', eater: 'Against bosses',
   crossbow: 'Holds and shoots', 
   shrine: 'Lightning that jumps', nest: 'Fire in a long line', cave: 'Blocks a whole road', lodge: 'Archers on the road', light: 'Weakens a line', ship: 'Far-off guns', chapel: 'Breaks the dead', tomb: 'Ghosts that charge', mangonel: 'Against giants', griffin: 'Dives on crowds', sluice: 'Lava on a road', caravan: 'Gold from the road',
   keep: 'Holds its ground', reaper: 'For killing grounds', raiser: 'Never stays down', thorn: 'Walls that bite',
@@ -1982,7 +2034,7 @@ function upgradesOf(slot, b) {
   return [option(b.form, b.form ? `Master ${KINDS[b.kind].forms[b.form].name}` : 'Upgrade', stats(b.kind, b.level + 1, b.form))];
 }
 const HERO_TALE = {
-  slayer: 'Runs past all the others to duel the toughest devil on the road, Hell Kings too',
+  slayer: 'Runs past all the others to duel the toughest devil on the road, bosses too',
   maiden: 'Holds twenty devils at once behind her shield, so your towers have more time',
   drunkard: 'Slow, but every swing of his barrel throws a whole crowd back, over an edge if there is one',
 };
@@ -2646,6 +2698,15 @@ view.addEventListener('wheel', (event) => {
   zoomBy(1.0018 ** -Math.max(-120, Math.min(120, turned)), pointOf(event));
 }, { passive: false });
 
+/** A tap on a webbed tower tears at the web, and does nothing else. */
+function tug(slot) {
+  if (game.phase !== 'fight' || !tear(game, slot)) return false;
+  const { x, y } = SLOTS[slot];
+  sound('rip');
+  crumbs(['#ffb05a', '#fff0c0', '#5a2018'], x, y - 6, game.built[slot].web ? 8 : 20, 60, 1);
+  if (!game.built[slot].web) shout('FREE!', x, y - 24, '#9be36a');
+  return true;
+}
 let struck = false; // this tap called down a power, so it doesn't select anything
 view.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary) return;
@@ -2662,9 +2723,11 @@ view.addEventListener('click', (event) => {
   const near = SLOTS.map((s, i) => ({ i, d: isShut(game, i) ? Infinity : Math.hypot(s.x - x, s.y - y) }))
     .concat(CORES.map((at) => ({ i: 'core', at, d: Math.hypot(at.x - x, at.y - y) - 6 })))
     .sort((a, b) => a.d - b.d)[0];
+  const hit = near.d <= Math.max(14, 26 / css / eye.z);
+  if (hit && tug(near.i)) return;
   const again = near.i === selected && (near.at ?? heart) === heart;
   if (near.at) heart = near.at;
-  select(near.d <= Math.max(14, 26 / css / eye.z) && !again ? near.i : null);
+  select(hit && !again ? near.i : null);
 });
 const follow = (event) => { if (armed.drags) armed.to = spotAt(event); else Object.assign(armed, spotAt(event)); };
 view.addEventListener('pointermove', (event) => { if (event.isPrimary && armed && !(moving && fingers.size)) follow(event); });
@@ -2746,7 +2809,7 @@ addEventListener('keydown', (event) => {
     show(to === 'core' ? heart : SLOTS[to]);
     select(to);
   }
-  if (event.key === 'Enter' && selected !== null) { event.preventDefault(); focusMenu(); }
+  if (event.key === 'Enter' && selected !== null) { event.preventDefault(); if (!tug(selected)) focusMenu(); }
 });
 addEventListener('keyup', (event) => { if (event.key === ' ' && !covered) event.preventDefault(); }); // some browsers press the button only now
 
