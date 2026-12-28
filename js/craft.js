@@ -62,15 +62,15 @@ export function rooted(g, box, from, to, draw, around = false) {
   g.drawImage(layer, x, y);
   g.restore();
 }
-/** An arm, a leg or a neck in one piece, round at its bends and ends. `wide(t)` is half its width at `t` from 0 to 1; over its first `root` units it grows out of the body behind it. */
+/** An arm, a leg or a neck in one piece, round at its bends and ends. `wide(t)` is half its width at `t` from 0 to 1; over its first `root` units it grows out of the body behind it. `grain` is how close its discs lie: less for very thin ones. `like` is the box [left, top, width, height] of that body: with it the light falls on both as on one piece. */
 export function limb(g, points, wide, color, o = {}) {
-  const { w = 0.75, edge = 0.6, shine = 0.6, root = 0, inside } = o;
+  const { w = 0.75, edge = 0.6, shine = 0.6, root = 0, inside, grain = 0.3, like } = o;
   const steps = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
   const long = steps.reduce((a, b) => a + b, 0) || 1;
   const discs = [];
   let gone = 0;
   steps.forEach((d, i) => {
-    const n = Math.max(1, Math.ceil(d / 0.3));
+    const n = Math.max(1, Math.ceil(d / grain));
     for (let k = 0; k <= n; k++) { const q = k / n; discs.push([points[i][0] + (points[i + 1][0] - points[i][0]) * q, points[i][1] + (points[i + 1][1] - points[i][1]) * q, wide((gone + d * q) / long)]); }
     gone += d;
   });
@@ -80,7 +80,7 @@ export function limb(g, points, wide, color, o = {}) {
     h.fillStyle = INK; h.fill(blob(w / 2));
     const body = blob(-w / 2);
     h.save(); h.clip(body); h.fillStyle = lighter(color, shine); h.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-    h.save(); h.translate(edge, edge * 0.9); h.fillStyle = spread(h, [box[0], box[1], box[2] - box[0], box[3] - box[1]], color, o); h.fill(blob(0)); h.restore();
+    h.save(); h.translate(edge, edge * 0.9); h.fillStyle = spread(h, like ?? [box[0], box[1], box[2] - box[0], box[3] - box[1]], color, o); h.fill(blob(0)); h.restore();
     inside?.(h); h.restore();
   };
   if (!root) { paint(g); return; }
