@@ -71,9 +71,9 @@ const teeth = (g, t, color, cap, front) => { // a parapet: the back half goes be
 
 const BODY = {
   bolt: [
-    (g, t) => { boards(g, t, '#c08a50', 8); for (const v of [0.16, 0.72]) hoop(g, t, v, 1.5, '#e0cfa0'); deckOf(g, t, '#d8a868', '#8a5a34'); door(g, 0, FOOT + 4.2, 4, 5.4, '#6a4028', '#e0b070'); },
-    (g, t) => { plain(g, t, '#b9b3a6', 12); deckOf(g, t, '#dcd6c8', '#8a5a34'); door(g, 0, FOOT + 4.2, 4, 5.4); for (const s of [-1, 1]) hole(g, s * 5.8, FOOT - 1.8, 1.4, 3.4, '#3a2228'); },
-    (g, t) => { plain(g, t, '#ddd2b8', 12); hoop(g, t, 0.06, 1.5, GOLD); hoop(g, t, 0.84, 1.9, GOLD); deckOf(g, t, '#ffe08a', '#8a5a34'); door(g, 0, FOOT + 4.2, 4, 5.4, BLUE, GOLD); for (const s of [-1, 1]) hole(g, s * 5.8, FOOT - 1.8, 1.4, 3.4, '#3a2228'); },
+    (g, t) => { boards(g, t, '#c08a50', 8); for (const v of [0.16, 0.72]) hoop(g, t, v, 1.5, '#e0cfa0'); deckOf(g, t, '#d8a868', '#8a5a34'); door(g, 0, FOOT + 4.4, 4.6, 7.6, '#6a4028', '#e0b070'); },
+    (g, t) => { plain(g, t, '#b9b3a6', 12); deckOf(g, t, '#dcd6c8', '#8a5a34'); door(g, 0, FOOT + 4.4, 4.6, 7.6); for (const s of [-1, 1]) hole(g, s * 5.8, FOOT - 1.8, 1.4, 3.4, '#3a2228'); },
+    (g, t) => { plain(g, t, '#ddd2b8', 12); hoop(g, t, 0.06, 1.5, GOLD); hoop(g, t, 0.84, 1.9, GOLD); deckOf(g, t, '#ffe08a', '#8a5a34'); door(g, 0, FOOT + 4.4, 4.6, 7.6, BLUE, GOLD); for (const s of [-1, 1]) hole(g, s * 5.8, FOOT - 1.8, 1.4, 3.4, '#3a2228'); },
   ],
   cannon: [
     (g, t) => { deckOf(g, t, '#c98f55', '#6a4430'); trunks(g, t, '#9a6034', 8); hoop(g, t, 0.36, 1.5, '#d8c08a'); },
@@ -112,42 +112,52 @@ function brace(g, t, color, stud) { // crossed beams on the front
 
 const limb = (g, points, color, w = 1.5) => { line(g, points, w + 0.8); line(g, points, w, color); };
 const fist = (g, [x, y], color = SKIN) => ink(g, shape([x - 0.8, y - 0.6], [x + 0.6, y - 0.8], [x + 0.9, y + 0.4], [x - 0.4, y + 0.8]), color, 0.32);
-/** Somebody 11 units tall at k = 1, feet on x, y, looking right. `back` and `front` are arms: shoulder, elbow, hand. */
-function man(g, x, y, k, { w = 2.1, coat, pants = '#4a3d3a', skin = SKIN, sleeve = coat, back, front, hold, wear, head = true, skirt = 0 }) {
-  g.save(); g.translate(x, y); g.scale(k, k);
-  if (back) { limb(g, back, darker(sleeve, 0.18)); fist(g, back.at(-1), skin); }
-  for (const s of [-1, 1]) ink(g, shape([s * w * 0.5 - 0.9, -2.6], [s * w * 0.5 + 0.8, -2.6], [s * w * 0.5 + 0.8, -0.6], [s * w * 0.5 + 1.5, 0], [s * w * 0.5 - 0.9, 0]), pants, 0.4);
-  cel(g, shape([-w * 0.8, -6.3], [w * 0.75, -6.4], [w * 1.05, -4], [w * 1.05 + skirt, -1.5 + skirt], [-w * 1.1 - skirt, -1.4 + skirt], [-w * 1.1, -4]), coat, 0.7, 0.45);
+const MAN = 1; // everybody on a tower is drawn at this one size: about 11.5 units from foot to crown, like the soldiers on the ground
+const LEGS = 1.3; // how much longer the legs are than the coat leaves free
+/** Somebody with his feet on x, y, looking right. `back` and `front` are arms: shoulder, elbow, hand. `face` holds what sits on the head, `behind` what he has on his back. */
+function man(g, x, y, { w = 2.1, coat, pants = '#4a3d3a', skin = SKIN, sleeve = coat, back, front, hold, wear, face, behind, head = true, skirt = 0 }) {
+  g.save(); g.translate(x, y); g.scale(MAN, MAN);
+  g.save(); g.translate(0, -LEGS);
+  behind?.(g);
+  if (back) { limb(g, back, darker(sleeve, 0.18), 1.35); fist(g, back.at(-1), skin); }
+  g.restore();
+  for (const s of [-1, 1]) ink(g, shape([s * w * 0.48 - 0.85, -2.6 - LEGS], [s * w * 0.48 + 0.8, -2.6 - LEGS], [s * w * 0.48 + 0.75, -0.7], [s * w * 0.48 + 1.4, 0], [s * w * 0.48 - 0.85, 0]), pants, 0.4);
+  g.translate(0, -LEGS);
+  cel(g, shape([-w * 0.85, -6.3], [w * 0.8, -6.4], [w * 1.02, -4], [w * 1.02 + skirt, -1.5 + (skirt && LEGS)], [-w * 1.05 - skirt, -1.4 + (skirt && LEGS)], [-w * 1.05, -4]), coat, 0.7, 0.45);
+  wear?.(g);
+  g.save(); g.translate(0.05, -5.9); g.scale(0.96, 0.96); g.translate(0, 5.9);
   if (head) {
-    ink(g, shape([-1.3, -5.9], [-1.5, -9], [1.5, -9.1], [1.6, -8], [2.3, -7.4], [1.7, -7], [1.6, -6.1], [0.5, -5.5]), skin, 0.42); // a chin and a nose
+    ink(g, shape([-1.3, -5.6], [-1.5, -9], [1.5, -9.1], [1.6, -8], [2.3, -7.4], [1.7, -7], [1.6, -6.1], [0.5, -5.5]), skin, 0.46); // a chin and a nose
     ink(g, ellipse(0.95, -7.9, 0.34, 0.46), INK, 0);
   }
-  wear?.(g);
+  face?.(g);
+  g.restore();
   hold?.(g);
-  if (front) { limb(g, front, sleeve); fist(g, front.at(-1), skin); }
+  if (front) { limb(g, front, sleeve, 1.35); fist(g, front.at(-1), skin); }
   g.restore();
 }
 const beard = (g, color, long = 1) => ink(g, shape([-1.4, -7.4], [0.2, -7], [1.9, -6.9], [2.2, -6], [0.9, -4.2 + (1 - long)], [-0.8, -5]), color, 0.38);
 const belt = (g, w, color, buckle) => { ink(g, shape([-w * 1.1, -3.6], [w * 1.08, -3.7], [w * 1.08, -2.7], [-w * 1.1, -2.6]), color, 0.25); if (buckle) ink(g, rect(0.1, -3.8, 1.3, 1.3, 0.2), buckle, 0.25); };
 
 const CREW = {
-  bolt(g, x, y, k, level, aims) { // lean, in the blue of the town; one aims, the other has the next bolt ready
+  bolt(g, x, y, level, aims) { // lean, in the blue of the town; one aims, the other has the next bolt ready
     const coat = ['#5f7fb0', '#3f74d6', '#2f5fc8'][level - 1];
-    man(g, x, y, k, {
+    man(g, x, y, {
       w: 1.8, coat, back: aims ? [[1, -5.6], [2.8, -4.4], [4.6, -4.6]] : null, front: aims ? [[-1, -5.4], [-1.6, -3.6], [1.2, -3.4]] : [[-1, -5.6], [-2.8, -7], [-2.5, -10]],
-      wear(h) {
-        belt(h, 1.8, '#5a3520', level > 2 && GOLD);
+      wear: (h) => belt(h, 1.8, '#5a3520', level > 2 && GOLD),
+      face(h) {
         if (level === 1) cel(h, shape([-1.9, -8.2], [-1.4, -10.2, 0.4, -10.4], [2, -10, 1.9, -8.6], [0, -9, -1.9, -8.2], [-3.4, -6.4], [-2, -6.2], [-1.2, -7.6]), coat, 0.5, 0.4); // a hood pushed back
         else { cel(h, shape([-1.9, -7.4], [-2, -10.4, 0.2, -10.8], [2.2, -10.4, 2.1, -8.6], [0.4, -8.9], [-0.6, -7.2]), '#dfe6f0', 0.5, 0.42); if (level > 2) { cel(h, shape([-0.6, -10.6], [-2, -13.4, -5, -11.8], [-3.6, -11, -1.6, -9.6]), '#e8472e', 0.4, 0.4); ink(h, shape([-2, -8.7], [2.2, -9.3], [2.2, -8.6], [-2, -7.9]), GOLD, 0.25); } }
       },
-      hold: aims ? null : (h) => { line(h, [[-3.9, -6.4], [-1.4, -14]], 1.5); line(h, [[-3.9, -6.4], [-1.4, -14]], 0.7, CREAM); ink(h, shape([-2.7, -13.6], [-0.7, -16.8], [0, -12.9]), '#f2f0ea', 0.4); },
+      hold: aims ? null : (h) => { line(h, [[-3.9, -6.4], [-1.4, -14]], 1.5); line(h, [[-3.9, -6.4], [-1.4, -14]], 0.7, CREAM); ink(h, shape([-2.4, -13.4], [-0.8, -16], [-0.3, -12.9]), '#f2f0ea', 0.4); },
     });
   },
-  gunner(g, x, y, k, level) { // stout, sooty, a beard and a burning match on a pole
-    man(g, x, y, k, {
-      w: 2.6, coat: ['#8a5a3c', '#7a4038', '#a83a30'][level - 1], pants: '#33292c', skin: '#e2ac80', front: [[-0.6, -5.4], [0.2, -3.2], [2.8, -3.6]],
-      wear(h) {
-        belt(h, 2.6, '#2f2428', level > 1 && (level > 2 ? GOLD : IRON)); beard(h, '#4a2f28', 1.2);
+  gunner(g, x, y, level) { // stout, sooty, a beard and a burning match on a pole
+    man(g, x, y, {
+      w: 2.4, coat: ['#8a5a3c', '#7a4038', '#a83a30'][level - 1], pants: '#33292c', skin: '#e2ac80', front: [[-0.6, -5.4], [0.2, -3.2], [2.8, -3.6]],
+      wear: (h) => belt(h, 2.4, '#2f2428', level > 1 && (level > 2 ? GOLD : IRON)),
+      face(h) {
+        beard(h, '#4a2f28', 1.2);
         if (level < 3) cel(h, shape([-2, -8.2], [-1.9, -10.6, 0.2, -10.7], [2.2, -10.5, 2, -8.7]), ['#5a4034', '#7d8496'][level - 1], 0.5, 0.42);
         else cel(h, shape([-3.6, -8.4], [-2, -9.2], [-1.6, -11.4], [1.6, -11.4], [2, -9.2], [3.8, -8.7], [0, -7.9, -3.6, -8.4]), '#2f3448', 0.5, 0.42);
         if (level > 2) ink(h, shape([-1.9, -9.7], [1.9, -9.7], [2, -8.9], [-2, -8.9]), GOLD, 0.2);
@@ -155,19 +165,19 @@ const CREW = {
       
     });
   },
-  loader(g, x, y, k, level) { // bare arms, a cannonball over his head
-    man(g, x, y, k, {
-      w: 2.3, coat: ['#c9a06a', '#a9603c', '#3f74d6'][level - 1], sleeve: '#e2ac80', skin: '#e2ac80', back: [[1.4, -5.8], [3, -8], [2.2, -11]], front: [[-1.4, -5.8], [-3, -8], [-1.8, -11]],
-      wear(h) { if (level > 1) cel(h, shape([-1.8, -8.4], [-1.6, -9.9, 0.2, -10], [1.9, -9.8, 1.8, -8.7]), level > 2 ? GOLD : '#c0402e', 0.4, 0.38); else ink(h, shape([-1.6, -7.8], [-1.7, -9.7], [1.5, -9.7], [1.5, -9], [-0.6, -8.8]), '#4a2f28', 0.35); },
-      hold(h) { cel(h, ellipse(0.2, -13.4, 2.9), '#464a5a', 1, 0.5); h.fillStyle = '#c4ccd8'; h.fill(ellipse(-0.9, -14.5, 0.7, 0.5)); },
+  loader(g, x, y, level) { // bare arms, a cannonball over his head
+    man(g, x, y, {
+      w: 2.3, coat: ['#c9a06a', '#a9603c', '#3f74d6'][level - 1], sleeve: '#e2ac80', skin: '#e2ac80', back: [[1.4, -5.8], [3, -8], [2, -11]], front: [[-1.4, -5.8], [-2.9, -8], [-1.4, -11]],
+      face(h) { if (level > 1) cel(h, shape([-1.8, -8.4], [-1.6, -9.9, 0.2, -10], [1.9, -9.8, 1.8, -8.7]), level > 2 ? GOLD : '#c0402e', 0.4, 0.38); else ink(h, shape([-1.6, -7.8], [-1.7, -9.7], [1.5, -9.7], [1.5, -9], [-0.6, -8.8]), '#4a2f28', 0.35); },
+      hold(h) { cel(h, ellipse(0.3, -12.6, 2.1), '#464a5a', 0.8, 0.48); h.fillStyle = '#c4ccd8'; h.fill(ellipse(-0.5, -13.2, 0.5, 0.36)); },
     });
   },
-  winch(g, x, y, k, level, side) { // broad, in a headscarf, leaning into the crank
+  winch(g, x, y, level, side) { // broad, in a headscarf, leaning into the crank
     g.save(); g.translate(x, y); g.scale(side, 1); g.rotate(0.1);
-    man(g, 0, 0, k, {
-      w: 2.5, coat: ['#c8b48c', '#4f8f8a', '#3f74d6'][level - 1], skin: side > 0 ? '#d99a6c' : SKIN, sleeve: side > 0 ? '#d99a6c' : SKIN, back: [[1.4, -5.6], [3, -5.2], [4.4, -3.6]], front: [[-1, -5.6], [1, -3.6], [4, -3]],
-      wear(h) {
-        belt(h, 2.5, '#5a3520', level > 2 && GOLD);
+    man(g, 0, 0, {
+      w: 2.2, coat: ['#c8b48c', '#4f8f8a', '#3f74d6'][level - 1], skin: side > 0 ? '#d99a6c' : SKIN, sleeve: side > 0 ? '#d99a6c' : SKIN, back: [[1.4, -5.6], [3, -5.2], [4.4, -3.6]], front: [[-1, -5.6], [1, -3.6], [4, -3]],
+      wear: (h) => belt(h, 2.2, '#5a3520', level > 2 && GOLD),
+      face(h) {
         const scarf = ['#a8553c', '#d0452e', '#e8472e'][level - 1];
         if (level < 3) cel(h, shape([-1.8, -8], [-1.8, -10.2, 0.2, -10.3], [2, -10, 1.7, -8.8]), scarf, 0.4, 0.4); else cel(h, shape([-1.9, -7.6], [-1.9, -10.6, 0.2, -10.8], [2.3, -10.4, 2.1, -8.7]), '#c9d2de', 0.4, 0.4);
         ink(h, shape([-1.6, -8.8], [-4.2, -8.2], [-3.6, -7.2], [-4.4, -6.2], [-1.6, -7.8]), scarf, 0.35);
@@ -176,26 +186,30 @@ const CREW = {
     });
     g.restore();
   },
-  smith(g, x, y, k, level) { // the biggest of them: bald, a leather apron, a hammer
-    man(g, x, y, k, {
-      w: 2.7, coat: ['#8f9bb0', '#4a6ea8', '#2f5fc8'][level - 1], skin: '#e6b088', sleeve: '#e6b088', back: [[1.6, -5.6], [3.4, -4.6], [4.8, -5.2]], front: [[-1.6, -5.6], [-3.4, -6.6], [-2.6, -9.2]],
+  smith(g, x, y, level) { // the biggest of them: bald, a leather apron, a hammer
+    man(g, x, y, {
+      w: 2.5, coat: ['#8f9bb0', '#4a6ea8', '#2f5fc8'][level - 1], skin: '#e6b088', sleeve: '#e6b088', back: [[1.6, -5.6], [3.4, -4.6], [4.8, -5.2]], front: [[-1.4, -5.5], [-1.6, -3.4], [0.8, -4.2]],
       wear(h) {
-        cel(h, shape([-1, -5.6], [2.2, -5.7], [2.8, -0.9], [-1.6, -0.9]), level > 2 ? '#8a5230' : '#7a5236', 0.5, 0.35); belt(h, 2.7, '#3f2a20', level > 1 && (level > 2 ? GOLD : '#c4ccd8'));
+        cel(h, shape([-1, -5.6], [2.2, -5.7], [2.8, -0.9], [-1.6, -0.9]), level > 2 ? '#8a5230' : '#7a5236', 0.5, 0.35); belt(h, 2.5, '#3f2a20', level > 1 && (level > 2 ? GOLD : '#c4ccd8'));
+        if (level > 2) cel(h, shape([-3.3, -4.8], [-2.8, -6.8, -0.8, -6.3], [-1, -4.6]), '#dfe8f4', 0.4, 0.38);
+      },
+      face(h) {
         beard(h, '#c8662a', 1.1);
         ink(h, shape([-1.6, -8.8], [-1.5, -10, 0, -10.1], [1.6, -10, 1.5, -8.8]), '#e6b088', 0.4); // no hair at all
         if (level > 1) ink(h, shape([-1.8, -9.2], [1.7, -9.3], [1.7, -8.5], [-1.8, -8.4]), level > 2 ? GOLD : '#c0402e', 0.25);
-        if (level > 2) cel(h, shape([-3.6, -5.4], [-2.8, -7.2, -0.8, -6.6], [-1, -5]), '#dfe8f4', 0.4, 0.38);
       },
-      hold(h) { line(h, [[-2.8, -7.4], [-2.2, -13]], 1.6); line(h, [[-2.8, -7.4], [-2.2, -13]], 0.8, '#c08a50'); cel(h, shape([-4.9, -15.7], [0.6, -15.2], [0.3, -12.2], [-5.2, -12.7]), level > 2 ? GOLD : '#7d8496', 0.7, 0.45); },
+      hold(h) { line(h, [[1.4, -3.6], [-3.4, -7.6]], 1.4); line(h, [[1.4, -3.6], [-3.4, -7.6]], 0.7, '#c08a50'); cel(h, shape([-5, -7.7], [-2.6, -10.4], [-1.2, -9.1], [-3.6, -6.4]), level > 2 ? GOLD : '#7d8496', 0.6, 0.42); },
     });
   },
-  mage(g, x, y, k, level) { // a robe to the floor and a tall bent hood with two lit eyes in it
+  mage(g, x, y, level) { // a robe to the floor and a tall bent hood with two lit eyes in it
     const robe = ['#5d5470', '#6a4aa0', '#7a3fc0'][level - 1];
-    man(g, x, y, k, {
-      w: 2.2, coat: robe, skirt: 1.2, head: false, sleeve: robe, skin: '#ffc8f0', back: [[1, -5.6], [3.6, -6.6], [5.4, -8.6]], front: [[-1, -5.6], [1.8, -5], [4.8, -5.6]],
+    man(g, x, y, {
+      w: 1.9, coat: robe, skirt: 0.9, head: false, sleeve: robe, skin: '#ffc8f0', back: [[1, -5.6], [3.6, -6.6], [5.4, -8.6]], front: [[-1, -5.6], [1.8, -5], [4.8, -5.6]],
       wear(h) {
         if (level > 1) ink(h, shape([-0.6, -6], [0.9, -6], [1.5, -0.6], [-0.9, -0.5]), level > 2 ? GOLD : '#d98af0', 0.3);
-        cel(h, shape([-2.5, -5.4], [-2.8, -9, -1.4, -10.6], [-2.2, -13.2, -4, -13.6], [-1, -15.4, 1.2, -11.4], [2.8, -9.6, 2.4, -5.8], [0.4, -4.8]), robe, 0.7, 0.45);
+      },
+      face(h) {
+        cel(h, shape([-2.5, -5.4], [-2.8, -9, -1.4, -10.6], [-2.2, -12, -3.6, -12.4], [-1, -13.8, 1.2, -11], [2.8, -9.6, 2.4, -5.8], [0.4, -4.8]), robe, 0.7, 0.45);
         ink(h, shape([-0.4, -6.2], [-0.8, -9.2, 0.8, -9.8], [2.4, -8.8, 1.9, -6.2]), '#1e1428', 0.3);
         for (const ex of [0.5, 1.55]) ink(h, ellipse(ex, -7.9, 0.34, 0.5), '#ff9ae8', 0);
         if (level > 2) ink(h, ellipse(-0.2, -5.2, 0.8), GOLD, 0.25);
@@ -209,8 +223,8 @@ const CREW = {
 const TOP = {
   bolt(g, level) { // a crossbow as tall as a man and a half, aimed over the parapet
     const metal = ['#8d6a4a', '#aeb6c6', GOLD][level - 1];
-    CREW.bolt(g, -7, 1, 1.12, level, false);
-    CREW.bolt(g, -1.2, 0.6, 1.12, level, true);
+    CREW.bolt(g, -7, 1.4, level, false);
+    CREW.bolt(g, -1.6, 1, level, true);
     cel(g, shape([-0.8, 2.6], [0.6, -4], [3.4, -4], [5, 2.6], [3.4, 2.6], [2, -1.6], [0.8, 2.6]), DARKWOOD, 0.5);
     cel(g, shape([-7.4, -4.6], [8, -6.3], [8, -3.7], [-7.6, -2]), WOOD, 0.7, 0.5);
     const span = 7.6 + level * 0.9;
@@ -223,7 +237,7 @@ const TOP = {
   },
   cannon(g, level) { // one fat barrel, its mouth in the air
     const [steel, trim] = [['#6d7486', '#8a7468', '#545a6e'][level - 1], ['#b9ab98', '#c4ccd8', '#ffc233'][level - 1]];
-    CREW.loader(g, -0.6, -2.6, 1.1, level);
+    CREW.loader(g, -1.2, -1.6, level);
     cel(g, shape([-4.4, 2.8], [-3.6, -2.6], [5, -3.4], [7.8, 2.8]), DARKWOOD, 0.7);
     g.save(); g.translate(0.6, -3.4); g.rotate(-0.6);
     const [r, long] = [3.3 + level * 0.2, 8.6 + level * 0.5];
@@ -235,7 +249,7 @@ const TOP = {
     g.restore();
     const wheel = (x, y, q) => { cel(g, ellipse(x, y, q), '#8a5630', 0.8, 0.55); ink(g, ellipse(x, y, q * 0.68), '#4a2c20', 0.25); for (let i = 0; i < 3; i++) { const a = i * 1.05 + 0.3; line(g, [[x - Math.cos(a) * q * 0.7, y - Math.sin(a) * q * 0.7], [x + Math.cos(a) * q * 0.7, y + Math.sin(a) * q * 0.7]], 0.9, '#b87a44'); } ink(g, ellipse(x, y, q * 0.26), trim, 0.35); };
     wheel(1.4, 0, 3.7);
-    CREW.gunner(g, -7.6, 2, 1.06, level);
+    CREW.gunner(g, -7.4, 2, level);
     line(g, [[-6.4, -0.6], [-2.8, -4.6]], 1.4); line(g, [[-6.4, -0.6], [-2.8, -4.6]], 0.7, '#c08a50'); // the match, at the touch-hole
     glow(g, -2.4, -5.6, 3, '255,150,40', 0.9); ink(g, shape([-3.4, -4.6], [-3.6, -6.4, -2.4, -7.8], [-1.4, -6, -1.9, -4.5]), '#ff9a2a', 0.4, '#8a2410');
   },
@@ -247,8 +261,8 @@ const TOP = {
     cel(g, shape([-5.8, high - 1.5], [9.8, high - 1.9], [9.8, high + 1.1], [-5.8, high + 1.3]), timber, 0.7, 0.5);
     if (level > 1) for (const x of [-4.8, 6]) cel(g, rect(x, high - 2.2, 1.7, 3.8, 0.3), metal, 0.3, 0.35);
     line(g, [[-0.6, -3], [-4.6, high + 1.6]], 1.2); line(g, [[-0.6, -3], [-4.6, high + 1.6]], 0.5, '#d8c8a0');
-    CREW.winch(g, -7.8, 1.4, 1.02, level, 1);
-    CREW.winch(g, 3, 2.4, 1, level, -1);
+    CREW.winch(g, -7.6, 2, level, 1);
+    CREW.winch(g, 3, 2.4, level, -1);
     for (const s of [-1, 1]) cel(g, shape([-2.3 + s * 2.8 - 0.7, 3], [-2.3 + s * 2.8 - 0.5, -3.4], [-2.3 + s * 2.8 + 0.5, -3.4], [-2.3 + s * 2.8 + 0.7, 3]), DARKWOOD, 0.3, 0.4);
     cel(g, rect(-4.9, -3.6, 5.2, 4, 1.4), WOOD, 0.8, 0.45);
     for (const x of [-3.8, -2.5, -1.2]) line(g, [[x, -3.2], [x + 0.6, 0]], 0.7, '#e8d8b0');
@@ -260,7 +274,7 @@ const TOP = {
   blade(g, level) { // one great toothed blade on edge, held by two leaning posts
     const [r, x, y] = [6.5 + level * 0.35, 3.2, -8.2 - level * 0.3];
     const timber = ['#8a5a34', '#6f4a34', '#5d6478'][level - 1];
-    CREW.smith(g, -6.2, 1.2, 1.2, level);
+    CREW.smith(g, -6.6, 1.8, level);
     cel(g, shape([x + 5.4, 0.4], [x + 0.6, y - 1.4], [x + 2.4, y - 1.8], [x + 7.6, 0.4]), darker(timber, 0.2), 0.4, 0.45);
     saw(g, x, y, r, 8 + level, ['#c2c8d2', '#dfe5ee', '#f0f6ff'][level - 1], INK);
     for (const [q, c] of [[r * 0.5, darker('#c2c8d2', 0.18)], [r * 0.38, ['#c2c8d2', '#dfe5ee', '#f0f6ff'][level - 1]]]) ink(g, ellipse(x, y, q), c, 0.22);
@@ -276,7 +290,7 @@ const TOP = {
       cel(g, q, horn, 0.8, 0.5);
       g.save(); g.clip(q); g.fillStyle = tip; g.fill(rect(x - 6, -h - 6, 12, 5.4)); g.restore();
     };
-    CREW.mage(g, -7, 1.2, 1.12, level);
+    CREW.mage(g, -7, 1.8, level);
     claw(1, 7, -1);
     glow(g, 3, -8.6, 9, '255,95,208', 0.75);
     crystal(g, 2.4, -2 - level * 0.2, 5.4 + level * 0.6, h + 1, '#f25cc4', 0.16);
@@ -285,7 +299,9 @@ const TOP = {
   },
 };
 
-/** The whole tower as proposed. Everything stays within the foot of the drum, so neighbors keep their room. */
+/** The crew one by one, for the line-up: each draws himself at the x he is given. */
+export const crewLine = (g, level) => [(x) => CREW.bolt(g, x, 0, level, true), (x) => CREW.gunner(g, x, 0, level), (x) => CREW.loader(g, x, 0, level), (x) => CREW.smith(g, x, 0, level), (x) => CREW.winch(g, x, 0, level, 1), (x) => CREW.mage(g, x, 0, level)];
+/** The whole tower as proposed. Everything stays about within the foot of the drum, so neighbors keep their room. */
 export function newTower(g, kind, level) {
   const t = { foot: SIZE[kind][0], top: SIZE[kind][1], h: deckHeight(kind, level) + FOOT };
   shadow(g, 1.6, FOOT + 1, t.foot + 4.4);

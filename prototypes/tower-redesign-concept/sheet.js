@@ -1,8 +1,9 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Lays the towers out: close up, at phone size on grass and ash, and as outlines. Overlaps go to window.overlaps.
-import { towerPicture, deckHeight } from '../../js/works.js';
+import { towerPicture, deckHeight, archer } from '../../js/works.js';
+import { paintCreatures, FRAMES } from '../../js/creatures.js';
 import { SLOTS } from '../../js/data.js';
-import { newTower } from './towers.js';
+import { newTower, crewLine } from './towers.js';
 
 const KINDS = { bolt: 'Bolt', cannon: 'Cannon', blade: 'Blade thrower', hook: 'Hook', beam: 'Soul beam' };
 const all = Object.keys(KINDS);
@@ -19,7 +20,7 @@ const text = (g, s, x, y, size = 20, align = 'left') => { g.font = `${size}px Ba
 
 { // close up
   const [W, ROW] = [1400, 312];
-  const g = board('close', W, 60 + ROW * 5);
+  const g = board('close', W, 60 + ROW * 5 + 190);
   g.fillStyle = '#c9b27a'; g.fillRect(0, 0, W, 60 + ROW * 5);
   g.fillStyle = '#dccb98'; g.fillRect(W / 2, 0, W / 2, 60 + ROW * 5);
   text(g, 'Now', W / 4, 38, 30, 'center'); text(g, 'Proposed', (W * 3) / 4, 38, 30, 'center');
@@ -33,6 +34,18 @@ const text = (g, s, x, y, size = 20, align = 'left') => { g.font = `${size}px Ba
       for (const x of [0, W / 2]) text(g, `Level ${level}`, x + 125 + (level - 1) * 225, y + 303, 16, 'center');
     }
   });
+}
+{ // everybody on one line: the soldier and the wall archer are the game's own
+  const g = document.getElementById('close').getContext('2d');
+  const [y, k] = [60 + 312 * 5, 8];
+  g.fillStyle = '#e8e0cc'; g.fillRect(0, y, 1400, 190);
+  text(g, 'Crew size', 14, y + 28, 24);
+  g.fillStyle = 'rgba(43,26,20,.35)'; g.fillRect(130, y + 150, 1240, 1.5); g.fillRect(130, y + 150 - 11 * k, 1240, 1);
+  const { sheet, cell, foot } = paintCreatures(k * DPR, ['footman']).footman;
+  g.drawImage(sheet, FRAMES.walk * cell, 0, cell, cell, 200 - cell / DPR / 2, y + 150 - foot / DPR, cell / DPR, cell / DPR);
+  at(g, 345, y + 150, k * 1.25, (h) => archer(h, 1));
+  g.save(); g.translate(0, y + 150); g.scale(k, k); crewLine(g, 1).forEach((draw, i) => draw((500 + i * 155) / k)); g.restore();
+  ['Soldier (today)', 'Wall archer (today)', 'Bowman', 'Gunner', 'Loader', 'Smith', 'Winch man', 'Mage'].forEach((name, i) => text(g, name, [200, 345, 500, 655, 810, 965, 1120, 1275][i], y + 177, 16, 'center'));
 }
 { // phone size (0.88 css pixels a unit, as on a screen 844 wide) and outlines
   const [W, H] = [1000, 850];
