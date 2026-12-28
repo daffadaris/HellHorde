@@ -34,13 +34,22 @@ let ctx = paper; // while a crowd is drawn, what collects its pictures
 const crowded = batch(paper);
 const CROWD = 150; // from this many on the field it pays
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 900px)'); // shows only the speed that is on, and a tap goes to the next one
 const upright = matchMedia('(orientation: portrait) and (max-width: 700px)');
 
 let game = createGame();
 let selected = null; // slot index, 'core', 'wave' (enemy info) or null
 let heart = CORES[0]; // the core that was tapped, where there are two
 let armed = null; // what the next tap on the map does: { power, x, y } calls down a power (one with a line is dragged from there `to` its end), { slot, x, y } sends a squad there
+const SPEEDS = { normal: 1, double: 2, triple: 3 }; // by their buttons
+const SPEED_KEY = 'hellhorde-speed'; // for the whole device, like the sound
 let speed = 1;
+try { speed = Object.values(SPEEDS).find((n) => n === Number(localStorage.getItem(SPEED_KEY))) ?? 1; } catch { /* storage blocked: starts at normal speed */ }
+const AUTO_KEY = 'hellhorde-auto'; // for the whole device too
+const BREAK = 5; // seconds to repair and build before the horn sounds by itself
+let auto = false;
+try { auto = localStorage.getItem(AUTO_KEY) === '1'; } catch { /* storage blocked: stays off */ }
+let hornIn = Infinity; // real seconds until then, at any speed; only after a wave, so a battle never begins with an empty town
 let covered = true; // the big map, the menu, pause or the end screen is up
 let clock = 0;
 let owed = 0; // time not simulated yet
@@ -52,14 +61,32 @@ let shaken = 0; // seconds, for the swing
 
 // Saved between waves only, so a run resumes at the start of the wave it was in.
 const SAVE_KEY = runKey(MAP.id);
+let kept = 1; // the wave it would start again with
 const NOW_KEY = nowKey(MAP.id); // left in the middle of a wave: always newer than the other, or gone
 function save() {
   if (game.phase === 'fight') return;
   try {
-    if (game.phase === 'build') store(SAVE_KEY, JSON.stringify(game));
+    if (game.phase === 'build') { kept = game.wave; store(SAVE_KEY, JSON.stringify(game)); }
     else localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem(NOW_KEY);
   } catch { /* storage blocked or full: the run just isn't kept */ }
+}
+let undos = []; // the town before each thing done since the last wave, as text like a save
+/** Does something to the town that can be taken back until the horn sounds. False when `does` did nothing. */
+function change(does) {
+  const before = game.phase === 'build' && JSON.stringify(game);
+  if (!does()) return false;
+  if (before) undos.push(before);
+  save();
+  return true;
+}
+function undo() {
+  if (!undos.length) return;
+  game = JSON.parse(undos.pop());
+  armed = null;
+  sound('build');
+  save();
+  updateHud();
 }
 const OLD_TOWN = ['mine', 'treasury', 'forge', 'market', 'mason', 'infirmary'];
 function loadSave() {
@@ -2150,8 +2177,10 @@ function updateHud() {
   const early = earlyBonus(game);
   $('start').hidden = fighting && early === null; // nothing to call yet
   setText('call', early === null ? 'Sound the horn' : `Next wave now: +${early}`);
-  $('normal').setAttribute('aria-pressed', speed === 1);
-  $('double').setAttribute('aria-pressed', speed === 2);
+  setText('due', !fighting && hornIn < Infinity ? `By itself in ${Math.max(0, Math.ceil(hornIn))}` : '');
+  for (const [id, n] of Object.entries(SPEEDS)) $(id).setAttribute('aria-pressed', speed === n);
+  if (fighting) undos = [];
+  $('undo').hidden = !undos.length;
 
   $('powers').hidden = !fighting;
   setText('mana', `${Math.floor(game.mana)}`);
@@ -2175,7 +2204,7 @@ function updateHud() {
     $('horde').hidden = Boolean(next);
     const note = next ? signAt(next) : null;
     $('next').ariaLabel = `Wave ${next}: ${note ? `${note.name}, ` : ''}${groups.map(crowdName).join(', ')}. Show enemy info`;
-    const size = note && groups.length > 3 && innerWidth < 760 ? 20 : 26; // five signs only just fit on the smallest phones
+    const size = note && groups.length > 3 && innerWidth < 800 ? 20 : 26; // five signs only just fit on the smallest phones
     $('next').replaceChildren(...(note ? [signIcon(note.sign, size - 2)] : []), ...groups.map((g) => el('span', {}, enemyIcon(g.type, size), `${g.count}`)));
     if (selected === 'wave') select(next ? 'wave' : null);
   }
@@ -2515,10 +2544,9 @@ const focusMenu = () => ($('menu').querySelector('.option[aria-disabled=false]:n
 function choose(option) {
   about = picked = null;
   const [slot, was] = [selected, game.built[selected] && { ...game.built[selected] }];
-  if (!option.act()) return;
+  if (!change(option.act)) return;
   if (SLOTS[slot]) showWork(slot, was);
   sound(option.sound ?? 'build');
-  save();
   if (guiding) select(null); // the open menu would cover the next spot
   updateHud();
 }
@@ -2574,6 +2602,8 @@ function freshField() {
   stains.width = stains.width; // wipes it
   marks = []; booms = []; wrecks = []; sprouts = []; ghosts = []; lances = [];
   infoSeen = 0;
+  undos = [];
+  hornIn = Infinity;
   battling = true;
   look({ ...eye, z: 1 });
   [moment, met, people, dawn, lastFall] = [null, new Set(), [], 0, CORES[0]];
@@ -2611,6 +2641,15 @@ function soundButton() {
     sound('build');
   }];
 }
+function autoButton() {
+  const label = () => `Auto-start: ${auto ? 'on' : 'off'}`;
+  return [label(), (event) => {
+    auto = !auto;
+    hornIn = auto && game.phase === 'build' && game.wave > 1 ? BREAK : Infinity;
+    try { localStorage.setItem(AUTO_KEY, auto ? '1' : '0'); } catch { /* until the page closes */ }
+    event.currentTarget.textContent = label();
+  }];
+}
 function musicButton() {
   const label = () => `Music: ${hasMusic() ? 'on' : 'off'}`;
   return [label(), (event) => { toggleMusic(); event.currentTarget.textContent = label(); }];
@@ -2631,6 +2670,7 @@ function begin(how) { // 'new', 'hard', 'now' to go on where it was left, or 'sa
   if (!run) return newRun(how === 'hard');
   if (!now) forgetNow();
   game = run;
+  kept = (now ? loadSave() : run)?.wave ?? 1;
   freshField();
   uncover();
   if (now) pause();
@@ -2692,10 +2732,11 @@ function menuScreen() {
     ['To the map', () => bigMap()],
     ['Profiles', () => profilesScreen()],
     ['How to play', () => howTo(menuScreen)],
-    soundButton(),
-    musicButton(),
-    ...fullscreenButton(),
+    ['Settings', () => settingsScreen(menuScreen)],
   ]);
+}
+function settingsScreen(back) {
+  cover('Settings', [line(`Auto-start sounds the horn by itself ${BREAK} seconds after each wave.`)], [['Back', back], autoButton(), soundButton(), musicButton(), ...fullscreenButton()]);
 }
 
 function profilesScreen(news = 'Each profile has its own stars, souls, tech tree and battles.') {
@@ -2730,8 +2771,10 @@ function loadFile(n) {
 }
 
 function pauseScreen() {
-  const leaving = game.phase === 'fight' ? [line(`If you leave for the map, wave ${game.wave} starts again when you come back.`)] : [];
-  cover('Paused', leaving, [['Resume', uncover], ['To the map', () => bigMap()], ['How to play', () => howTo(pauseScreen)], ['Start over', () => confirmNew(pauseScreen)], soundButton(), musicButton(), ...fullscreenButton()]);
+  const leaving = !loadSave() ? 'This browser keeps no saves: if you quit, this battle is gone.'
+    : game.phase !== 'fight' ? 'Your town is saved. If you quit, you go on from here when you come back.'
+      : `${kept > 1 ? `Your town is saved as it was after wave ${kept - 1}. ` : ''}If you quit, wave ${kept} starts again when you come back.`;
+  cover('Paused', [line(leaving)], [['Resume', uncover], ['Quit to the map', () => bigMap()], ['Start over', () => confirmNew(pauseScreen)], ['How to play', () => howTo(pauseScreen)], ['Settings', () => settingsScreen(pauseScreen)]]);
 }
 function pause() {
   if (!covered) pauseScreen();
@@ -2747,6 +2790,7 @@ function onPhaseChange() {
   if (game.phase === 'build') {
     const { total, wave, town, interest } = game.payout;
     sound('cleared');
+    if (auto) hornIn = BREAK;
     game.built.forEach((b, i) => { if (b?.hp && gear(b).pay) coins(SLOTS[i].x, SLOTS[i].y - 6, 6 + b.level * 2, 55); }); // the town pays
     const turned = highTide(game.wave) !== highTide(game.wave - 1);
     if (turned) sound('tide');
@@ -2780,9 +2824,13 @@ function start() {
   const early = game.phase === 'fight';
   if (covered || !startWave(game)) return;
   if (early) { for (const e of game.events) onEvent[e.type](e); if (rises.has(game.wave)) sound('lava'); } // whom the sea took, what the lava took
+  select(null);
+  announce(early);
+}
+/** What every new wave begins with, also when the horn sounds by itself. `early`: the last one is not beaten yet. */
+function announce(early) {
   hush(1.2);
   sound('horn');
-  select(null);
   const g = stains.getContext('2d'); // the last battle fades into the dirt
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'destination-out';
@@ -2812,7 +2860,7 @@ function aimSquad(slot) {
 function strike() {
   if (armed.slot !== undefined) {
     const { slot, x, y } = armed;
-    if (rally(game, slot, x, y)) { sound('build'); save(); armed = null; return; }
+    if (change(() => rally(game, slot, x, y))) { sound('build'); armed = null; return; }
     const beyond = Math.hypot(SLOTS[slot].x - x, SLOTS[slot].y - y) > armsOf(game, game.built[slot]).range;
     toast(beyond ? 'Too far away' : 'Nobody can stand there', beyond ? undefined : 'Tap open ground in the circle');
     if (beyond) armed = null; // a tap outside is also how you change your mind
@@ -2949,8 +2997,10 @@ for (const [id, p] of Object.entries(POWERS)) {
   $(id).onclick = () => { arm(id); view.focus(); };
 }
 $('start').onclick = start;
-$('normal').onclick = () => { speed = 1; };
-$('double').onclick = () => { speed = 2; };
+for (const [id, n] of Object.entries(SPEEDS)) $(id).onclick = () => {
+  speed = narrow.matches ? (n % 3) + 1 : n;
+  try { localStorage.setItem(SPEED_KEY, speed); } catch { /* until the page closes */ }
+};
 for (const node of document.querySelectorAll('[data-sign]')) node.prepend(signIcon(...node.dataset.sign.split(' ')));
 $('devil').append(enemyIcon('imp', 28));
 $('pause').onclick = pause;
@@ -2959,11 +3009,11 @@ $('next').onclick = () => {
   select(selected === 'wave' ? null : 'wave');
 };
 $('repair').onclick = () => {
-  repairAll(game);
+  change(() => { repairAll(game); return true; });
   sound('build');
-  save();
   updateHud();
 };
+$('undo').onclick = undo;
 $('skip').onclick = () => { endGuide(); view.focus(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); keepNow(); } });
 document.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -2998,6 +3048,7 @@ function frame(now) {
         for (const e of game.events) onEvent[e.type](e);
         if (game.phase !== before) onPhaseChange();
       }
+      if (game.phase === 'build' && (hornIn -= dt) <= 0 && startWave(game)) announce(false); // an open menu stays open
     }
     updateEffects(held > 0 && !still ? FLASH : go * run); // it stops where the flash is largest, however long a frame takes
     draw(go * Math.min(1, run));

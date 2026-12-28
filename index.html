@@ -48,6 +48,7 @@
   #next { justify-self: stretch; gap: 8px; font-size: 16px; border-image: none; border: 0; padding: 0 10px; }
   #next span { display: flex; align-items: center; gap: 3px; }
   #time { display: flex; justify-self: end; }
+  @media (max-width: 900px) { #time [aria-pressed=false] { display: none; } } /* one button that goes through the speeds, or five signs of a wave don't fit */
 
   #menu { position: fixed; top: calc(var(--top) + 48px); width: min(46vw, 356px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #7c7c82 transparent; touch-action: pan-y; border: 8px solid transparent; border-image: var(--panel) 84 fill / 28px / 4px round; padding: 5px; /* the padding holds the header's negative margin, or the menu scrolls sideways */ display: flex; flex-direction: column; gap: 4px; }
   #menu.left { left: var(--left); }
@@ -107,7 +108,10 @@
   #repair { position: fixed; left: var(--left); bottom: var(--bottom); min-height: 52px; padding: 0 8px 0 2px; }
 
   /* The notes keep clear of the build menu, which opens on one side. */
+  #undo { position: fixed; left: var(--left); bottom: var(--bottom); padding: 0 8px 0 4px; }
+  body:has(#repair:not([hidden])) #undo { bottom: calc(var(--bottom) + 56px); }
   #notes { position: fixed; left: 8px; right: 214px; bottom: var(--bottom); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  body:has(#undo:not([hidden])) #notes:not(.left) { left: 120px; }
   body:has(#repair:not([hidden])) #notes:not(.left) { left: 200px; }
   body:has(#powers:not([hidden])) #notes:not(.left) { left: 164px; }
   #notes.right { right: calc(var(--right) + min(46vw, 356px) + 8px); left: 8px; }
@@ -247,8 +251,9 @@
   #rotate { display: none; z-index: 5; background: var(--ink); }
   @media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
   @media (max-width: 760px) { #core, #left { width: 62px; } #income { display: none; } #purse { padding-right: 10px; } #next { gap: 5px; padding: 0 5px; } #powers button { width: 66px; } #start { font-size: 18px; } #state { grid-template-columns: auto 66px auto; } }
+  @media (max-width: 600px) { #core, #left { width: 34px; } }
   @media (max-height: 420px) { #menu { gap: 1px; } #menu header { min-height: 40px; } #menu small, #menu p { font-size: 12px; line-height: 1.1; } .cover { gap: 8px; padding-block: 6px; } .cover ul { gap: 3px; } .cover li { line-height: 1.15; } .cover li canvas { zoom: .75; } } /* the longest menu fits the smallest phone */
-  @media (min-width: 1200px) and (min-height: 640px) { #hud, #menu, #powers, #start, #repair, #notes, #toast, .cover > *, #land > :not(canvas) { zoom: 1.3; } .panel.wide { max-height: calc(100dvh / 1.3 - 6px); } #tip { width: 300px; font-size: 18px; } #tip b { font-size: 22px; } #tip small { font-size: 17px; } }
+  @media (min-width: 1200px) and (min-height: 640px) { #hud, #menu, #powers, #start, #undo, #repair, #notes, #toast, .cover > *, #land > :not(canvas) { zoom: 1.3; } .panel.wide { max-height: calc(100dvh / 1.3 - 6px); } #tip { width: 300px; font-size: 18px; } #tip b { font-size: 22px; } #tip small { font-size: 17px; } }
 </style>
 </head>
 <body>
@@ -265,6 +270,7 @@
     <button id="pause" aria-label="Pause" data-sign="pause 22"></button>
     <button id="normal" aria-label="Normal speed" data-sign="play 22"></button>
     <button id="double" aria-label="Double speed" data-sign="fast 22"></button>
+    <button id="triple" aria-label="Triple speed" data-sign="faster 22"></button>
   </div>
 </div>
 <div id="powers" role="group" aria-label="Spells" hidden>
@@ -282,8 +288,9 @@
   <button id="banish"></button>
   <button id="dragon"></button>
 </div>
+<button id="undo" data-sign="undo 26" hidden>Undo</button>
 <button id="repair" data-sign="hammer 30" hidden><span id="mend"></span></button>
-<button id="start" class="primary" data-sign="horn 42"><span id="call"></span></button>
+<button id="start" class="primary" data-sign="horn 42"><span><span id="call"></span><small id="due"></small></span></button>
 <div id="toast" class="plaque" role="status" hidden></div>
 <div id="herald" role="status" hidden></div>
 <div id="notes">

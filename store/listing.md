@@ -42,7 +42,7 @@ KNOW YOUR ENEMY
 Armored brutes shrug off bolts. Hounds and the Hell King shrug off cannons. Raiders run for your most valuable building. Bombers blow holes in walls, Shamans heal the crowd, Winged devils fly over everything, Diggers tunnel under your walls, Broodmothers burst into Mites, Bonecallers raise the dead, Scorpions hurl rocks from afar, and Salamanders swim through lava. The Furnace shuts your towers down. And the Archfiend is the last thing out of the Mouth.
 
 QUICK TO PLAY
-- Six maps of 20 waves, 20 to 25 minutes each, with double speed
+- Six maps of 20 waves, 20 to 25 minutes each, with double and triple speed
 - 15 towers, archers, 2 traps, 13 town buildings and gold camps, with 73 final forms, plus 12 spells
 - Sixteen kinds of enemies, up to a thousand on screen
 - Call the next wave early for bonus gold, if you dare

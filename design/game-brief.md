@@ -16,6 +16,7 @@
 - "some vfx need upgrade too, like ground scorch and meteor look ass"
 - "i want to add profile saving, also the first screen should be campaign map"
 - "use procedural geometry for all maps" (chosen: sharper, richer ground on the same six layouts)
+- "build wave restart, undo and 3x speed first" · "allow me to quit mid play too" · "still saving the latest finished wave"
 
 **Pitch:** Hell is creeping over the land, and you hold one walled town after another against hordes of up to a thousand tiny devils. *(inferred (strong))*
 
@@ -46,7 +47,7 @@
 - View: 2D · Camera: tilted from above, the whole battlefield fits one screen on every device. *(you asked)* Players can zoom in up to three times (pinch, mouse wheel, + and -) and drag to look around; a battle always starts with the whole map, and nothing needs the zoom. Things that fly over the field are drawn from straight above.
 
 ## First minute
-The game opens on the big map, with the logo over it for two seconds; there is no title screen. The button in the top left corner opens the menu: profiles, how to play, sound, music, full screen. A new player finds the card of battle 1 already open, so one tap on Fight starts it with 260 gold. *(you chose, 2026-12-28)* Arrows on the roads show where the horde will come from, and a guide points at a glowing spot: build a tower, look at the gate, sound the horn. Sixty devils pour over the bridges into the first shots. *(inferred (strong))*
+The game opens on the big map, with the logo over it for two seconds; there is no title screen. The button in the top left corner opens the menu: profiles, how to play, settings. A new player finds the card of battle 1 already open, so one tap on Fight starts it with 260 gold. *(you chose, 2026-12-28)* Arrows on the roads show where the horde will come from, and a guide points at a glowing spot: build a tower, look at the gate, sound the horn. Sixty devils pour over the bridges into the first shots. *(inferred (strong))*
 
 ## Challenge
 Each battle has 20 waves. New kinds of enemies arrive every few waves, the first boss comes in wave 10, and the last waves are the hardest. Losing costs the run, but the souls stay and buy upgrades. Battle 1 must be winnable with nothing researched *(you said)*.
@@ -63,6 +64,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 
 ## Features
 - [x] Six battles, each with its own map, twist, enemies, ruin and helper
+- [x] Comfort *(you chose, 2026-12-28)*: Undo takes back what you bought, sold, repaired or moved since the last wave, step by step, until the horn sounds. The pause menu can quit to the map in the middle of a wave; coming back starts at the town as it was before that wave, so there is no button to restart one, and a fallen core still ends the run. Auto-start, off at first, sounds the horn 5 seconds after each wave; those seconds are for repairs. It never starts wave 1 or a battle you come back to. Auto-start, sound, music and full screen are on a Settings page, so the pause menu stays short. Speeds 1x, 2x and 3x, remembered on the device; on phones they share one button that steps through them.
 - [x] 15 towers and 13 town buildings with forms after level 3, plus archers, traps and gold camps
 - [x] 12 spells, two per battle
 - [x] Combined forms and upgrades that need two parents and do something neither did
@@ -90,6 +92,7 @@ Each battle has 20 waves. New kinds of enemies arrive every few waves, the first
 ## Out of scope
 - Building the Android app: later, when you say so. `android/` and `store/` are kept up to date
 - Ads, purchases and accounts *(inferred (strong))*
+- Orders while paused: no building, no spells, no freeze without the menu. Pause opens the menu, and paused is paused. *(you chose, 2026-12-28)*
 
 ## Build order
 1. You play the new towers, buildings and spells, and we adjust what feels off

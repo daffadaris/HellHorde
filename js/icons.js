@@ -321,6 +321,8 @@ const SIGNS = {
   pause: { colors: CREAM, parts: [pair(shape([2, -6.6], [5.6, -6.6], [5.6, 6.6], [2, 6.6]), MAIN)] },
   play: { colors: CREAM, parts: [[shape([-4.6, -7], [7, 0], [-4.6, 7]), MAIN]] },
   fast: { colors: CREAM, parts: [[shape([-8.6, -6.6], [0.4, 0], [-8.6, 6.6]), MAIN], [shape([0.4, -6.6], [9.4, 0], [0.4, 6.6]), MAIN]] },
+  faster: { colors: CREAM, parts: [-9.8, -3.3, 3.2].map((x) => [shape([x, -6], [x + 6.6, 0], [x, 6]), MAIN]) },
+  undo: { colors: CREAM, parts: [[shape([-9.4, -3.6], [-2.6, -9.6], [-2.6, -5.6], [2, -5.6], [9, -5.6, 9, 1], [9, 7.6, 2, 7.6], [-5, 7.6], [-5, 3.8], [1.6, 3.8], [5.2, 3.8, 5.2, 1], [5.2, -1.6, 1.6, -1.6], [-2.6, -1.6], [-2.6, 2.4]), MAIN]] },
   menu: { colors: CREAM, parts: [-6.6, -1.4, 3.8].map((y) => [shape([-7.6, y], [7.6, y], [7.6, y + 2.8], [-7.6, y + 2.8]), MAIN]) },
   cross: { colors: CREAM, parts: [[shape([-6.6, -4.4], [-4.4, -6.6], [6.6, 4.4], [4.4, 6.6]), MAIN], [shape([6.6, -4.4], [4.4, -6.6], [-6.6, 4.4], [-4.4, 6.6]), MAIN]] },
 };
