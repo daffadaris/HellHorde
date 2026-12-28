@@ -3,7 +3,7 @@
 import { towerPicture, deckHeight, archer } from '../../js/works.js';
 import { paintCreatures, FRAMES } from '../../js/creatures.js';
 import { SLOTS } from '../../js/data.js';
-import { newTower, newSoldier, STANCES, crewLine, drumHeight } from './towers.js';
+import { REALMS, wear, newTower, newSoldier, STANCES, crewLine, drumHeight } from './towers.js';
 
 const KINDS = { bolt: 'Bolt', cannon: 'Cannon', blade: 'Blade thrower', hook: 'Hook', beam: 'Soul beam' };
 const all = Object.keys(KINDS);
@@ -94,5 +94,17 @@ const oldSoldier = (g, x, y, k, frame = FRAMES.walk) => { const w = today.cell /
   const wide = (m) => { let [lo, hi] = [400, 0]; for (let p = 3; p < m.length; p += 4) if (m[p]) { const x = ((p - 3) / 4) % 400; lo = Math.min(lo, x); hi = Math.max(hi, x); } return [+((lo - 200) / 6).toFixed(1), +((hi - 200) / 6).toFixed(1)]; };
   window.overlaps = Object.fromEntries(Object.entries(masks).map(([n, m]) => [n, { towers: all.flatMap((a, i) => all.slice(i + 1).map((b) => `${a}-${b} ${same(m[a + 3], m[b + 3])}`)), levels: all.map((k) => `${k} ${same(m[k + 1], m[k + 3])}`), wide: all.map((k) => `${k} ${wide(m[k + 3])} high ${tall(m[k + 3])}`) }]));
   window.overlaps.tops = [['Now', oldTower], ['Proposed', newTower]].map(([n, draw]) => { const q = Object.fromEntries(all.map((k) => [k, top(draw, k, 3)])); return `${n}: ${all.flatMap((a, i) => all.slice(i + 1).map((b) => `${a}-${b} ${same(q[a], q[b])}`)).join(', ')}`; });
+}
+{ // the kingdom in every color a player could choose
+  const g = board('realms', 1400, 640);
+  Object.keys(REALMS).forEach((name, i) => {
+    const [x, y] = [(i % 3) * 467, Math.floor(i / 3) * 320];
+    g.fillStyle = i % 2 ? '#d3c08c' : '#dccb98'; g.fillRect(x, y, 467, 320);
+    wear(name); text(g, name, x + 14, y + 30, 24);
+    at(g, x + 120, y + 180, 5.4, (h) => newTower(h, 'bolt', 3)); at(g, x + 300, y + 180, 5.4, (h) => newTower(h, 'beam', 3));
+    [1, 2, 3].forEach((l) => at(g, x + 60 + l * 68, y + 300, 5, (h) => newSoldier(h, l)));
+    at(g, x + 415, y + 300, 1.76, (h) => newSoldier(h, 2)); at(g, x + 445, y + 300, 1.76, (h) => newSoldier(h, 3));
+  });
+  wear('Blue');
 }
 document.title = 'ready';

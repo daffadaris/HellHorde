@@ -4,7 +4,18 @@
 // Same units as js/works.js: the ground under the tower's middle is 0,0 and things stand up towards -y. Weapons face right.
 import { INK, FLAT, hash, darker, lighter, ellipse, shape, rect, ink, line, glow } from '../../js/paint.js';
 
-const [WOOD, DARKWOOD, IRON, STEEL, BRASS, SKIN, BLUE] = ['#a8713f', '#6f4528', '#6d7588', '#b4bdca', '#d9a441', '#f0bd90', '#3f78d8'];
+const [WOOD, DARKWOOD, IRON, STEEL, BRASS, SKIN] = ['#a8713f', '#6f4528', '#6d7588', '#b4bdca', '#d9a441', '#f0bd90'];
+// The colors a kingdom can wear: coats at levels 1 to 3, then flags, plumes and shields.
+export const REALMS = {
+  Blue: { coats: ['#5c7fb4', '#3f70cc', '#2f5dbd'], flag: '#3f78d8' },
+  Teal: { coats: ['#5aa3a0', '#23968f', '#157a78'], flag: '#1fa79c' },
+  Violet: { coats: ['#8d78b8', '#7d55c4', '#6539ac'], flag: '#8a5ad6' },
+  Green: { coats: ['#6f9a5c', '#46923c', '#2f7430'], flag: '#4aa640' },
+  Crimson: { coats: ['#b0605c', '#bf3a3a', '#9c2430'], flag: '#d23c40' },
+  White: { coats: ['#b9b4a8', '#d3d0ca', '#e9e6df'], flag: '#f0ede4', sign: '#4a4654' },
+};
+let realm = REALMS.Blue;
+export const wear = (name) => { realm = REALMS[name]; };
 const FOOT = 2.6;
 
 // ---------- painting: soft light from the left, a thin bright edge inside a dark line ----------
@@ -169,7 +180,7 @@ function lad(g, x, y, { coat, trim, hat, beard, apron, before, after, robe = fal
 }
 const helmet = (color, rim) => (g) => { part(g, [[-2.15, -6], [-2.3, -8.8, 0.2, -8.9], [2.6, -8.8, 2.35, -6.5], [0.3, -7, -2.15, -6]], color, { w: 0.42, edge: 0.32, shine: 0.85 }); if (rim) line(g, [[-2, -6.2], [0.2, -6.85], [2.2, -6.6]], 0.45, rim); };
 const scarf = (color) => (g) => { ink(g, shape([-1.8, -6.6], [-3.6, -6], [-3, -5.1], [-1.7, -5.8]), darker(color, 0.2), 0.28); part(g, [[-2, -6.2], [-2.1, -8.2, 0.2, -8.3], [2.4, -8.2, 2.1, -6.6], [0.2, -7.1, -2, -6.2]], color, { w: 0.38, edge: 0.25 }); };
-const town = (level) => ['#5c7fb4', '#3f70cc', '#2f5dbd'][level - 1];
+const town = (level) => realm.coats[level - 1];
 const CREW = {
   bowman: (g, x, y, level, ready) => lad(g, x, y, {
     coat: town(level), hat: helmet(['#7d5a3c', '#97a1b2', '#c3ccd8'][level - 1], level > 2 && BRASS),
@@ -181,23 +192,39 @@ const CREW = {
     after: (h) => { line(h, [[1.4, -1.6], [4.4, -6.6]], 0.85); line(h, [[1.4, -1.6], [4.4, -6.6]], 0.42, '#b98a58'); arm(h, [[-0.6, -3.7], [0.8, -2.5], [2.1, -2.8]], ['#7a5238', '#80463a', '#8f3a32'][level - 1]); glow(h, 4.7, -7.6, 2.6, '255,150,40', 0.85); ink(h, shape([4, -6.6], [3.7, -8, 4.9, -9.4], [6, -7.9, 5.2, -6.4]), '#ff9d2e', 0.28, '#7c2a12'); h.fillStyle = '#ffe08a'; h.fill(ellipse(4.7, -7.2, 0.4, 0.75)); },
   }),
   loader: (g, x, y, level) => lad(g, x, y, {
-    coat: ['#b08a5a', '#9a5a3c', '#3f70cc'][level - 1], beard: '#c07a3a', hat: scarf(['#7a5a40', '#b5442f', '#c9a040'][level - 1]),
+    coat: ['#b08a5a', '#9a5a3c', town(2)][level - 1], beard: '#c07a3a', hat: scarf(['#7a5a40', '#b5442f', '#c9a040'][level - 1]),
     after: (h) => { part(h, oval(2.6, -2.6, 1.7), '#454a5a', { w: 0.4, edge: 0.4 }); h.fillStyle = '#c8d0dc'; h.fill(ellipse(2, -3.3, 0.42, 0.3)); arm(h, [[-1.2, -3.8], [0.3, -2.2], [1.7, -1.6]], SKIN); },
   }),
   winch: (g, x, y, level, left) => lad(g, x, y, {
-    coat: ['#b9a680', '#4a8580', '#3f70cc'][level - 1], beard: left ? null : '#a8582c', hat: scarf(['#a04a34', '#b5442f', '#c94630'][level - 1]),
+    coat: ['#b9a680', '#4a8580', town(2)][level - 1], beard: left ? null : '#a8582c', hat: scarf(['#a04a34', '#b5442f', '#c94630'][level - 1]),
     after: (h) => { arm(h, [[-1.3, -3.9], [-0.4, -2.9], [0.9, -3.4]], SKIN); arm(h, [[1.4, -3.9], [2.3, -3.1], [2.6, -3.5]], SKIN); },
   }),
   smith: (g, x, y, level) => lad(g, x, y, {
-    coat: ['#7f8ba0', '#4a6ea8', '#2f5dbd'][level - 1], beard: '#b85a26', apron: '#7a5236', hat: level > 1 ? scarf(['', '#b5442f', '#c9a040'][level - 1]) : null,
+    coat: ['#7f8ba0', darker(town(2), 0.1), town(3)][level - 1], beard: '#b85a26', apron: '#7a5236', hat: level > 1 ? scarf(['', '#b5442f', '#c9a040'][level - 1]) : null,
     before: (h) => { line(h, [[0.4, -2.4], [-3.6, -6.6]], 1.05); line(h, [[0.4, -2.4], [-3.6, -6.6]], 0.55, '#b98a58'); part(h, [[-5.2, -6.6], [-3.2, -8.8], [-1.9, -7.6], [-3.9, -5.4]], level > 2 ? BRASS : IRON, { w: 0.4 }); },
     after: (h) => arm(h, [[-1.4, -3.8], [-0.9, -2.4], [0.5, -2.5]], SKIN),
   }),
-  mage: (g, x, y, level) => lad(g, x, y, {
-    coat: town(level), robe: true, beard: '#ece8f0', trim: ['#cdbf9c', '#cfa0e0', BRASS][level - 1],
-    hat: (h) => part(h, [[-2.4, -4.9], [-2.7, -8, -1.2, -9], [-1.8, -10.4, -3, -11], [0.2, -11.3, 1.4, -8.6], [2.5, -7.8, 2.2, -6.7], [0.4, -7.5, -0.8, -6.6], [-1.3, -5.8, -1.2, -4.6]], town(level), { w: 0.42 }),
-    after: (h) => { arm(h, [[1.4, -3.9], [2.8, -4.4], [3.9, -6]], town(level)); arm(h, [[-1.3, -3.8], [-0.2, -2.9], [2.2, -3.4]], town(level)); },
-  }),
+  mage: (g, x, y, level) => { // an old wizard: wide hat, long beard, a robe down to the floor, one hand on his staff
+    const [coat, trim] = [town(level), ['#d8c79e', '#d9a8ea', BRASS][level - 1]];
+    soft(g, x + 0.3, y, 3, 1.4, 0.55);
+    g.save(); g.translate(x, y);
+    const staff = [[2.6, 0.2], [2.5, -4], [2.7, -7.4], ...curve([2.7, -7.4], [2.8, -9.4], [1.7, -8.6], 5).slice(1)];
+    line(g, staff, 1.15); line(g, staff, 0.62, '#a8713f'); // the staff ends in a crook
+    part(g, [[-1.5, -4.9], [0, -5.4, 1.5, -4.9], [1.9, -2.6, 2.6, -0.2], [0, 0.9, -2.6, -0.2], [-1.9, -2.6, -1.5, -4.9]], coat, { round: true, w: 0.42, edge: 0.28 });
+    const hem = curve([-2.45, -0.55], [0, 0.45], [2.45, -0.55], 8); line(g, hem, 0.6, trim);
+    part(g, [[1, -4.7], [2.2, -4.5, 3, -3.4], [2.5, -2.3], [1.2, -3.1]], coat, { w: 0.36, edge: 0.22 }); // his sleeve, and the hand on the staff
+    ink(g, ellipse(2.5, -3.2, 0.62), SKIN, 0.28);
+    part(g, oval(0.1, -6, 1.85, 1.6, 16), SKIN, { w: 0.4, edge: 0.2, dark: 0.3 });
+    part(g, [[-1.75, -6], [-1.2, -5, -0.4, -5.1], [0.2, -5.3, 0.8, -5.1], [1.5, -5, 1.95, -6], [2.2, -3.6, 0.5, -1.5], [-1.9, -3.2, -1.75, -6]], '#f1edf2', { w: 0.34, edge: 0.2, dark: 0.22 });
+    for (const q of [[[-0.7, -4.4], [-0.4, -3.2], [0.1, -2.5]], [[0.7, -4.4], [0.7, -3.4], [0.5, -2.7]]]) line(g, q, 0.17, '#b9b0c4');
+    for (const e of [-0.5, 1.05]) { g.fillStyle = '#2b1a18'; g.fill(ellipse(e, -6.1, 0.26, 0.4)); }
+    part(g, oval(0.4, -5.4, 0.5, 0.42, 10), '#e9a878', { w: 0.2, edge: 0.14 });
+    g.translate(0, -0.7);
+    part(g, [[-1.8, -6.8], [-1.5, -9.2], [-0.5, -10.8], [-1.9, -11.8], [0.9, -12, 1.5, -9.4], [1.95, -6.8]], coat, { round: true, w: 0.42, edge: 0.3 }); // the hat: its cone with a bent tip, the band, the brim
+    line(g, curve([-1.65, -7.8], [0.1, -7.2], [1.8, -7.8], 6), 0.7, trim);
+    part(g, [[-2.7, -6.8], [-1.4, -7.5, 0.1, -7], [1.6, -7.5, 2.8, -6.8], [1.4, -6.1, 0.1, -6.35], [-1.4, -6.1, -2.7, -6.8]], coat, { w: 0.38, edge: 0.24 });
+    g.restore();
+  },
 };
 
 // ---------- the towers ----------
@@ -216,7 +243,7 @@ const FORT = {
     if (level > 1) { for (let i = 0; i < 9; i++) { const u = Math.sin(-1.3 + (i / 8) * 2.6); const [x, y] = on(lip, u, 0); part(g, [[x - 0.6, y + 0.1], [x + 0.6, y + 0.1], [x + 0.3, y + 1.5], [x - 0.3, y + 1.5]], dim('#8f8a80', u), { w: 0.28, edge: 0.2 }); } for (const u of [-0.88, -0.6, 0.6, 0.88]) rivet(g, ...on(lip, u, 0.5), 0.5); }
     deck(g, lip, ['#b98a55', '#b9b4a8', '#98a2b4'][level - 1], '#6b4630');
     if (level > 1) crown(g, lip, ['', '#a8a296', '#8a94a8'][level - 1], false, 9, level > 2 && BRASS);
-    if (level > 2) { line(g, [[6.6, -6.4], [6.6, -17.6]], 1.25); line(g, [[6.6, -6.4], [6.6, -17.6]], 0.6, '#c08a50'); part(g, [[6.2, -17.4], [3.6, -18.4, 1.2, -16.8], [2.4, -15.6], [1.2, -14], [3.8, -15, 6.2, -13.6]], BLUE, { w: 0.4 }); rivet(g, 6.6, -17.9, 0.65, BRASS); }
+    if (level > 2) { line(g, [[6.6, -6.4], [6.6, -17.6]], 1.25); line(g, [[6.6, -6.4], [6.6, -17.6]], 0.6, '#c08a50'); part(g, [[6.2, -17.4], [3.6, -18.4, 1.2, -16.8], [2.4, -15.6], [1.2, -14], [3.8, -15, 6.2, -13.6]], realm.flag, { w: 0.4 }); rivet(g, 6.6, -17.9, 0.65, BRASS); }
     CREW.bowman(g, -3.6, -4.9, level, true); CREW.bowman(g, 2.6, -4.7, level, false);
     if (level > 1) crown(g, lip, ['', '#a8a296', '#8a94a8'][level - 1], true, 9, level > 2 && BRASS);
     else for (const u of [-0.86, -0.5, 0, 0.5, 0.86]) { const [x, y] = on(lip, u, 1); part(g, [[x - 0.95, y + 1.6], [x - 0.95, y - 1.3], [x, y - 2.7], [x + 0.95, y - 1.3], [x + 0.95, y + 1.6]], dim('#a5713f', u), { w: 0.4 }); }
@@ -354,10 +381,10 @@ const FORT = {
     g.fillStyle = '#ffb4e8'; g.fill(ellipse(cx, cy, 1.5, 1.6)); g.fillStyle = '#5a1450'; g.fill(ellipse(cx, cy, 0.5, 1.5)); g.fillStyle = '#ffffff'; g.fill(ellipse(cx - 0.75, cy - 0.7, 0.35, 0.3));
     g.save(); g.translate(0, -1.6);
     // the crystal in its socket
-    part(g, oval(1.6, -4.7, 4.2, 1.9, 24), darker(rock, 0.1)); ink(g, ellipse(1.6, -4.9, 3.1, 1.3), '#ff7ad6', 0.3); g.fillStyle = '#ffe2f8'; g.fill(ellipse(1.6, -4.9, 1.9, 0.75));
-    glow(g, 1.6, -10, 8.4, '255,95,208', 0.65);
+    part(g, oval(2.6, -4.7, 3.7, 1.7, 24), darker(rock, 0.1)); ink(g, ellipse(2.6, -4.9, 2.8, 1.2), '#ff7ad6', 0.3); g.fillStyle = '#ffe2f8'; g.fill(ellipse(2.6, -4.9, 1.9, 0.75));
+    glow(g, 2.6, -10, 8.4, '255,95,208', 0.65);
     {
-      const [x, w, base, high] = [1.6, 2.7 + level * 0.2, -4.6, -15.6 - level * 0.3];
+      const [x, w, base, high] = [2.6, 2.5 + level * 0.2, -4.6, -15.6 - level * 0.3];
       const [sh, lo] = [high + 3.4, base - 3.2];
       ink(g, shape([x - w, sh + 0.6], [x - 0.4, high], [x + w, sh], [x + w * 0.86, lo], [x, base], [x - w * 0.86, lo + 0.4]), '#f060c4', 0.55, '#4a1444');
       const f = (color, ...q) => { g.fillStyle = color; g.fill(shape(...q)); };
@@ -367,7 +394,7 @@ const FORT = {
       f('#dc78c0', [x - w * 0.86, lo + 0.4], [l, lo + 1], [x, base]); f('#b03a96', [l, lo + 1], [m, lo + 0.8], [x, base]); f('#74246a', [m, lo + 0.8], [x + w * 0.86, lo], [x, base]);
       line(g, [[x - w + 0.5, sh + 1.4], [x - w * 0.8 + 0.3, lo - 0.3]], 0.36, '#ffffff'); line(g, [[l + 0.4, sh + 2.4], [l + 0.4, lo - 1]], 0.26, '#ffc8f0'); line(g, [[m - 0.5, lo - 1.6], [l + 0.9, lo]], 0.2, '#ff9ee0');
     }
-    CREW.mage(g, -4.2, -2.4, level);
+    CREW.mage(g, -3.7, -3.3, level);
     g.restore();
     for (const s of [-1, 1]) { finger(curve([s * 8.4, 5.2], [s * 14.6, -6], [s * 6.6, -14.6], 16), 2.5, s < 0 ? lighter(rock, 0.08) : darker(rock, 0.12)); part(g, [[s * 8.8 - 2.9, 7], [s * 8.8 - 2.2, 4.2], [s * 8.8, 3.4], [s * 8.8 + 2.3, 4.4], [s * 8.8 + 2.8, 7], [s * 8.8, 7.9]], darker(rock, 0.1), { edge: 0.4 }); }
   },
@@ -407,8 +434,8 @@ export function newSoldier(g, level, { step, arm: pose } = STANCES.rest) {
       part(h, oval(0, 0, 0.8), steel, { w: 0.28, edge: 0.22 });
     } else {
       const q = (k) => [[-2 * k, -2.5 * k], [0, -3 * k, 2 * k, -2.5 * k], [2.1 * k, 0.6 * k, 0, 3 * k], [-2.1 * k, 0.6 * k, -2 * k, -2.5 * k]];
-      part(h, q(1), level > 2 ? BRASS : steel, { w: 0.42 }); part(h, q(0.74), BLUE, { w: 0.22, edge: 0.22 });
-      h.fillStyle = '#f4f1e6'; h.fill(shape([-0.85, 0.95], [-0.6, -0.35], [-0.95, -0.45], [-0.95, -1.35], [-0.5, -1.35], [-0.5, -0.95], [-0.2, -0.95], [-0.2, -1.35], [0.2, -1.35], [0.2, -0.95], [0.5, -0.95], [0.5, -1.35], [0.95, -1.35], [0.95, -0.45], [0.6, -0.35], [0.85, 0.95])); // the town's tower
+      part(h, q(1), level > 2 ? BRASS : steel, { w: 0.42 }); part(h, q(0.74), realm.flag, { w: 0.22, edge: 0.22 });
+      h.fillStyle = realm.sign ?? '#f4f1e6'; h.fill(shape([-0.85, 0.95], [-0.6, -0.35], [-0.95, -0.45], [-0.95, -1.35], [-0.5, -1.35], [-0.5, -0.95], [-0.2, -0.95], [-0.2, -1.35], [0.2, -1.35], [0.2, -0.95], [0.5, -0.95], [0.5, -1.35], [0.95, -1.35], [0.95, -0.45], [0.6, -0.35], [0.85, 0.95])); // the town's tower
     }
     h.restore();
   };
@@ -416,12 +443,12 @@ export function newSoldier(g, level, { step, arm: pose } = STANCES.rest) {
   lad(g, 0, 0, {
     coat, step, trim: level > 2 ? BRASS : '#6a4426', beard: '#7d4f2e',
     hat: (h) => {
-      if (level > 2) part(h, [[0, -8], [-1.4, -10.6, -3.9, -9.6], [-3.4, -9.1], [-4, -7.4], [-2.2, -7.9, -1.3, -7]], BLUE, { w: 0.36, edge: 0.25 });
+      if (level > 2) part(h, [[0, -8], [-1.4, -10.6, -3.9, -9.6], [-3.4, -9.1], [-4, -7.4], [-2.2, -7.9, -1.3, -7]], realm.flag, { w: 0.36, edge: 0.25 });
       helmet(['#8a6242', '#a3adbd', '#cdd6e1'][level - 1], level > 1 ? (level > 2 ? BRASS : '#6d7588') : '#5e3f28')(h);
       if (level > 1) part(h, [[0.6, -7], [1.15, -7], [1.1, -5.1], [0.65, -5.1]], level > 2 ? BRASS : '#a3adbd', { w: 0.22, edge: 0.12 }); // the bar over his nose
     },
     before: (h) => {
-      if (level > 2) part(h, [[-1.4, -4.4], [-3.4, -2.8, -3.9, -0.3], [-2.4, -0.7], [-1.2, 0.1], [0.4, -3.4]], '#2a52a8', { w: 0.36, edge: 0.25 }); // a short cloak
+      if (level > 2) part(h, [[-1.4, -4.4], [-3.4, -2.8, -3.9, -0.3], [-2.4, -0.7], [-1.2, 0.1], [0.4, -3.4]], darker(town(3), 0.15), { w: 0.36, edge: 0.25 }); // a short cloak
       if (pose === 'back') { sword(h, [-2.9, -6.1], -2.65); arm(h, [[-1.5, -3.8], [-2.8, -4.6], [-2.9, -6.1]], coat); }
     },
     after: (h) => {
