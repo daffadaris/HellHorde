@@ -1,0 +1,89 @@
+# Game Brief: HellHorde
+
+## In your words
+- "redesign the style to be closer in look to kingdom rush, kingdom rush: frontier, and kingdom rush: origins"
+- "still hell horde based design"
+- "different maps, different placement" · "make the map no need to scroll all in one screen"
+- "new upgrade should be after level 3 upgrade"
+- "make it a tech tree that could upgrade spells, unlock new spells, upgrade tower/building, or unlock new tower/building upgrade, even new tower/building too, even the base too"
+- "the resource to upgrade is not a star which is limited"
+- "max 2 power chosen" · "also allow to choose tower"
+- "more combination but not all should have combination, something fresh not just slapping element into a tower"
+- "some can be unlocked by soul only, some need win battle"
+- "if text is too long clip it and at a hover tooltip, or look for reference in kingdom rush and similar games"
+- "ask me question everytime"
+- "some walls isnt clear when it has archer or not"
+- "some vfx need upgrade too, like ground scorch and meteor look ass"
+- "use procedural geometry for all maps" (chosen: sharper, richer ground on the same six layouts)
+
+**Pitch:** Hell is creeping over the land, and you hold one walled town after another against hordes of up to a thousand tiny devils. *(inferred (strong))*
+
+**Genre:** Tower defense with huge hordes, a walled town and an economy.
+
+**Controls:** Tap or click a spot to build or upgrade, tap a spell and then its target, drag a line for the Dragon ride. Everything also works by keyboard: arrows, Enter, 1 and 2 for spells, Space for the horn. *(inferred (strong))*
+
+**Hooks:** The horde weighs the danger and takes the safer road, so where you build decides where it walks. Winning turns the burnt land green again. *(inferred (strong))*
+
+## Look and references
+- Look: storybook comic look: dark warm-brown outlines, three flat tones, bright colors, comic capitals, dark stone-framed menus. Every creature has its own silhouette and one oversized feature. Rules for drawing are at the top of `js/paint.js`.
+- Ground: cliffs, roads, rocks, cracks and lava are drawn as outlined shapes by `art/map.js` and saved as pictures. The layouts stay as they are.
+- Effects *(you chose: motion after the pixelfx library, drawn in our own style, no pixels)*: `js/vfx.js`. A white first picture, out fast, then slowly away; pieces shrink instead of fading. Each material breaks in its own way: ice in plates and crystals, glass bursts, acid splashes, earth jumps up in slabs. Frost and acid lie under the horde, so that nobody is hidden. *(you chose, 2026-12-28)* Smoke never ends as loose balls: a hole opens in the middle and what is left curls into hooked wisps. A fire blast burns out from the inside until only its rim glows, and that rim turns to smoke. Openings come in three families: long splinters for what is hard (ice, glass, ground slam), a low swelling dome for what is wet (acid, gilt), round petals for magic and building (hex, build, new form, heal); the star belongs to blasts.
+- Freeze and Firestorm *(you chose, 2026-12-28)*: both fill the true round circle they work in. Freeze: needles race in from the edge, plates snap shut, crystals stand only on the edge; cracks run through the plates in the last half second, then the ice bursts, also off every devil that thaws. Firestorm: the fire rolls from the middle to the edge as a wave; then tall flames of all sizes stand on the edge and low ones inside, over black ground with few embers, so that red devils stay in sight; it cools dark and the last flames leave threads of smoke. Rules, radius and timing are unchanged.
+- Buildings at work show it: smoke, sparks, coins, wisps. New ones land with a bounce, a form opens in gold light, a fallen one tips over into its dust.
+- A wall with archers has a banner in the color of their cloaks; an empty wall has none.
+- Nine designs redrawn to fit these rules *(you approved, 2026-12-28)*: Blizzard is a frozen wave of spikes that all lean one way; Betting house a ram's skull with dice rolling out of its mouth; Grand vault a chest with fangs; Rune forge has made-up signs (flame, claw marks, eye); flowers have uneven, pointed petals and Healing roots a half-open bloom; Burning fence a sheet of fire between horned posts; Thunder shot a cracked iron ball; the healers' sign is a stitched cloth heart on a banner. Each Barracks form has its own roof color: Shieldwall blue, Demon hunters navy, Beast masters green, Crossbowmen orange-red.
+- References: Kingdom Rush series (look, forms after level 3, short cards), A Million Orcs (huge hordes, the walled town, tabs in the tech tree), Sir, We Have an Orc Problem (souls after every run, won or lost). References are studied, never copied: all art is original.
+- View: 2D · Camera: tilted from above, the whole battlefield fits one screen on every device. *(you asked)* Players can zoom in up to three times (pinch, mouse wheel, + and -) and drag to look around; a battle always starts with the whole map, and nothing needs the zoom. Things that fly over the field are drawn from straight above.
+
+## First minute
+A new player lands directly in battle 1 with 260 gold. Arrows on the roads show where the horde will come from, and a guide points at a glowing spot: build a tower, look at the gate, sound the horn. Sixty devils pour over the bridges into the first shots. *(inferred (strong))*
+
+## Challenge
+Each battle has 20 waves. New kinds of enemies arrive every few waves, the first boss comes in wave 10, and the last waves are the hardest. Losing costs the run, but the souls stay and buy upgrades. Battle 1 must be winnable with nothing researched *(you said)*.
+
+## Core loop
+- Before a wave: see its road, build, upgrade, repair, save gold for the interest.
+- During it: cast two chosen spells, move soldiers, call the next wave early for a bonus.
+- After it: the town pays. After the battle: souls open new towers, buildings, forms and spells in the tech tree.
+- On the big map: pick the next battle and prepare for it with 2 spells, 5 towers and 6 buildings.
+
+## Goal & fail state
+- Win a battle: survive wave 20. Lose it: the core falls to 0. Battles 1 to 6 open one after another.
+- Three stars: the core was never hit and at most two town buildings fell. A fourth star waits in the hard trial.
+
+## Features
+- [x] Six battles, each with its own map, twist, enemies, ruin and helper
+- [x] 15 towers and 13 town buildings with forms after level 3, plus archers, traps and gold camps
+- [x] 12 spells, two per battle
+- [x] Combined forms and upgrades that need two parents and do something neither did
+- [x] Tech tree paid with souls; some nodes need or come with a won battle
+- [x] Big map with 22 places that heals as you win. Its land is generated (`node art/world.js <seed>` writes `js/world.js`): one big continent, two smaller lands and islands; the road hops between them, with four of its places on islands (6, 7, 10, 11); the whole map is made of small flat six-sided tiles, like in RimWorld, each of one kind (open, wood, hills, mountain, farm, or one small scene that fills it, the way Civilization VI does it), and a win heals the land tile by tile; open sea all around, drifting ice in the north only; small landmarks
+- [ ] Music: four slow, creepy tracks, made by you (prompts in `design/music.md`)
+
+## Keep
+- The storybook look, the horde that picks its road, whole map on one screen, zooming only by choice
+- Three plain levels before a tower takes its form
+- Claim spots and tower spots as the agreed mix; plots and traps from straight above
+- The dragon seen from straight above
+
+## Avoid
+- Upgrades bought with stars, or that only add a few percent
+- Combinations that just add an element to a tower
+- Ball heads on tube bodies, and anything that looks machine-made
+- Signs that look like real symbols (hexagram, runes of the SS), and modern things: snowflake icons, casino wheels, oil drums
+- Smoke like a string of beads, soft glows, the same circle for every effect
+- Long text on cards; scrolling battlefields; roads that all run the same way
+
+## Out of scope
+- Building the Android app: later, when you say so. `android/` and `store/` are kept up to date
+- Ads, purchases and accounts *(inferred (strong))*
+
+## Build order
+1. You play the new towers, buildings and spells, and we adjust what feels off
+2. Music tracks *(provisional)*
+3. More battles for the empty places on the big map *(provisional)*
+
+---
+**Who it's for / what they feel:** Players who like Kingdom Rush and want far bigger hordes. *(guessed)*
+
+**Games you love / don't:** Kingdom Rush, Frontiers and Origins (look and upgrades), A Million Orcs (hordes and town), Sir, We Have an Orc Problem and Bloons (upgrades between runs).

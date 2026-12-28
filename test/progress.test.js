@@ -1,0 +1,294 @@
+// Stars, souls, the tech tree they pay for, and how that reaches a battle.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CORE, HARD, KINDS, LAST_WAVE, MANA, POWERS, SLOTS, SPARED, START_GOLD, WALL, slotsOf } from '../js/data.js';
+import { MAPS } from '../js/maps.js';
+import { STEP, armsOf, build, cast, coreMax, createGame, enemyHp, harvest, repairCost, starsOf, startWave, step, upgrade } from '../js/sim.js';
+import { BOARDS, KIT, NODES, SCREEN, SOULS, TABS, allOpen, isKnown, powerOf } from '../js/tech.js';
+import { canLearn, earned, forget, isOpen, isReady, learn, left, missing, nextCost, pack, prizes, rankIn, readProgress, record, techOf } from '../js/progress.js';
+
+const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
+const TOWER = slotsOf('tower')[2];
+const [PLOT] = slotsOf('plot');
+
+test('a win opens the next map, and only a better result adds stars', () => {
+  const p = readProgress(null);
+  assert.deepEqual([isOpen(p, 1), isOpen(p, 2), earned(p)], [true, false, 0]);
+  assert.equal(record(p, 1, 2, false), 2);
+  assert.ok(isOpen(p, 2));
+  assert.equal(record(p, 1, 1, false), 0);
+  assert.equal(record(p, 1, 3, true), 0); // a trial counts only after three stars
+  assert.equal(record(p, 1, 3, false), 1);
+  assert.equal(record(p, 1, 1, true), 1);
+  assert.deepEqual([earned(p), p.souls], [4, 4 * SOULS.star]);
+});
+
+test('battles can be added between others: the road decides the order, and nobody loses a battle already won', () => {
+  const spots = MAPS.map((m) => m.spot);
+  assert.ok(spots.every((s, i) => Number.isInteger(s) && s >= 1 && s <= 22 && (i === 0 || s > spots[i - 1])), `${spots}`); // js/realm.js has 22 places
+  const old = readProgress(JSON.stringify({ stars: { 1: 2, 2: 1 } }));
+  MAPS.splice(1, 0, { ...MAPS[0], id: 99, spot: 2 });
+  try {
+    const p = { ...old, stars: { ...old.stars, 99: 0 } };
+    assert.deepEqual([1, 99, 2, 3, 4].map((id) => isOpen(p, id)), [true, true, true, true, false]);
+    assert.equal(isOpen({ ...p, stars: { ...p.stars, 2: 0 } }, 2), false); // not won yet: the new one comes first
+  } finally { MAPS.splice(1, 1); }
+});
+
+test('the tree hangs together: every kind, form and power is in it, and every node can be reached', () => {
+  const shared = Object.entries(KINDS).filter(([kind, k]) => k.place !== kind);
+  for (const id of [...shared.flatMap(([kind, k]) => [kind, ...Object.keys(k.forms)]), ...Object.keys(POWERS)]) assert.ok(NODES[id], id);
+  for (const [kind, k] of shared) for (const form of Object.keys(k.forms)) assert.deepEqual([NODES[form].form, NODES[form].kind], [form, kind]); // no two nodes of one name
+  for (const n of Object.values(NODES)) {
+    assert.ok(TABS[n.tab] && n.name && (n.at || NODES[n.of]?.at), n.id);
+    assert.ok(n.open || n.gift ? !n.costs.length : n.costs.length && n.costs.every((c) => c > 0), n.id);
+    for (const o of [n.needs, n.also]) assert.ok(!o || NODES[o].tab === n.tab, n.id); // the line between them is drawn on one page
+    if (n.at) { const [w, h] = BOARDS[n.tab] ?? SCREEN; assert.ok(n.at[0] > 24 && n.at[0] < w - 24 && n.at[1] > 24 && n.at[1] < h - 24, n.id); }
+  }
+  const p = { ...readProgress(null, 9), souls: 1e6 };
+  for (let n = 0; n < 9; n++) for (const id of Object.keys(NODES)) while (learn(p, id));
+  for (const id of Object.keys(NODES)) assert.equal(nextCost(p, id), null, id);
+});
+
+test('nodes cost souls, need the one before them, and all of it comes back', () => {
+  const p = readProgress(null);
+  p.souls = 600;
+  assert.deepEqual([canLearn(p, 'beam'), canLearn(p, 'tempest'), isReady(p, 'tempest')], [true, false, false]);
+  assert.ok(learn(p, 'gale') && learn(p, 'tempest'));
+  assert.equal(left(p), 600 - NODES.gale.costs[0] - NODES.tempest.costs[0]);
+  assert.equal(learn(p, 'gale'), false); // once is enough
+  assert.ok(learn(p, 'bolt+') && learn(p, 'bolt+'));
+  assert.equal(learn(p, 'beam'), false); // too dear now
+  forget(p);
+  assert.equal(left(p), 600);
+});
+
+test('a combined form needs both its parents', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  assert.deepEqual(missing(p, 'fence'), ['mirror', 'beam']);
+  assert.ok(learn(p, 'beam') && !learn(p, 'fence'));
+  p.stars[2] = 1;
+  assert.ok(learn(p, 'mirror') && learn(p, 'fence'));
+  assert.deepEqual(readProgress(JSON.stringify(p)).tech, p.tech);
+});
+
+test('spells: one is won with the second battle, two locks fall later, and three upgrades need two spells', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  const lacks = (...ids) => ids.map((id) => missing(p, id));
+  assert.deepEqual(lacks('dragon', 'banish', 'hole', 'conductor'), [[2], ['freeze', 4], [5], ['freeze']]);
+  assert.ok(learn(p, 'freeze') && learn(p, 'conductor') && !learn(p, 'banish'));
+  p.kit.powers = ['smite'];
+  record(p, 2, 1);
+  assert.ok(rankIn(p, 'dragon') && isReady(p, 'dragon') && p.kit.powers.includes('dragon')); // whatever else is still shut
+  assert.ok(learn(p, 'homeward'));
+  assert.equal(powerOf({ tech: techOf(p) }, 'dragon').passes, 2);
+  p.stars[4] = p.stars[5] = 1;
+  assert.ok(learn(p, 'banish') && learn(p, 'hole') && learn(p, 'collapse'));
+  assert.deepEqual(missing(p, 'oath'), ['knights', 'blessing']);
+});
+
+test('some things are won: a gift comes with the first win and goes along, a lock falls and leaves the price', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  assert.deepEqual([missing(p, 'kennel'), techOf(p).kennel, pack(p, 'kennel')], [[1], undefined, false]);
+  record(p, 1, 1, false);
+  assert.deepEqual([techOf(p).kennel, p.kit.towers.includes('kennel'), left(p)], [1, true, 1e5 + SOULS.star]);
+  pack(p, 'kennel');
+  record(p, 1, 3, false);
+  assert.ok(!p.kit.towers.includes('kennel')); // left at home on purpose
+  forget(p);
+  assert.equal(techOf(p).kennel, 1); // it was never paid for
+  learn(p, 'beam');
+  assert.deepEqual([canLearn(p, 'mirror'), missing(p, 'mirror')], [false, [2]]);
+  assert.deepEqual(prizes(2).opened.map((n) => n.id), ['mirror']);
+  record(p, 2, 1, false);
+  assert.ok(learn(p, 'mirror') && left(p) < 1e5);
+  assert.ok(p.kit.towers.length <= KIT.towers.max);
+  assert.equal(readProgress('{"stars":{"3":2},"souls":0}').stars[3] && techOf(readProgress('{"stars":{"3":2},"souls":0}')).hook, 1); // battles won long ago count
+});
+
+test('saved progress survives, old saves get souls for their stars, and nonsense is thrown out', () => {
+  const p = readProgress(null);
+  record(p, 1, 3, false);
+  p.souls += 500;
+  learn(p, 'gale');
+  assert.deepEqual(readProgress(JSON.stringify(p)), p);
+  assert.equal(readProgress(null, 1).stars[1], 1);
+  assert.ok(readProgress('{"stars":{"1":3},"perks":{"arms":2}}').souls >= 1000);
+  for (const bad of ['{', 'null', '[]', '{"stars":{"1":99,"2":-4},"trials":{"2":true},"souls":-5,"tech":{"gale":99,"x":1}}', '{"souls":"many","tech":{"heart":3}}', '{"souls":9999,"tech":{"tempest":1}}']) {
+    const q = readProgress(bad);
+    assert.ok(left(q) >= 0 && q.stars[1] <= 3 && q.stars[2] === 0 && !q.trials[2] && !Object.keys(q.tech).length, bad);
+  }
+});
+
+test('three stars for a spotless win, two for a core above half, one for any win', () => {
+  const game = createGame(1);
+  assert.equal(starsOf(game), 3);
+  game.lost = SPARED + 1;
+  assert.equal(starsOf(game), 2);
+  Object.assign(game, { lost: 0, low: CORE.hp - 1 });
+  assert.equal(starsOf(game), 2);
+  game.low = CORE.hp / 2 - 1;
+  assert.equal(starsOf(game), 1);
+});
+
+test('a blow to the core and a fallen building are remembered after repairs', () => {
+  const game = createGame(1);
+  build(game, PLOT, 'mine');
+  for (const w of game.walls) w.hp = 0;
+  startWave(game);
+  for (let t = 0; t < 120 / STEP && game.phase === 'fight' && game.low === CORE.hp; t++) { step(game); for (const e of game.enemies) e.hp = 1e6; }
+  assert.deepEqual([game.lost, game.low < CORE.hp], [1, true]);
+  const { low } = game;
+  game.coreHp = CORE.hp;
+  step(game);
+  assert.ok(game.low <= low);
+});
+
+test('a new player cannot build, upgrade to or cast what is not researched', () => {
+  const game = createGame(1, { tech: {} });
+  game.gold = 9999;
+  assert.equal(build(game, TOWER, 'gale'), false);
+  assert.ok(build(game, TOWER, 'bolt') && upgrade(game, TOWER) && upgrade(game, TOWER));
+  const { gold } = game;
+  assert.equal(upgrade(game, TOWER, 'storm'), false);
+  assert.equal(game.gold, gold);
+  startWave(game);
+  game.mana = 100;
+  assert.deepEqual([cast(game, 'freeze', 300, 200), cast(game, 'smite', 300, 200)], [false, true]);
+  assert.ok(isKnown(createGame(1), 'storm')); // a battle begun before there was a tree keeps everything
+});
+
+test('what is researched reaches the battle', () => {
+  const plain = createGame(1, { tech: allOpen() });
+  const best = createGame(1, { tech: allOpen({ 'bolt+': 5, drill: 5, blades: 5, chest: 5, wells: 5, heart: 5, mortar: 5, quarry: 1, thunder: 1 }), hard: true });
+  assert.equal(best.gold, START_GOLD + 150);
+  assert.deepEqual([coreMax(best), best.coreHp, best.walls[0].level], [CORE.hp + 50, CORE.hp + 50, 2]);
+  assert.equal(best.walls[0].hp, WALL.hp[1] * 1.4);
+  for (const g of [plain, best]) { g.gold = 1000; build(g, TOWER, 'barracks'); build(g, slotsOf('tower')[3], 'bolt'); startWave(g); g.mana = 0; run(g, 1); }
+  assert.ok(best.troops[0].life > plain.troops[0].life * 1.4);
+  assert.ok(best.mana > plain.mana * 1.4 && plain.mana <= MANA.perSecond * 1.1);
+  assert.equal(armsOf(best, { kind: 'bolt', level: 1 }).dmg, Math.round(KINDS.bolt.steps[0].dmg * 1.4));
+  assert.deepEqual([powerOf(best, 'smite').stun, powerOf(plain, 'smite').stun], [1.2, undefined]);
+  assert.ok(Math.abs(best.enemies[0].maxHp - enemyHp('imp', 1) * HARD) <= 1);
+  best.phase = 'build';
+  best.coreHp = 50;
+  assert.equal(repairCost(best, 'core'), 0); // no mending the core in a trial
+  assert.equal(LAST_WAVE, 20);
+});
+
+test('souls are paid once for every kill, lost or won, and more in a trial', () => {
+  const game = createGame(1);
+  game.kills = 105;
+  assert.deepEqual([harvest(game), harvest(game)], [10, 0]);
+  Object.assign(game, { kills: 200, phase: 'lost' });
+  assert.equal(harvest(game), 10);
+  assert.equal(harvest({ ...createGame(1, { hard: true }), kills: 200, phase: 'won' }), 30 + SOULS.won);
+});
+
+test('a War drum speeds up the towers around it, and a Dread drum slows the horde', () => {
+  const shots = (drum) => {
+    const game = createGame(1);
+    game.gold = 1e5;
+    const near = slotsOf('tower').find((i) => i !== TOWER && Math.hypot(SLOTS[i].x - SLOTS[TOWER].x, SLOTS[i].y - SLOTS[TOWER].y) < KINDS.drum.steps[0].range);
+    build(game, TOWER, 'bolt');
+    if (drum) { build(game, near, 'drum'); while (upgrade(game, near, 'dread')); }
+    startWave(game);
+    run(game, 3);
+    Object.assign(game.enemies[0], { x: SLOTS[TOWER].x - 30, y: SLOTS[TOWER].y, hp: 1e9, frozen: 1e9 });
+    let n = 0;
+    run(game, 10, (g) => { n += g.events.filter((e) => e.type === 'fire').length; });
+    return [n, game.enemies[0].slowLeft > 0];
+  };
+  const [[alone, free], [driven, slowed]] = [shots(false), shots(true)];
+  assert.ok(driven > alone * 1.25 && driven < alone * 1.5, `${driven} against ${alone}`);
+  assert.deepEqual([free, slowed], [false, true]);
+});
+
+test('an Infirmary brings the fallen back sooner, and Crossbowmen shoot', () => {
+  const back = (cured) => {
+    const game = createGame(1);
+    game.gold = 1e5;
+    build(game, TOWER, 'barracks');
+    if (cured) build(game, PLOT, 'infirmary');
+    startWave(game);
+    run(game, 3);
+    let fell = 0;
+    run(game, 5, ({ troops: [man], enemies: [foe] }) => {
+      if (man.hp <= 0) fell ||= man.back;
+      else if (!fell) { man.hp = 0.001; Object.assign(foe, { x: man.x + 3, y: man.y, hp: 1e9 }); }
+    });
+    return fell;
+  };
+  assert.ok(back(true) < back(false) * 0.9 && back(true) > 0);
+  const game = createGame(1);
+  game.gold = 1e5;
+  build(game, TOWER, 'barracks');
+  while (upgrade(game, TOWER, 'crossbow'));
+  assert.deepEqual([...new Set(game.troops.map((t) => t.type))], ['crossbow']);
+  startWave(game);
+  run(game, 4);
+  Object.assign(game.enemies[0], { x: game.troops[0].x - 40, y: game.troops[0].y, hp: 1e9, frozen: 1e9 });
+  run(game, 3);
+  assert.ok(game.enemies[0].hp < 1e9);
+});
+
+test('Firestorm burns the ground, and a Blessing mends walls, buildings and men', () => {
+  const game = createGame(1, { tech: allOpen({ rebuild: 1 }) });
+  game.gold = 1e5;
+  build(game, PLOT, 'mine');
+  build(game, TOWER, 'barracks');
+  startWave(game);
+  run(game, 3);
+  Object.assign(game.enemies[0], { hp: 1e9, frozen: 1e9 });
+  game.mana = 100;
+  assert.ok(cast(game, 'firestorm', game.enemies[0].x, game.enemies[0].y));
+  run(game, 3);
+  assert.ok(game.enemies[0].hp < 1e9 - 40);
+  game.built[PLOT].hp = 10;
+  Object.assign(game.walls[1], { hp: 0 });
+  const wall = SLOTS[1];
+  for (const [x, y] of [[SLOTS[PLOT].x, SLOTS[PLOT].y], [wall.x, wall.y]]) { game.mana = 100; assert.ok(cast(game, 'blessing', x, y)); run(game, 0.3); }
+  assert.ok(game.built[PLOT].hp >= 40);
+  assert.equal(game.walls[1].hp, WALL.hp[0] * 0.4);
+});
+
+test('the Last stand saves the core once', () => {
+  const game = createGame(1, { tech: allOpen({ stand: 1 }) });
+  game.wave = 12; // enough of them to reach the core, whatever the first waves are
+  for (const w of game.walls) w.hp = 0;
+  startWave(game);
+  let stood = 0;
+  for (let t = 0; t < 400 / STEP && game.phase === 'fight'; t++) { step(game); stood += game.events.filter((e) => e.type === 'stand').length; if (t % 30 === 0) game.coreHp = Math.min(game.coreHp, 2); if (stood) for (const e of game.enemies) e.hp = 1e6; }
+  assert.deepEqual([stood, game.phase], [1, 'lost']);
+});
+
+test('a battle takes two spells, five towers and six buildings along', () => {
+  const p = { ...readProgress(null), souls: 1e5 };
+  assert.deepEqual(p.kit, { powers: ['smite', 'meteor'], towers: ['bolt', 'cannon', 'frost', 'barracks'], buildings: ['mine', 'treasury', 'market'] });
+  for (const id of ['freeze', 'gale', 'beam']) assert.ok(learn(p, id));
+  assert.deepEqual([p.kit.powers.length, p.kit.towers.includes('gale'), p.kit.towers.includes('beam')], [2, true, false]); // the fifth place went to the first new one
+  assert.equal(pack(p, 'beam'), false);
+  assert.ok(pack(p, 'bolt') && pack(p, 'beam') && pack(p, 'smite') && pack(p, 'freeze'));
+  assert.equal(pack(p, 'drum'), false); // not researched
+  assert.deepEqual(readProgress(JSON.stringify(p)).kit, p.kit);
+  assert.deepEqual(readProgress(JSON.stringify({ ...p, kit: { powers: ['smite', 'smite', 'drum', 'freeze', 'meteor'], towers: 'x' } })).kit.powers, ['smite', 'freeze']);
+
+  const game = createGame(1, { tech: { ...p.tech }, kit: Object.values(p.kit).flat() });
+  game.gold = 9999;
+  assert.equal(build(game, TOWER, 'bolt'), false);
+  assert.ok(build(game, TOWER, 'beam') && build(game, PLOT, 'mine'));
+  startWave(game);
+  game.mana = 100;
+  assert.equal(cast(game, 'smite', 100, 100), false);
+  assert.ok(cast(game, 'freeze', 100, 100));
+
+  for (const id of ['forge', 'mason', 'infirmary', 'lookout']) assert.ok(learn(p, id));
+  assert.deepEqual([p.kit.buildings.length, p.kit.buildings.includes('lookout'), pack(p, 'lookout')], [KIT.buildings.max, false, false]);
+  assert.ok(pack(p, 'mine') && pack(p, 'lookout'));
+  const { buildings, ...older } = p.kit; // saved before buildings were chosen: the rest stays as it was
+  assert.deepEqual(readProgress(JSON.stringify({ ...p, kit: older })).kit, { ...older, buildings: ['mine', 'treasury', 'forge', 'market', 'mason', 'infirmary'] });
+  for (const id of [...p.kit.towers]) pack(p, id);
+  assert.equal(p.kit.towers.length, 1); // one tower always stays
+  forget(p);
+  assert.ok(p.kit.towers.length === 4 && !p.kit.towers.includes('beam') && !p.kit.powers.includes('freeze'));
+});

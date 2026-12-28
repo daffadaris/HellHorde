@@ -1,0 +1,15 @@
+# Old local backups
+before-*.zip
+
+# Per-machine settings and session notes
+.claude/settings.local.json
+production/session-state/*
+!production/session-state/.gitkeep
+production/session-logs/
+
+# Secrets and signing keys
+.env*
+*.keystore
+*.jks
+
+node_modules/

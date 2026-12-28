@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Bake the map</title>
+<!-- Paints a map from js/maps.js, ?map=<id> for another one than the first, &healed for the land after the victory. Run after changing roads, bridges, slots or houses, then save both pictures into assets/. -->
+<body style="background:#222;color:#eee;font:16px sans-serif">
+<p>Painting, this takes a few seconds.</p>
+<script type="module">
+  import { MAP } from '../js/data.js';
+  import { paintMap } from './map.js';
+  const { map, glow } = paintMap();
+  const half = Object.assign(document.createElement('canvas'), { width: glow.width / 2, height: glow.height / 2 });
+  half.getContext('2d').drawImage(glow, 0, 0, half.width, half.height);
+  if (new URLSearchParams(location.search).has('healed')) window.pictures = { [`healed-${MAP.id}.webp`]: map.toDataURL('image/webp', 0.72) };
+  else window.pictures = { [`map-${MAP.id}.webp`]: map.toDataURL('image/webp', 0.86), [`glow-${MAP.id}.webp`]: half.toDataURL('image/webp', 0.7) };
+  document.querySelector('p').textContent = 'Done. Save these into assets/: ';
+  for (const [download, href] of Object.entries(window.pictures)) document.querySelector('p').append(Object.assign(document.createElement('a'), { download, href, textContent: download, style: 'color:#fb4;margin:0 8px' }));
+</script>
