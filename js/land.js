@@ -2,7 +2,7 @@
 import { hash, darker, lighter, mix as mixed, rgb, ellipse, shape, rect, ink, cel, line, glow, shadow, rock } from './paint.js';
 import { acacia, bush, cactus, cypress, deadTree, oak, olive, poplar, reeds, spire, tree, willow } from './scenery.js';
 import { chasm, gate, mesa, mill, nets, pine, pool, ruin, seaRock, serpent, sheep, skulls, stake, tent, tower, vent, vines } from './props.js';
-import { EDGE, FAR, HOME, LAND, beside, bridges, inside, isLand, kinds, land, near, outline, outlines, ownerOf, rivers, road, shares, spotAt, way } from './realm.js';
+import { EDGE, HOME, LAND, beside, bridges, inside, isLand, kinds, land, near, outline, outlines, ownerOf, rivers, road, shares, spotAt, way } from './realm.js';
 import { TILES, around, corner, middle, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 import { LANDMARKS, cottage } from './landmarks.js';
@@ -321,10 +321,6 @@ const layer = (canvas) => Object.assign(document.createElement('canvas'), { widt
 /** What a battle frees is measured from between its flag and its landmark. */
 export const seats = (battles) => battles.map(({ spot }) => { const [p, m] = [spotAt(spot), LANDMARKS.find((l) => l.spot === spot)]; return m ? { x: (p.x * 2 + m.x) / 3, y: (p.y * 2 + m.y) / 3 } : p; });
 
-const MOUTH = LANDMARKS.at(-2);
-/** Whether the country past the Mouth of Hell is still locked: nothing of it shows but its black shape. */
-export const isLocked = (battles) => !battles.find((b) => b.spot === MOUTH.spot)?.won;
-
 /** Paints the land on the whole canvas, `k` canvas pixels per unit, with the land's corner at `ox`, `oy` units.
  * `battles`, in the order of the road: { spot, won, open }. Returns a test for whether hell has left a point. */
 export function paintLand(canvas, { k, ox, oy, battles }) {
@@ -376,13 +372,10 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   const [first, last] = [battles[0], next];
   if (last !== first) { const p = alongEvery(road(first.spot, last.spot), 3.6); for (let i = 2; i < p.length - 2; i += 3) { line(g, [p[i], p[i + 1]], 3.2); line(g, [p[i], p[i + 1]], 1.9, '#e8452e'); } } // the way so far
 
-  const locked = isLocked(battles);
-  if (locked) { g.fillStyle = '#000'; g.fill(outlines[FAR]); }
-
   // Everything that stands, from the back to the front, each in the state of the ground under it.
   const stamp = stamper(k);
   const things = [];
-  const add = (x, y, draw, burnt) => { if (!(locked && inside(outlines[FAR], x, y)) && x > -ox - 60 && x < canvas.width / k - ox + 60) things.push({ y, draw, burnt: burnt ?? !alive(x, y) }); };
+  const add = (x, y, draw, burnt) => { if (x > -ox - 60 && x < canvas.width / k - ox + 60) things.push({ y, draw, burnt: burnt ?? !alive(x, y) }); };
   for (const [x, y, w, h] of PEAKS) add(x, y, (q, burnt) => peak(q, x, y, w, h, STONE[+burnt]));
   for (const t of LANDS) {
     const [[x, y], kind] = [middle(t), kinds[t].toLowerCase()];
@@ -423,7 +416,7 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   g.clip(land);
   g.fillStyle = 'rgba(24,12,24,.5)';
   parts.forEach(({ path }, i) => { if (!battles[i].open) g.fill(path); });
-  outlines.forEach((path, n) => { if (n !== HOME && !(locked && n === FAR) && !parts.some((p) => p.country === n)) g.fill(path); });
+  if (!battles.every((b) => b.won)) outlines.forEach((path, n) => { if (n !== HOME && !parts.some((p) => p.country === n)) g.fill(path); });
   g.restore();
   g.save();
   g.setTransform(canvas.width, 0, 0, canvas.height, 0, 0);

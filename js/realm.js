@@ -50,9 +50,8 @@ export const bridges = WORLD.bridges.map(([from, to]) => ({ from, to })); // whe
 /** The country of a tile, in the order of the road. The last one is the home that hell never reached. */
 export const ownerOf = (t) => Number(WORLD.owners[t]);
 export const HOME = 7;
-/** The country past the Mouth of Hell, black until the Mouth is won. */
-export const FAR = 6;
-export const farTiles = every.filter((t) => isLand(t) && ownerOf(t) === FAR);
+/** The tiles of the country past the last battle. */
+export const farTiles = every.filter((t) => isLand(t) && ownerOf(t) === 6);
 export const outlines = Array.from({ length: HOME + 1 }, (_, c) => outline((t) => isLand(t) && ownerOf(t) === c));
 const probe = document.createElement('canvas').getContext('2d');
 export const inside = (path, x, y) => probe.isPointInPath(path, x, y);
