@@ -36,10 +36,10 @@ export function worldLife(canvas) {
   let frame = 0;
   let [began, last] = [0, 0];
 
-  /** `size`: { k, ox, oy }, in canvas pixels per unit and units. `boats`: [x, y, flip, kind, size]. `reefs`: from seasights.js. `beast` and `light`: [x, y, size] of the Zaratan and the lighthouse. `waves`, `deeps`: places on open water. `grown` is how much larger the sights of the Homeland are than on its map, `home` turns a point of the big map into one here, `next` is the battle that waits, `won(spot)` tells what is free. */
-  function set({ size, reefs, beast, light, boats, waves, deeps, home, grown, next, won }) {
+  /** `size`: { k, ox, oy }, in canvas pixels per unit and units. `boats`: [x, y, flip, kind, size]. `reefs`: from seasights.js. `beast` and `light`: [x, y, size] of the Zaratan and the lighthouse. `waves`, `deeps`: places on open water. `sky`: { ox, oy } while the whole world shows, for what comes in from the edges of the sea. `grown` is how much larger the sights of the Homeland are than on its map, `home` turns a point of the big map into one here, `next` is the battle that waits, `won(spot)` tells what is free. */
+  function set({ size, sky, reefs, beast, light, boats, waves, deeps, home, grown, next, won }) { // all pictures are made at this size, and again when the eye rests somewhere nearer
     const sprite = (w, h, x, y, draw) => { const c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * size.k), height: Math.ceil(h * size.k) }); const q = c.getContext('2d'); q.setTransform(size.k, 0, 0, size.k, x * size.k, y * size.k); draw(q); return c; };
-    scene = { size, reefs, light, waves, deeps, next,
+    scene = { size, sky, made: size.k, reefs, light, waves, deeps, next,
       boats: boats.map(([x, y, flip, kind, s]) => ({ x, y, s, picture: sprite(ROOM[2] * s, ROOM[3] * s, ROOM[0] * s, ROOM[1] * s, (q) => { q.scale(s, s); boat(q, 0, 0, flip, kind); }) })),
       beast: { at: beast, draw: zaratan(size.k * beast[2]) },
       clouds: CLOUDS.map(([, , s], i) => { // each at its own size with its shadow, so that no picture is ever stretched
@@ -66,15 +66,18 @@ export function worldLife(canvas) {
   }
 
   function draw(t) {
-    const { size: { k, ox, oy }, reefs, light, beast, lights, boats, clouds, waves, deeps, fires, next } = scene;
+    const { size: { k, ox, oy }, sky, made, reefs, light, beast, lights, boats, clouds, waves, deeps, fires, next } = scene;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(k, 0, 0, k, ox * k, oy * k);
     const put = (x, y, size, paint) => { g.save(); g.translate(x, y); g.scale(size, size); g.lineWidth = 0.01; paint(); g.restore(); };
 
+    const seen = (x, y, r) => x > -ox - r && y > -oy - r && x < canvas.width / k - ox + r && y < canvas.height / k - oy + r;
+
     // Waves roll a little way, each in its own time, and fade. Those that are about as bright are drawn at once.
     const sets = Array.from({ length: 8 }, () => new Path2D());
     waves.forEach(([x, y], i) => {
+      if (!seen(x, y, 10)) return;
       const u = (t / 5 + i * 0.618) % 1;
       const swell = Math.sin(u * Math.PI);
       const [s, lift, path] = [x + (u - 0.5) * 9, 1.3 + swell * 0.7, sets[Math.min(3, Math.floor(swell * 4)) * 2 + (i % 3 ? 0 : 1)]];
@@ -86,15 +89,16 @@ export function worldLife(canvas) {
     g.lineCap = 'butt';
     g.globalAlpha = 1;
 
-    for (const r of reefs) r.live(g, t);
+    for (const r of reefs) if (r.spine.some(([x, y]) => seen(x, y, 24))) r.live(g, t);
     beam(g, light[0], light[1], t, light[2]);
-    put(...beast.at, () => beast.draw(g, 0, 0, t));
+    if (seen(beast.at[0], beast.at[1], 40)) put(...beast.at, () => beast.draw(g, 0, 0, t));
     if (deeps.length) {
       const n = Math.floor((t + BLOW - 4) / BLOW);
       const u = ((t + BLOW - 4) % BLOW) / 5.5;
       if (n > 0 && u < 1) put(...deeps[n % deeps.length], 0.9, () => whale(g, u));
     }
     boats.forEach(({ x, y, s, picture }, i) => {
+      if (!seen(x, y, 45)) return;
       g.save();
       g.translate(x + Math.sin(t * 0.14 + i * 2) * 11 * s, y + Math.sin(t * 1.5 + i) * 0.7);
       g.rotate(Math.sin(t * 1.2 + i * 1.7) * 0.06);
@@ -103,6 +107,7 @@ export function worldLife(canvas) {
     });
 
     for (const { at: [x, y], smokes } of fires) {
+      if (!seen(x, y, 50)) continue;
       const breath = 0.5 + 0.5 * Math.sin(t * 1.4 + smokes);
       glow(g, x, y, smokes ? 12 : 18, '255,120,30', 0.2 + breath * 0.25);
       if (smokes) smoke(g, x, y - 1, t, 8, 36);
@@ -116,13 +121,14 @@ export function worldLife(canvas) {
     g.globalAlpha = 1;
 
     // The Pole: curtains of light in the sky, and snow.
-    const top = -oy;
-    lights.forEach((picture, i) => { g.globalAlpha = 0.6 + 0.35 * Math.sin(t * 0.5 + i * 2); g.drawImage(picture, (i ? 380 : 60) + Math.sin(t * 0.07 + i * 2) * 70, top - 6 + i * 8, 560, 48); });
+    const top = -sky.oy;
+    const polar = -oy < top + 140;
+    if (polar) lights.forEach((picture, i) => { g.globalAlpha = 0.6 + 0.35 * Math.sin(t * 0.5 + i * 2); g.drawImage(picture, (i ? 380 : 60) + Math.sin(t * 0.07 + i * 2) * 70, top - 6 + i * 8, 560, 48); });
     g.globalAlpha = 1;
     const snow = [new Path2D(), new Path2D()];
-    for (let i = 0; i < 60; i++) {
+    if (polar) for (let i = 0; i < 60; i++) {
       const u = (t * (0.05 + hash(i, 3) * 0.05) + hash(i, 9)) % 1;
-      const [x, y, r] = [-160 + hash(9, i) * 1280 + Math.sin(t * 0.7 + i) * 6 + u * 14, top + u * 118, 0.9 + hash(i, 1) * 0.7];
+      const [x, y, r] = [-160 - sky.ox + hash(9, i) * (LAND.w + 320 + sky.ox * 2) + Math.sin(t * 0.7 + i) * 6 + u * 14, top + u * 118, 0.9 + hash(i, 1) * 0.7];
       snow[u > 0.72 ? 1 : 0].moveTo(x + r, y); snow[u > 0.72 ? 1 : 0].arc(x, y, r, 0, 7);
     }
     g.fillStyle = '#fff';
@@ -130,16 +136,18 @@ export function worldLife(canvas) {
     g.globalAlpha = 1;
 
     // Clouds from the west, their shadows below them.
-    const wide = LAND.w + 520;
+    const beside = Math.max(260, sky.ox + 60); // they come and go out of sight, on a wide screen too
+    const wide = LAND.w + beside * 2;
     g.setTransform(1, 0, 0, 1, 0, 0);
     clouds.forEach(({ picture, x, y }, i) => {
       const [u, v, , speed] = CLOUDS[i];
-      const at = Math.round((((u + t * speed) % wide) - 260 - x + ox) * k);
-      if (at < canvas.width && at + picture.width > 0) g.drawImage(picture, at, Math.round((v - y + oy) * k));
+      const at = Math.round((((u + t * speed) % wide) - beside - x + ox) * k);
+      const [w, h] = [picture.width, picture.height].map((n) => (n * k) / made);
+      if (at < canvas.width && at + w > 0) g.drawImage(picture, at, Math.round((v - y + oy) * k), w, h);
     });
     g.setTransform(k, 0, 0, k, ox * k, oy * k);
     const way = ((t + 3) % 24) / 20; // gulls cross now and then
-    if (way < 1) put(-60 + way * 1120, 380 - way * 170 + Math.sin(way * 7) * 16, 0.75, () => { g.scale(-1, 1); flock(g, 0, 0, t); });
+    if (way < 1) put(-60 - sky.ox + way * (LAND.w + 160 + sky.ox * 2), 380 - way * 170 + Math.sin(way * 7) * 16, 0.75, () => { g.scale(-1, 1); flock(g, 0, 0, t); });
   }
 
   function tick(now) {
@@ -151,6 +159,8 @@ export function worldLife(canvas) {
   }
   return {
     set,
+    /** Moves the eye at once, together with the picture below. */
+    look(size) { if (!scene) return; scene.size = size; draw(calm() || !began ? 5 : (performance.now() - began) / 1000); },
     start() { if (calm()) draw(5); else if (!frame) { last = 0; frame = requestAnimationFrame(tick); } },
     stop() { cancelAnimationFrame(frame); frame = 0; },
   };
