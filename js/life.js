@@ -1,22 +1,26 @@
-// What moves on the big map, on a canvas of its own above the picture: the horde before the next battle, fire and smoke where hell reigns, mills, boats and birds where it is gone.
-import { castOf } from './data.js';
-import { FRAMES, paintCreatures } from './creatures.js';
+// What moves on the big map, on a canvas of its own above the picture: fire and smoke where hell reigns, mills, boats and birds where it is gone.
 import { ellipse, glow, hash, ink, line, shape } from './paint.js';
-import { boat, sails } from './props.js';
-import { BOATS, MILLS, SMALLER, seats } from './land.js';
+import { ROOM, boat } from './boats.js';
+import { sails } from './props.js';
+import { beam } from './seasights.js';
+import { BOATS, LIGHT, MILLS, REEF, SMALLER, ZARATAN, seats } from './land.js';
+import { EYES, cover, giant } from './giants.js';
 import { LANDMARKS } from './landmarks.js';
+import { zaratan } from './zaratan.js';
 import { R, around, corner, middle } from './tiles.js';
-import { SPOTS, dry, farTiles, inside, isLand, land, near, rivers, road, shares, spotAt, way } from './realm.js';
+import { farTiles, inside, isLand, land, rivers, shares, spotAt } from './realm.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HEALING = 1.9; // seconds until the last tile of a country begins to turn green
 const FLIP = 0.32; // seconds a tile takes to turn over
-const SIZE = 1.05; // creatures are drawn this much larger than in a battle
-const TALLEST = 4.8; // body radius of the greatest, or a boss would hide the flag
-const [MOUTH, FIRE] = LANDMARKS.slice(-2);
-const SPEED = 9; // units a second along the road
+const SIZE = 1.06; // of the boats
+export const [MOUTH, FIRE] = LANDMARKS.slice(-2);
+const GIANT = LANDMARKS.find((m) => m.paint === giant);
+const open = new Path2D(); // all but what the giant covers
+open.rect(-2000, -2000, 6000, 6000);
+cover(open, GIANT.x, GIANT.y, GIANT.size);
 
-const smoke = (g, x, y, t, wide, high) => {
+export const smoke = (g, x, y, t, wide, high) => {
   for (let i = 0; i < 9; i++) {
     const age = (t / 9 + i / 9) % 1;
     const [px, py, r] = [x + Math.sin(age * 4 + i) * wide * 0.3 + age * wide, y - age * high, wide * (0.16 + age * 0.4)];
@@ -28,6 +32,16 @@ const smoke = (g, x, y, t, wide, high) => {
   g.globalAlpha = 1;
 };
 
+/** Six gulls around x, y. */
+export const flock = (g, u, v, t) => {
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [u + Math.abs(i - 2) * 11, v + (i - 2) * 8];
+    const flap = Math.sin(t * 9 + i) * 2.6;
+    const wings = [[x - 5, y - flap], [x - 1.6, y - 1.4], [x, y], [x + 1.6, y - 1.4], [x + 5, y - flap]];
+    line(g, wings, 2.6); line(g, wings, 1.3, '#fffaf0');
+  }
+};
+
 /** `size()` gives the canvas its size and place: { k, ox, oy }, in canvas pixels per unit and units. */
 export function life(canvas, size) {
   const g = canvas.getContext('2d');
@@ -36,41 +50,14 @@ export function life(canvas, size) {
   let frame = 0;
   let [began, last] = [0, 0];
 
-  // Where hell's army waits for battle `next`, and the road it comes down.
-  function muster(battles, next, alive) {
-    const { spot, id } = battles[next];
-    const flag = spotAt(spot);
-    const cast = castOf(id).filter((type) => type !== 'risen');
-    const kind = (i) => (hash(i, id) < 0.76 ? 'imp' : cast[Math.floor(hash(id, i * 3) * cast.length)]);
-    const camp = [];
-    for (let i = 0; i < 400 && camp.length < 30; i++) {
-      const [a, r] = [hash(i, 51) * Math.PI * 2, 0.35 + hash(51, i) * 0.65];
-      const [x, y] = [flag.x + Math.cos(a) * 112 * r, flag.y + 6 + Math.sin(a) * 58 * r];
-      const underFlag = Math.abs(x - flag.x) < 64 && y > flag.y - 46 && y < flag.y + 38;
-      if (underFlag || alive(x, y) || !dry(x, y, 8) || near(way, x, y) < 10 || rivers.some((v) => near(v, x, y) < 6) || camp.some((c) => Math.hypot(c.x - x, (c.y - y) * 1.6) < 11)) continue;
-      if (LANDMARKS.some((m) => ((x - m.x) / m.room[0]) ** 2 + ((y - m.y) / m.room[1]) ** 2 < 0.85)) continue;
-      camp.push({ x, y, type: camp.length ? kind(i) : cast.at(-1), beat: hash(i, 9) });
-    }
-    const goal = LANDMARKS.find((m) => m.spot === spot) ?? flag;
-    for (const c of camp) c.left = goal.x < c.x;
-    const path = road(spot, Math.min(SPOTS, spot + 4)).slice(6).reverse(); // it ends short of the flag
-    const steps = [0];
-    for (let i = 1; i < path.length; i++) steps.push(steps[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-    const column = Array.from({ length: Math.floor(steps.at(-1) / 8) }, (_, i) => ({ start: i * 8, side: (hash(i, 7) - 0.5) * 9, type: kind(i + 400), beat: hash(i, 8) }));
-    return { camp, path, steps, column };
-  }
-
   /** Shows the land as `battles` ({ spot, id, won, open }) stand; `alive` tells what hell has left. */
   function set(battles, alive) {
     const { k } = size();
-    const next = battles.findIndex((b) => b.open && !b.won);
-    const army = next < 0 ? null : muster(battles, next, alive);
-    const types = army && [...new Set([...army.camp, ...army.column].map((c) => c.type))];
-    const boats = BOATS.map(([x, y, flip, sail]) => { // drawn once each
-      const c = Object.assign(document.createElement('canvas'), { width: Math.ceil(36 * k), height: Math.ceil(34 * k) });
+    const boats = BOATS.map(([x, y, flip, kind]) => { // drawn once each
+      const c = Object.assign(document.createElement('canvas'), { width: Math.ceil(ROOM[2] * SIZE * k), height: Math.ceil(ROOM[3] * SIZE * k) });
       const q = c.getContext('2d');
-      q.setTransform(k, 0, 0, k, 18 * k, 26 * k);
-      boat(q, 0, 0, flip, sail);
+      q.setTransform(k * SIZE, 0, 0, k * SIZE, ROOM[0] * SIZE * k, ROOM[1] * SIZE * k);
+      boat(q, 0, 0, flip, kind);
       return { x, y, picture: c };
     });
     // Runs of river, each all lava or all water.
@@ -81,16 +68,8 @@ export function life(canvas, size) {
       runs.at(-1).pts.push([x, y]);
       return runs;
     }, []));
-    scene = { battles, army, sheets: army && paintCreatures(k * SIZE, types), boats, flows, mills: MILLS.filter(([x, y]) => alive(x, y)), birds: battles[0].won,
+    scene = { battles, beast: zaratan(k * 0.86), boats, flows, mills: MILLS.filter(([x, y]) => alive(x, y)), birds: battles[0].won,
       fires: LANDMARKS.filter((m) => m.spot >= MOUTH.spot && !battles.find((b) => b.spot === m.spot)?.won) };
-  }
-
-  function creature({ type, beat }, x, y, left, step, k) {
-    const { sheet, cell, foot } = scene.sheets[type];
-    const [w, reach] = [cell / k, cell / k / 2];
-    const shrink = Math.min(1, (TALLEST * 8.2) / w);
-    const i = FRAMES.walk + (Math.floor(step + beat * 4) % 4);
-    g.drawImage(sheet, i * cell, left ? cell : 0, cell, cell, x - reach * shrink, y - (foot / k) * shrink, w * shrink, w * shrink);
   }
 
   function draw(t) {
@@ -98,10 +77,11 @@ export function life(canvas, size) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(k, 0, 0, k, ox * k, oy * k);
-    const { army, boats, flows, mills, birds, fires } = scene;
+    const { beast, boats, flows, mills, birds, fires } = scene;
     for (const { live, pts } of flows) { // streaks that drift down the rivers
       for (const [dash, side, color] of [[[7, 17], -1.4, live ? '#e4fbfb' : '#ffe27a'], [[4, 21], 1.5, live ? '#c4eef0' : '#ffb347']]) {
         g.save();
+        g.clip(open, 'evenodd');
         g.translate(side, 0);
         g.setLineDash(dash);
         g.lineDashOffset = -t * (live ? 16 : 7) - side * 5;
@@ -113,40 +93,23 @@ export function life(canvas, size) {
       const breath = 0.5 + 0.5 * Math.sin(t * 1.3);
       const m = MOUTH.size;
       glow(g, MOUTH.x, MOUTH.y + 8 * m, 88 * m, '255,130,30', 0.25 + breath * 0.35);
-      for (const s of [-1, 1]) glow(g, MOUTH.x + s * 34 * m, MOUTH.y - 45 * m, 34 * m, '255,170,40', 0.3 + breath * 0.45);
+      for (const [x, y] of EYES) glow(g, MOUTH.x + x * m, MOUTH.y + y * m, 34 * m, '255,170,40', 0.25 + breath * 0.4);
     }
     if (fires.includes(FIRE)) { glow(g, FIRE.x, FIRE.y - 56 * FIRE.size, 46 * FIRE.size, '255,120,30', 0.4 + 0.2 * Math.sin(t * 2.1)); smoke(g, FIRE.x, FIRE.y - 58 * FIRE.size, t, 22 * FIRE.size, 88 * FIRE.size); }
+    REEF.live(g, t);
+    beam(g, ...LIGHT, t, 0.95);
+    g.save(); g.translate(...ZARATAN); g.scale(0.86, 0.86); beast(g, 0, 0, t); g.restore();
     boats.forEach(({ x, y, picture }, i) => {
       g.save();
       g.translate(x + Math.sin(t * 0.12 + i * 2) * 13, y + Math.sin(t * 1.4 + i) * 0.9);
       g.rotate(Math.sin(t * 1.1 + i * 1.7) * 0.05);
-      g.drawImage(picture, -18, -26, 36, 34);
+      g.drawImage(picture, -ROOM[0] * SIZE, -ROOM[1] * SIZE, ROOM[2] * SIZE, ROOM[3] * SIZE);
       g.restore();
     });
     for (const [x, y, turn] of mills) { g.save(); g.translate(x, y); g.scale(SMALLER, SMALLER); g.translate(-x, -y); sails(g, x, y, turn + t * 0.7); g.restore(); }
-    if (army) {
-      const { camp, path, steps, column } = army;
-      const long = steps.at(-1);
-      const all = camp.map((c) => ({ ...c, step: t * 2.2, a: 1 }));
-      for (const c of column) {
-        const d = (c.start + t * SPEED) % long;
-        const i = Math.max(1, steps.findIndex((s) => s > d));
-        const u = (d - steps[i - 1]) / (steps[i] - steps[i - 1]);
-        const [p, q] = [path[i - 1], path[i]];
-        all.push({ ...c, x: p[0] + (q[0] - p[0]) * u, y: p[1] + (q[1] - p[1]) * u + 2 + c.side * 0.6, left: q[0] < p[0], step: t * 7, a: Math.min(1, 0.35 + (d / long) * 1.1, d / 12, (long - d) / 8) }); // out of the dark, and into the crowd
-      }
-      all.sort((a, b) => a.y - b.y);
-      for (const c of all) { g.globalAlpha = Math.max(0, c.a); creature(c, c.x, c.y, c.left, c.step, k); }
-      g.globalAlpha = 1;
-    }
     if (birds) { // a flock now and then
       const way = ((t + 4) % 26) / 14;
-      if (way < 1) for (let i = 0; i < 6; i++) {
-        const [x, y] = [1130 - way * 700 + Math.abs(i - 2) * 11, 232 + Math.sin(way * 5) * 24 + (i - 2) * 8];
-        const flap = Math.sin(t * 9 + i) * 2.6;
-        const wings = [[x - 5, y - flap], [x - 1.6, y - 1.4], [x, y], [x + 1.6, y - 1.4], [x + 5, y - flap]];
-        line(g, wings, 2.6); line(g, wings, 1.3, '#fffaf0');
-      }
+      if (way < 1) flock(g, 1130 - way * 700, 232 + Math.sin(way * 5) * 24, t);
     }
   }
 
@@ -189,11 +152,11 @@ export function life(canvas, size) {
   return {
     set, stop,
     start() {
-      if (calm.matches) { stop(); draw(3); } else if (!frame) { last = 0; frame = requestAnimationFrame(tick); }
+      if (calm()) { stop(); draw(3); } else if (!frame) { last = 0; frame = requestAnimationFrame(tick); }
     },
     /** Plays the healing of the `n`th battle over the new picture, then calls `done`. */
     heal(before, n, done) {
-      if (calm.matches) { done(); return; }
+      if (calm()) { done(); return; }
       const at = seats(scene.battles);
       const lands = shares(at);
       const order = (i, from, since, long, flips) => { // from the flag outwards

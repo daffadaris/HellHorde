@@ -189,6 +189,10 @@
   .leave { position: absolute; top: var(--top); left: var(--left); }
   .world { position: absolute; left: var(--left); bottom: var(--bottom); min-height: 48px; padding: 0 10px 0 2px; font-size: 19px; }
   /* The whole world: the Homeland is one large button with its name below, the locked continents have a lock that only says so. */
+  #land > :is(.surf, .moving) { pointer-events: none; }
+  .surf { opacity: .3; animation: surf 4.2s ease-in-out infinite; }
+  @keyframes surf { 0%, 100% { opacity: 0; } 50% { opacity: .75; } }
+  @media (prefers-reduced-motion: reduce) { .surf { animation: none; } }
   .continent { position: absolute; translate: -50% -50%; display: grid; place-items: end center; border: 0; border-image: none; padding: 0; background: none; }
   .continent .plaque { display: grid; justify-items: center; gap: 2px; padding: 4px 10px; margin-bottom: -10px; white-space: nowrap; }
   .continent b { font: 400 18px/1.1 var(--title); color: var(--gold); }

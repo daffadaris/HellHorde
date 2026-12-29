@@ -1,12 +1,12 @@
 // The big map: a flag at every battle, the stars won there, and the way to the tech tree.
 import { MAPS } from './maps.js';
-import { kingdom, worn } from './kingdom.js';
+import { kingdom } from './kingdom.js';
 import { ENEMIES, castOf } from './data.js';
-import { cel, ellipse, ink, line, shadow, shape } from './paint.js';
 import { head, sign } from './icons.js';
 import { paintLand } from './land.js';
 import { life } from './life.js';
-import { boat } from './props.js';
+import { boat } from './boats.js';
+import { banner } from './props.js';
 import { worldView } from './worldview.js';
 import { EDGE, LAND, spotAt } from './realm.js';
 import { canLearn, earned, isOpen, kitMax, left, nowKey, pack, rankIn, runKey, saveProgress } from './progress.js';
@@ -26,17 +26,6 @@ function savedRun(id) {
   } catch { return null; }
 }
 
-function banner(g, won) { // the color of the kingdom where the battle is won, red where it waits
-  shadow(g, 0, 15, 6, 2.4);
-  line(g, [[0, -14], [0, 15]], 3.6);
-  line(g, [[0, -14], [0, 15]], 1.9, '#c08a50');
-  cel(g, shape([-9, -14], [9, -14], [9, 4], [0, 8.6], [-9, 4]), won ? worn('#3f86e0') : '#e8452e', 1.8, 1.1);
-  line(g, [[-10.4, -14], [10.4, -14]], 4);
-  line(g, [[-10.4, -14], [10.4, -14]], 2.2, '#ffc93c');
-  if (won) ink(g, shape([-4.4, -9], [4.4, -9], [4.4, -3], [0, 2.6], [-4.4, -3]), '#dbe9ff', 0.8);
-  else for (const s of [-1, 1]) { line(g, [[-4.6 * s, -9], [4.6 * s, 1.4]], 3); line(g, [[-4.6 * s, -9], [4.6 * s, 1.4]], 1.5, '#fff3e0'); }
-  ink(g, ellipse(0, -16.4, 2), '#ffc93c', 0.8);
-}
 
 /** `el` and `icon` are the page's own helpers. `fight(id, { hard })` starts a battle, `resume(id)` goes on with a saved one, `menu` opens the menu over the map, `closed()` says that a land is not open yet, `nodePicture` and `nodeText` show a node of the tech tree. */
 export function campaign({ el, icon, progress, nodePicture, nodeText, fight, resume, menu, closed }) {
@@ -143,14 +132,15 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   function show() {
     if (!far) paint();
     const able = Object.keys(NODES).some((id) => canLearn(progress, id));
-    root.replaceChildren(...(far ? world(sharp()) : [canvas, moving, ...flags(),
+    root.replaceChildren(...(far ? world.nodes(sharp()) : [canvas, moving, ...flags(),
       el('button', { className: 'world', ariaLabel: 'The whole world', onclick: () => look(true) }, icon(34, 19, (g) => boat(g, 0, 9)), 'World')]),
       el('button', { className: 'leave', onclick: menu, ariaLabel: 'Menu' }, signs('menu', 24)),
       el('div', { className: 'plaque total', role: 'img', ariaLabel: `${earned(progress)} of ${MAPS.length * 4} stars, ${left(progress)} souls` }, signs('star', 26), total(), signs('soul', 26), `${left(progress)}`),
       el('button', { className: `upgrades${able ? ' primary waiting' : ''}`, onclick: () => choose('tree') }, signs('hammer', 34), 'Tech tree'),
       ...(chosen === 'tree' ? [tree.page] : chosen && packing ? [kitPage()] : chosen ? [card(MAPS.find((m) => m.id === chosen))] : []));
-    if (chosen === 'tree') { alive.stop(); tree.show(); return; }
-    if (far) { alive.stop(); clearTimeout(ahead); ahead = setTimeout(() => { if (far && !root.hidden) paint(); }, 400); return; } // the land is painted ahead of the first tap on it
+    if (chosen === 'tree') { alive.stop(); world.stop(); tree.show(); return; }
+    if (far) { alive.stop(); world.start(); clearTimeout(ahead); ahead = setTimeout(() => { if (far && !root.hidden) paint(); }, 400); return; } // the land is painted ahead of the first tap on it
+    world.stop();
     if (fresh) heal();
     alive.start();
   }
@@ -184,7 +174,7 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
     waits: () => MAPS.some((m) => savedRun(m.id)),
     /** What `open` needs to come back to the same view. */
     view: () => (far ? 'world' : undefined),
-    close() { root.hidden = true; alive.stop(); },
+    close() { root.hidden = true; alive.stop(); world.stop(); },
     /** After the kingdom changed its color. */
     repaint() { if (!root.hidden) show(); },
     /** The map `id` was won for the first time: its country heals when the land is next seen. */

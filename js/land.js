@@ -1,10 +1,12 @@
 // The big map as one still picture: every country in its own colors, burnt until its battles are won. What moves on it is in js/life.js.
-import { hash, darker, lighter, mix as mixed, rgb, ellipse, shape, rect, ink, cel, line, glow, shadow, rock } from './paint.js';
+import { hash, darker, lighter, mix as mixed, rgb, ellipse, shape, ink, cel, line, glow, shadow, rock } from './paint.js';
 import { acacia, bush, cactus, cypress, deadTree, oak, olive, poplar, reeds, spire, tree, willow } from './scenery.js';
-import { chasm, gate, mesa, mill, nets, pine, pool, ruin, seaRock, serpent, sheep, skulls, stake, tent, tower, vent, vines } from './props.js';
+import { chasm, gate, mesa, mill, nets, pine, pool, ruin, seaRock, sheep, skulls, stake, tent, tower, vent, vines } from './props.js';
 import { EDGE, HOME, LAND, beside, bridges, inside, isLand, kinds, land, near, outline, outlines, ownerOf, rivers, road, shares, spotAt, way } from './realm.js';
 import { TILES, around, corner, middle, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
+import { FLEET } from './boats.js';
+import { coastline, lighthouse, reef } from './seasights.js';
 import { LANDMARKS, cottage } from './landmarks.js';
 
 const band = (pts, grow = 0) => shape(...beside(pts, (i) => pts[i][2] + grow), ...beside(pts, (i) => -pts[i][2] - grow).reverse()); // a line with a width at every point
@@ -240,7 +242,11 @@ function stamper(k) {
 }
 
 
-export const BOATS = WORLD.boats.map(([x, y], i) => [x, y, i % 2 ? 1 : -1, ['#f0b429', '#fff1d6', '#e88a4a'][i % 3]]);
+// Afloat where no button, counter or edge of the screen cuts them off (the places in js/world.js do not know about those).
+export const ZARATAN = [366, 80];
+export const LIGHT = WORLD.light;
+export const REEF = reef(coastline(LANDS.map(middle), [262, 150], 31, 150, 1), 0.9, -1);
+export const BOATS = [[34, 350], [318, 506], [652, 500], [520, 514], [602, 76], [252, 88], [253, 451]].map(([x, y], i) => [x, y, i % 2 ? 1 : -1, FLEET[i]]);
 // What stands on a tile by itself: each scene fills its tile and shows one thing. First while the land is alive, then while it burns.
 export const SMALLER = 0.62; // houses and the like, beside the smaller landmarks
 const put = (...things) => (g, x, y) => { for (const [u, v, k, draw, ...rest] of things) { g.save(); g.translate(x + u, y + v); g.scale(k, k); g.translate(-x - u, -y - v); draw(g, x + u, y + v, ...rest); g.restore(); } };
@@ -318,7 +324,8 @@ function lines(g, burnt) {
   g.restore();
   const r = ROAD[+burnt];
   for (const [grow, color] of [[1, r.rim], [0, r.road]]) { g.fillStyle = color; for (let i = 0; i < way.length - 1; i += 40) g.fill(band(way.slice(i, i + 42).map(([x, y], k) => [x, y, 3.1 + hash(i + k, 71) * 0.7 + grow]))); }
-  for (let i = 1; i < way.length; i += 2) ink(g, ellipse(way[i][0] + (hash(i, 72) - 0.5) * 6, way[i][1] + (hash(72, i) - 0.5) * 5, 0.9, 0.6), i % 4 === 1 ? lighter(r.road, 0.4) : darker(r.road, 0.3), 0);
+  // Stones lie on the burnt road only: beside the red dots of the way so far they would blur them.
+  if (burnt) for (let i = 1; i < way.length; i += 2) ink(g, ellipse(way[i][0] + (hash(i, 72) - 0.5) * 6, way[i][1] + (hash(72, i) - 0.5) * 5, 0.9, 0.6), i % 4 === 1 ? lighter(r.road, 0.4) : darker(r.road, 0.3), 0);
 }
 
 const layer = (canvas) => Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d');
@@ -326,8 +333,10 @@ const layer = (canvas) => Object.assign(document.createElement('canvas'), { widt
 export const seats = (battles) => battles.map(({ spot }) => { const [p, m] = [spotAt(spot), LANDMARKS.find((l) => l.spot === spot)]; return m ? { x: (p.x * 2 + m.x) / 3, y: (p.y * 2 + m.y) / 3 } : p; });
 
 /** Paints the land on the whole canvas, `k` canvas pixels per unit, with the land's corner at `ox`, `oy` units.
- * `battles`, in the order of the road: { spot, won, open }. Returns a test for whether hell has left a point. */
-export function paintLand(canvas, { k, ox, oy, battles }) {
+ * `battles`, in the order of the road: { spot, won, open }. Returns a test for whether hell has left a point.
+ * For the view of the whole world (js/worldview.js): `only`, the tiles to paint, without the sea and what floats on it, and `grown`, how much larger the sights stand there. */
+export function paintLand(canvas, { k, ox, oy, battles, only, grown = 1 }) {
+  const other = new Set(only && LANDS.filter((t) => !only.includes(t)));
   const g = canvas.getContext('2d');
   const base = (q) => { q.setTransform(k, 0, 0, k, ox * k, oy * k); return q; };
   base(g);
@@ -337,7 +346,7 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   healed.addPath(outlines[HOME]);
   const alive = (x, y) => inside(healed, x, y);
 
-  sea(g);
+  if (!only) sea(g);
   floor(g, true);
   lines(g, true);
   for (const [x, y] of CHASMS) if (!alive(x, y)) chasm(g, [[x - 10, y, 0.4], [x - 3, y + 2, 2.4], [x + 4, y - 1, 2.6], [x + 10, y + 1, 0.4]]);
@@ -359,7 +368,7 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
     rim.globalCompositeOperation = 'copy';
     rim.drawImage(mask.canvas, 0, 0);
     rim.globalCompositeOperation = 'source-over';
-    for (let a = 0; a < 6.2; a += Math.PI / 4) rim.drawImage(mask.canvas, Math.cos(a) * width * k, Math.sin(a) * width * k);
+    for (let a = 0; a < 6.2; a += Math.PI / (only ? 2 : 4)) rim.drawImage(mask.canvas, Math.cos(a) * width * k, Math.sin(a) * width * k);
     rim.globalCompositeOperation = 'source-in';
     rim.fillStyle = color;
     rim.fillRect(0, 0, canvas.width, canvas.height);
@@ -374,12 +383,12 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   const next = battles.findLast((b) => b.open);
   if (next && !next.won) { const { x, y } = spotAt(next.spot); glow(g, x, y, 120, '255,120,40', 0.34); }
   const [first, last] = [battles[0], next];
-  if (last !== first) { const p = alongEvery(road(first.spot, last.spot), 3.6); for (let i = 2; i < p.length - 2; i += 3) { line(g, [p[i], p[i + 1]], 3.2); line(g, [p[i], p[i + 1]], 1.9, '#e8452e'); } } // the way so far
+  if (last !== first) alongEvery(road(first.spot, last.spot), 17).slice(1, -1).forEach(([x, y]) => ink(g, ellipse(x, y, 2.1), '#e8452e', 0.8)); // the way so far, in dots
 
   // Everything that stands, from the back to the front, each in the state of the ground under it.
   const stamp = stamper(k);
   const things = [];
-  const add = (x, y, draw, burnt) => { if (x > -ox - 60 && x < canvas.width / k - ox + 60) things.push({ y, draw, burnt: burnt ?? !alive(x, y) }); };
+  const add = (x, y, draw, burnt) => { if (x > -ox - 60 && x < canvas.width / k - ox + 60 && !other.has(tileAt(x, y))) things.push({ y, draw, burnt: burnt ?? !alive(x, y) }); };
   for (const [x, y, w, h] of PEAKS) add(x, y, (q, burnt) => peak(q, x, y, w, h, STONE[+burnt]));
   for (const t of LANDS) {
     const [[x, y], kind] = [middle(t), kinds[t].toLowerCase()];
@@ -402,26 +411,29 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   });
   for (const m of LANDMARKS) {
     const won = battles.find((b) => b.spot === m.spot)?.won;
-    add(m.x, m.y + 10, (q) => { q.save(); q.translate(m.x, m.y); q.scale(m.size, m.size); m.paint(q, !won); q.restore(); }, !won);
+    add(m.x, m.y + 10, (q) => { q.save(); q.translate(m.x, m.y); const k = m.size * (m.full ? 1 : grown); q.scale(k, k); m.paint(q, !won); q.restore(); }, !won);
   }
   things.sort((a, b) => a.y - b.y).forEach((t) => t.draw(g, t.burnt));
 
-  const rock0 = tileAt(...WORLD.light); // a tile of its own
-  const [lx, ly] = middle(rock0);
-  ink(g, hexes([rock0], 1.12), '#eefaf4', 0);
-  ink(g, hexes([rock0], 0.94), '#f0dda4', 1.1, '#a07a3e');
-  ink(g, hexes([rock0], 0.7), '#a3bf35', 0.8, '#c9ab62');
-  lighthouse(g, lx, ly);
-  serpent(g, ...WORLD.monster);
-  WORLD.rocks.forEach(([x, y], i) => seaRock(g, x, y, 3.4 + (i % 3) * 1.1));
+  if (!only) {
+    REEF.paint(g);
+    lighthouse(g, ...LIGHT, 0.95);
+    WORLD.rocks.filter(([x, y]) => !REEF.over(x, y)).forEach(([x, y], i) => seaRock(g, x, y, 3.4 + (i % 3) * 1.1));
+  }
 
   // Smoke dims what cannot be reached yet, so the next battle stands out.
   g.save();
   g.clip(land);
-  g.fillStyle = 'rgba(24,12,24,.5)';
+  g.fillStyle = `rgba(24,12,24,${only ? 0.24 : 0.5})`; // small as it is there, all would be black
   parts.forEach(({ path }, i) => { if (!battles[i].open) g.fill(path); });
   if (!battles.every((b) => b.won)) outlines.forEach((path, n) => { if (n !== HOME && !parts.some((p) => p.country === n)) g.fill(path); });
   g.restore();
+  if (only) {
+    g.globalCompositeOperation = 'destination-out';
+    g.fill(hexes([...other], 1.3));
+    g.globalCompositeOperation = 'source-over';
+    return alive;
+  }
   g.save();
   g.setTransform(canvas.width, 0, 0, canvas.height, 0, 0);
   const dusk = g.createRadialGradient(0.5, 0.5, 0.5, 0.5, 0.5, 0.8);
@@ -431,11 +443,4 @@ export function paintLand(canvas, { k, ox, oy, battles }) {
   g.fillRect(0, 0, 1, 1);
   g.restore();
   return alive;
-}
-function lighthouse(g, x, y) {
-  cel(g, shape([x - 7, y], [x - 4.6, y - 30], [x + 4.6, y - 30], [x + 7, y], [x, y + 3]), '#f3ead2', 2, 0.8);
-  for (const v of [6, 17]) ink(g, shape([x - 6.6 + v * 0.08, y - v], [x + 6.6 - v * 0.08, y - v], [x + 6 - v * 0.08, y - v - 6], [x - 6 + v * 0.08, y - v - 6]), '#d8452e', 0);
-  ink(g, rect(x - 6, y - 32, 12, 2.6, 0.6), '#b8a99c', 0.7);
-  ink(g, rect(x - 3.6, y - 38, 7.2, 6, 0.6), '#ffe27a', 0.7);
-  cel(g, shape([x - 5.4, y - 37.6], [x, y - 44], [x + 5.4, y - 37.6]), '#c9573a', 1.2, 0.7);
 }

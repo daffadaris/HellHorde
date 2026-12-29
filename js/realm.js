@@ -29,7 +29,6 @@ const WAY = WORLD.way;
 const STOPS = WAY.flatMap(([, , stop], i) => (stop ? [i] : []));
 /** The places for battles in the order of the road, counted from 1. */
 export const spotAt = (n) => { const [x, y] = WAY[STOPS[n - 1]]; return { x, y }; };
-export const SPOTS = STOPS.length;
 export const way = curve(WAY.map(([x, y]) => [x, y]));
 /** The road from one place to another further on. */
 export const road = (from, to) => way.slice(STOPS[from - 1] * 10, STOPS[to - 1] * 10 + 1);
@@ -55,8 +54,6 @@ export const farTiles = every.filter((t) => isLand(t) && ownerOf(t) === 6);
 export const outlines = Array.from({ length: HOME + 1 }, (_, c) => outline((t) => isLand(t) && ownerOf(t) === c));
 const probe = document.createElement('canvas').getContext('2d');
 export const inside = (path, x, y) => probe.isPointInPath(path, x, y);
-/** Whether a point lies on land, `gap` units from the sea. */
-export const dry = (x, y, gap = 0) => [[0, 0], [gap, 0], [-gap, 0], [0, gap], [0, -gap]].every(([u, v]) => inside(land, x + u, y + v));
 const countryAt = (x, y) => ownerOf(tileAt(x, y));
 
 /** What each of the battles at `spots` frees: the tiles of its country, shared with the other battles there by which is nearer. */

@@ -1,5 +1,6 @@
 // The small things that stand about on the big map: what lives there, and what hell left behind.
 import { hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, door, rock } from './paint.js';
+import { worn } from './kingdom.js';
 import { flame, spire } from './scenery.js';
 
 // ---------- the living land ----------
@@ -76,31 +77,9 @@ export function vines(g, x, y, n, burnt) { // one row of a vineyard
 
 // ---------- the sea ----------
 
-export function boat(g, x, y, flip = 1, sail = '#fff1d6') {
-  g.save();
-  g.translate(x, y);
-  g.scale(flip, 1);
-  ink(g, ellipse(0, 2.4, 15, 3.4), '#a9e0e6', 0);
-  cel(g, shape([-12, -3], [-9, 4, -3, 4], [5, 4.4], [11, 3, 13, -4.6], [2, -1.6, -12, -3]), '#9a6236', 1.4, 0.8);
-  line(g, [[0, -2], [0, -21]], 2);
-  cel(g, shape([1, -20], [12, -14, 9, -5], [5, -6.4, 1, -5]), sail, 1.3, 0.7);
-  cel(g, shape([-1, -17], [-8, -10, -9, -5], [-1, -5.4]), sail, 1, 0.7);
-  ink(g, shape([0, -24], [6, -22.6], [0, -20.6]), '#e8452e', 0.5);
-  g.restore();
-}
 export function seaRock(g, x, y, k) {
   ink(g, ellipse(x, y + 0.6, k * 1.9, k * 0.8), '#b5e6ea', 0);
   rock(g, x, y, k, '#8f8a86', k * 1.5);
-}
-export function serpent(g, x, y) { // three humps and a head
-  for (const [dx, r] of [[26, 5], [13, 7], [-2, 8]]) {
-    ink(g, ellipse(x + dx, y + 1, r + 4, 2.6), '#a9e0e6', 0);
-    cel(g, shape([x + dx - r, y], [x + dx - r, y - r * 1.5, x + dx, y - r * 1.5], [x + dx + r, y - r * 1.5, x + dx + r, y], [x + dx + r - 3.4, y], [x + dx + r - 4, y - r * 0.8, x + dx, y - r * 0.8], [x + dx - r + 4, y - r * 0.8, x + dx - r + 3.4, y]), '#2f8a8c', 1.4, 0.8);
-    for (const u of [-0.5, 0, 0.5]) ink(g, shape([x + dx + u * r - 1.3, y - r * 1.16 + Math.abs(u) * 2.4], [x + dx + u * r + 0.4, y - r * 1.16 - 3.4], [x + dx + u * r + 1.5, y - r * 1.16 + Math.abs(u) * 2.4]), '#ffc93c', 0.4);
-  }
-  ink(g, ellipse(x - 18, y + 1, 7, 2.4), '#a9e0e6', 0);
-  cel(g, shape([x - 14.5, y], [x - 13, y - 9, x - 16, y - 14], [x - 21, y - 18, x - 29, y - 13], [x - 30, y - 10, x - 27, y - 9.6], [x - 21, y - 9, x - 20.6, y]), '#2f8a8c', 1.4, 0.8);
-  ink(g, ellipse(x - 21, y - 13.4, 1.3), '#ffe27a', 0.5);
 }
 export function nets(g, x, y) { // hung out to dry
   for (const u of [-9, 0, 9]) line(g, [[x + u, y], [x + u, y - 9]], 1.7);
@@ -214,4 +193,17 @@ export function tower(g, x, y, burnt) { // a watchtower on the hills
   drum(g, x, y, 4, 15, '#d8bd90', { top: 3.6, stones: 5 });
   block(g, x, y - 14, 10, 3, 1.6, '#c9a878');
   cone(g, x, y - 18, 5.6, 7, '#4a78b8');
+}
+
+/** The flag at a battle, 18 wide and 32 high. */
+export function banner(g, won) { // the color of the kingdom where the battle is won, red where it waits
+  shadow(g, 0, 15, 6, 2.4);
+  line(g, [[0, -14], [0, 15]], 3.6);
+  line(g, [[0, -14], [0, 15]], 1.9, '#c08a50');
+  cel(g, shape([-9, -14], [9, -14], [9, 4], [0, 8.6], [-9, 4]), won ? worn('#3f86e0') : '#e8452e', 1.8, 1.1);
+  line(g, [[-10.4, -14], [10.4, -14]], 4);
+  line(g, [[-10.4, -14], [10.4, -14]], 2.2, '#ffc93c');
+  if (won) ink(g, shape([-4.4, -9], [4.4, -9], [4.4, -3], [0, 2.6], [-4.4, -3]), '#dbe9ff', 0.8);
+  else for (const s of [-1, 1]) { line(g, [[-4.6 * s, -9], [4.6 * s, 1.4]], 3); line(g, [[-4.6 * s, -9], [4.6 * s, 1.4]], 1.5, '#fff3e0'); }
+  ink(g, ellipse(0, -16.4, 2), '#ffc93c', 0.8);
 }

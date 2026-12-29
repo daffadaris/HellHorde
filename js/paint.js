@@ -59,7 +59,7 @@ export function ink(g, path, fill, width = 0.45, line = INK) {
   g.lineJoin = 'round';
   g.strokeStyle = line;
   g.lineWidth = width * 2;
-  g.stroke(path);
+  if (width) g.stroke(path); // a canvas ignores a width of 0 and would draw the last one
   g.fillStyle = fill;
   g.fill(path);
 }

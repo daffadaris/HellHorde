@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const nothing = new Proxy({}, { get: () => () => false, set: () => true });
-globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} addPath() {} ellipse() {} roundRect() {} };
+globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} addPath() {} ellipse() {} roundRect() {} rect() {} arc() {} bezierCurveTo() {} };
 globalThis.document = { createElement: () => ({ getContext: () => nothing }) };
 const { LOCKED, HIGH, STRAIT, chart, clumps } = await import('../js/worldview.js');
 const { every, homes, shores } = chart();

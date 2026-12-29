@@ -1,14 +1,20 @@
 // The whole world: six continents in one sea, seen from far up in the same small tiles as the big map. All but the first lie in shadow until they are made.
 import { MAPS } from './maps.js';
-import { ellipse, fbm, hash, ink, line, shape } from './paint.js';
-import { boat, seaRock, serpent } from './props.js';
-import { kingdom, worn } from './kingdom.js';
-import { LEANS, SEA } from './land.js';
-import { R, middle, pieces, tileAt } from './tiles.js';
-import { EDGE, HOME, LAND, isLand, kinds, ownerOf, spotAt, way } from './realm.js';
+import { ellipse, fbm, hash, ink, shape } from './paint.js';
+import { banner, seaRock } from './props.js';
+import { coastline, lighthouse, reef } from './seasights.js';
+import { worldLife } from './worldlife.js';
+import { kingdom } from './kingdom.js';
+import { BOATS, LIGHT, REEF, SEA, ZARATAN, paintLand } from './land.js';
+import { LANDMARKS } from './landmarks.js';
+import { isOpen } from './progress.js';
+import { R, middle, pieces } from './tiles.js';
+import { EDGE, LAND, isLand, spotAt, way } from './realm.js';
 
 const SCALE = 0.42; // of the Homeland here, beside its own map
 const AT = [20, 109]; // where the corner of its map lies
+const ROUND = 64; // room around that map for what stands out over its edge; its land goes on past the right one
+const GROWN = 1.12; // its sights are a little larger here, or they could not be told apart
 export const STRAIT = 20; // water between two continents, at least
 // The locked continents, in the order they open, each with a shape and colors of its own: `ground` holds spots [color, x, y]. They are made of ovals [x, y, half the width, half the height] with a rough edge. The lock hangs at `lock`.
 const SHADE = 'rgba(12,14,58,.48)'; // the shadow that lies over them
@@ -71,6 +77,9 @@ const hexes = (tiles, size) => tiles.reduce((all, [x, y]) => { all.addPath(shape
 
 // ---------- painting ----------
 
+const COMPASS = [190, 474];
+
+/** Paints the water and returns places on it, far from any coast. */
 function sea(g, { every, homes, shores, reach }) {
   g.fillStyle = SEA[0];
   g.fillRect(-EDGE, -reach, LAND.w + EDGE * 2, LAND.h + reach * 2);
@@ -84,33 +93,16 @@ function sea(g, { every, homes, shores, reach }) {
   const [open, wide] = [clear(all, HIGH * 1.4), clear(all, 22)];
   const floes = every.filter(([x, y]) => y < 112 && fbm(x + 900, y + 100, 30) * 0.8 + hash(x, y) * 0.2 > 0.44 + y / 700 && open(x, y)); // drift ice before the Pole
   ink(g, hexes(floes, 0.96), '#eef6f6', 0.9, '#5b8aa0');
-  for (let i = 0; i < Math.floor((420 + reach) * 0.42); i++) { // waves
-    const [x, y] = [-EDGE + hash(i, 1) * 1360, 110 + hash(1, i) * (420 + reach)];
-    if (wide(x, y)) line(g, [[x - 4.6, y], [x - 2.3, y - 1.3], [x, y], [x + 2.3, y - 1.3], [x + 4.6, y]], 0.8, i % 3 ? '#8fd6de' : SEA[4]);
-  }
+  return Array.from({ length: Math.floor((420 + reach) * 0.42) }, (_, i) => [-EDGE + hash(i, 1) * 1360, 110 + hash(1, i) * (420 + reach)]).filter(([x, y]) => wide(x, y) && [[COMPASS, 58], [here(LIGHT), 24], [here(ZARATAN), 34]].every(([[u, v], r]) => Math.hypot(x - u, y - v) > r)); // where waves roll
 }
-function homeland(g, progress, { homeland: own, homes }) {
-  const battles = MAPS.map((m) => { const { x, y } = spotAt(m.spot); return { at: here([x, y]), owner: ownerOf(tileAt(x, y)), won: progress.stars[m.id] > 0 }; });
-  const alive = (t) => ownerOf(t) === HOME || battles.some((b) => b.won && b.owner === ownerOf(t));
-  ink(g, hexes(homes, 1.24), '#2b1a14', 0);
-  const groups = new Map();
-  for (const t of own) {
-    const color = kinds[t] < 'a' ? (alive(t) ? '#eef4f4' : '#4d434e') : LEANS[alive(t) ? 0 : 1][ownerOf(t)];
-    groups.set(color, [...(groups.get(color) ?? []), here(middle(t))]);
-  }
-  for (const [color, tiles] of groups) ink(g, hexes(tiles, 1.02), color, 0.38, 'rgba(43,26,20,.28)');
-  g.save();
-  g.translate(...AT);
-  g.scale(SCALE, SCALE);
-  for (const t of own) {
-    const [[x, y], kind, live] = [middle(t), kinds[t].toLowerCase(), alive(t)];
-    if (kind === 'm') { ink(g, shape([x - 13, y + 8], [x, y - 17], [x + 13, y + 8]), live ? '#aca094' : '#3f343f', 2.4); ink(g, shape([x - 5, y - 8], [x, y - 17], [x + 5, y - 8], [x, y - 5]), live ? '#fdfaf0' : '#6f6370', 0); }
-    if (kind === 't') for (const [u, v] of [[-5, -3], [5, -1], [0, 5]]) ink(g, ellipse(x + u, y + v, live ? 6 : 3), live ? '#5f9230' : '#392f38', live ? 1.4 : 0);
-  }
-  line(g, way, 9);
-  line(g, way, 5.5, '#ecd3a0');
-  g.restore();
-  for (const { at, won } of battles) ink(g, ellipse(...at, 6.4), won ? worn('#3f86e0') : '#e8452e', 1.7);
+/** The Homeland as its own map shows it, only smaller, so that the two never differ. */
+function homeland(g, progress, { homeland: only, homes }, sharp) {
+  const [out, k] = [document.createElement('canvas'), sharp * SCALE];
+  [out.width, out.height] = [Math.ceil((LAND.w + ROUND + EDGE) * k), Math.ceil((LAND.h + ROUND * 2) * k)];
+  paintLand(out, { k, ox: ROUND, oy: ROUND, only, grown: GROWN, battles: MAPS.map(({ id, spot }) => ({ spot, won: progress.stars[id] > 0, open: isOpen(progress, id) })) });
+  ink(g, hexes(homes, 1.2), '#2b1a14', 0); // the same dark coast as the other continents
+  g.drawImage(out, ...here([-ROUND, -ROUND]), out.width / sharp, out.height / sharp);
+  for (const { id, spot } of MAPS) { const { x, y } = spotAt(spot); const [u, v] = here([x, y]); g.save(); g.translate(u, v - 7); g.scale(0.5, 0.5); g.lineWidth = 0.01; banner(g, progress.stars[id] > 0); g.restore(); }
 }
 /** A locked continent in its own colors: every tile takes the one of the nearest spot, over a ragged border. */
 function land(g, { ground }, tiles) {
@@ -131,9 +123,10 @@ function compass(g, x, y, r) { // the four long points lie over the four short o
   ink(g, ellipse(x, y, r * 0.1), '#ffc93c', 0.9);
 }
 
-/** `el` and `signs` are the helpers of the page; `enter()` goes to the big map of the Homeland, `closed()` says that a land is not open yet. Returns what builds the nodes of the view for a sharpness in pixels. */
+/** `el` and `signs` are the helpers of the page; `enter()` goes to the big map of the Homeland, `closed()` says that a land is not open yet. Returns `nodes(sharp)`, which builds the view for a sharpness in pixels, and `start` and `stop` for what moves on it. */
 export function worldView({ el, signs, progress, stars, enter, closed }) {
-  const canvas = el('canvas', { ariaHidden: 'true' });
+  const [canvas, surf, moving] = ['', 'surf', 'moving'].map((className) => el('canvas', { ariaHidden: 'true', className }));
+  const alive = worldLife(moving);
   const knock = (lock) => { closed(); lock.getAnimations().forEach((a) => a.cancel()); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) lock.animate({ translate: ['-50% -50%', 'calc(-50% - 5px) -50%', 'calc(-50% + 5px) -50%', '-50% -50%'] }, { duration: 130, iterations: 2 }); };
   const locks = LOCKED.map(({ name }) => el('button', { className: 'continent locked', ariaDisabled: 'true', ariaLabel: `Unknown land ${name}, locked`, onclick: (event) => knock(event.currentTarget) }, signs('lock', 40)));
   let view; // the size painted last
@@ -152,20 +145,40 @@ export function worldView({ el, signs, progress, stars, enter, closed }) {
     [canvas.width, canvas.height] = [Math.round(innerWidth * sharp), Math.round(innerHeight * sharp)];
     const g = canvas.getContext('2d');
     g.setTransform(k * sharp, 0, 0, k * sharp, ox * k * sharp, oy * k * sharp);
-    sea(g, tiles);
+    const waves = sea(g, tiles);
     LOCKED.forEach((c, i) => land(g, c, tiles.shores[i]));
     g.fillStyle = SHADE;
     g.fill(hexes(tiles.shores.flat(), 1.24));
-    homeland(g, progress, tiles);
+    homeland(g, progress, tiles, k * sharp);
     const put = (draw, x, y, size, ...rest) => { g.save(); g.translate(x, y); g.scale(size, size); g.lineWidth = 0.01; draw(g, 0, 0, ...rest); g.restore(); }; // a canvas ignores a width of 0 and would keep the last one
-    put(compass, 190, 474, 1, 50);
-    put((g) => { g.scale(-1, 1); serpent(g, 0, 0); }, 82, 416, 1.7); // looks into the map
+    put(compass, ...COMPASS, 1, 50);
     const calm = clear([...tiles.homes, ...tiles.shores.flat()], 17);
     const afloat = ([x, y]) => calm(x, y);
-    [[74, 494, 1, '#f0b429'], [300, 494, -1, '#e88a4a'], [486, 340, 1, '#fff1d6'], [694, 284, -1, '#f0b429'], [612, 304, -1, '#e88a4a'], [96, 78, 1, '#fff1d6'], [930, 304, 1, '#e88a4a']].filter(afloat).forEach(([x, y, flip, sail]) => put(boat, x, y, 0.62, flip, sail));
-    [[24, 432], [130, 520], [264, 452], [560, 380], [690, 240], [945, 440], [22, 88], [470, 300]].filter(afloat).forEach(([x, y], i) => put(seaRock, x, y, 1, 2.6 + (i % 2)));
+    const [beast, light] = [[...here(ZARATAN), 0.46], [...here(LIGHT), 0.52]]; // what floats around the Homeland floats here too, in the same places
+    const own = reef(REEF.spine.filter((_, i) => i % 2 === 0).map(here), 0.44, -1);
+    own.paint(g);
+    lighthouse(g, ...light);
+    const bank = reef(coastline(tiles.shores.flat(), [232, 392], 18.5, 142, -1), 0.76, 1);
+    bank.paint(g);
+    const boats = [...BOATS.map(([x, y, ...how]) => [...here([x, y]), ...how, 0.44]).filter(([x, y]) => Math.abs(x - 221) > 72 || Math.abs(y - 316) > 44), // not under its name
+      ...[[300, 498, -1, 'dhow'], [486, 340, 1, 'pinisi'], [694, 284, -1, 'junk'], [930, 304, 1, 'jukung'], [590, 500, 1, 'cog'], [92, 436, 1, 'longship']].filter(afloat).map((b) => [...b, 0.72])];
+    [[130, 520], [560, 380], [690, 240], [945, 440], [22, 88], [470, 300]].filter(afloat).forEach(([x, y], i) => put(seaRock, x, y, 1, 2.6 + (i % 2)));
+    // The surf: a bright line along every coast that comes and goes (index.html), at half the sharpness.
+    [surf.width, surf.height] = [canvas.width >> 1, canvas.height >> 1];
+    const f = surf.getContext('2d');
+    f.setTransform(k * sharp / 2, 0, 0, k * sharp / 2, ox * k * sharp / 2, oy * k * sharp / 2);
+    const coast = [...tiles.homes, ...tiles.shores.flat()];
+    f.fillStyle = '#f4ffff'; f.fill(hexes(coast, 2));
+    f.globalCompositeOperation = 'destination-out'; f.fill(hexes(coast, 1.26));
+    f.lineWidth = 7; f.stroke(shape(...way.map(here), ...way.map(here).reverse())); // not over the bridges, nor over the harbor
+    for (const m of LANDMARKS) f.fill(ellipse(...here([m.x, m.y]), m.room[0] * 0.5, m.room[1] * 0.5));
+    [moving.width, moving.height] = [canvas.width, canvas.height];
+    const next = MAPS.find((m) => !progress.stars[m.id]);
+    const deep = clear(coast, 27);
+    alive.set({ size: { k: k * sharp, ox, oy }, grown: GROWN, reefs: [bank, own], beast, light, boats, waves, home: here, deeps: [[560, 318], [884, 306], [380, 500]].filter(([x, y]) => deep(x, y)),
+      next: next && here(Object.values(spotAt(next.spot))), won: (spot) => MAPS.some((m) => m.spot === spot && progress.stars[m.id] > 0) });
   }
-  return (sharp) => {
+  const nodes = (sharp) => {
     const k = Math.max(Math.min(innerWidth / LAND.w, innerHeight / LAND.h), innerWidth / (LAND.w + EDGE * 2)); // on a screen that is high there is only more sea: no continent may be cut off
     const [ox, oy] = [(innerWidth / k - LAND.w) / 2, (innerHeight / k - LAND.h) / 2];
     view = { k, ox, oy };
@@ -173,7 +186,8 @@ export function worldView({ el, signs, progress, stars, enter, closed }) {
     const place = (node, [x, y]) => { Object.assign(node.style, { left: `${(((x + ox) * k) / innerWidth) * 100}%`, top: `${(((y + oy) * k) / innerHeight) * 100}%` }); return node; };
     const home = el('button', { className: 'continent', ariaLabel: `The Homeland, ${stars().replace('/', ' of ')} stars`, onclick: enter }, el('span', { className: 'plaque' }, el('b', { textContent: 'The Homeland' }), el('span', {}, signs('star', 16), stars())));
     Object.assign(home.style, { width: `${((LAND.w * SCALE * k) / innerWidth) * 100}%`, height: `${((LAND.h * SCALE * k) / innerHeight) * 100}%` });
-    return [canvas, place(home, here([LAND.w / 2, LAND.h / 2])),
+    return [canvas, surf, moving, place(home, here([LAND.w / 2, LAND.h / 2])),
       ...LOCKED.map(({ lock }, i) => place(locks[i], lock))];
   };
+  return { nodes, start: alive.start, stop: alive.stop };
 }
