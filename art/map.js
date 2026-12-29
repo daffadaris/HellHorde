@@ -5,6 +5,12 @@ import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES,
 import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
 import { cornerRoof, cornerWall, spot } from '../js/works.js';
+import { boat } from '../js/boats.js';
+import { bones, claw, fingers, mouth, vertebra } from '../js/giants.js';
+import { STONE, peak } from '../js/land.js';
+import { wreck } from '../js/landmarks.js';
+import { seaRock } from '../js/props.js';
+import { loft, poly, shade, solid, tube, view } from '../js/solids.js';
 import { round, trace as traced } from './trace.js';
 
 const HEALED = new URLSearchParams(location.search).has('healed'); // the same land after the war: the light of the last victory uncovers it
@@ -432,7 +438,7 @@ export function paintMap() {
     const kind = HEALED ? AFTER[old] ?? old : old;
     if (kind) stand(x, y, (c, u, v) => RELICT[kind](c, u, v, k ?? isHell(x, y)));
   }
-  if (BASALT && !HEALED) stand(PORTALS[0].x, PORTALS[0].y + 40, () => mouth(g, q, PORTALS[0]));
+  if (BASALT) stand(PORTALS[0].x, PORTALS[0].y + 40, () => theMouth(g, q, PORTALS[0]));
   for (const t of things.sort((a, b) => a.y - b.y)) t.draw();
   return { map, glow: light };
 }
@@ -440,7 +446,8 @@ export function paintMap() {
 // ---------- what lies in the sea ----------
 
 const foam = (g, x, y, rx, ry) => ink(g, ellipse(x, y, rx, ry), '#c4eef0', 0);
-const SEA = {
+const small = (g, x, y, k, draw) => { g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore(); };
+const SEA = { // the boats, the wreck and the rocks of the big map
   // The street of the town goes on over the water, on planks.
   pier(g, x, y) {
     for (const py of [6, 18, 30]) for (const s of [-1, 1]) { foam(g, x + s * 6.6, y + py + 4, 3, 1.2); cel(g, rect(x + s * 6.6 - 1.2, y + py - 4, 2.4, 8.4, 0.4), '#7a4a2a', 0.7); }
@@ -450,46 +457,25 @@ const SEA = {
     barrel(g, x - 3, y + 12); barrel(g, x - 1, y + 14.6);
     block(g, x + 3.4, y + 23, 4.6, 3.6, 2, '#c98f56');
   },
-  boat(g, x, y) {
-    foam(g, x, y + 1.6, 12, 3.4);
-    cel(g, shape([x - 10, y - 3.4], [x - 7.6, y + 2.4, x - 3, y + 2.6], [x + 5, y + 2.8], [x + 9.4, y + 1.4, x + 11, y - 4.6], [x, y - 1.6, x - 10, y - 3.4]), '#a86f3c', 1.2, 0.55);
-    line(g, [[x - 9.4, y - 1.9], [x, y - 0.1], [x + 10, y - 2.6]], 0.8, '#f3e8d0');
-    line(g, [[x, y - 1], [x, y - 17]], 1.7); line(g, [[x, y - 1], [x, y - 17]], 0.8, '#c08a50');
-    cel(g, shape([x + 0.9, y - 16.4], [x + 9.6, y - 10, x + 8.8, y - 4], [x + 0.9, y - 5]), '#f3e8d0', 1.1);
-    cel(g, shape([x - 0.9, y - 14.6], [x - 6.6, y - 8.6, x - 6.4, y - 4.8], [x - 0.9, y - 5.2]), '#d9634a', 0.8);
-  },
-  // A ship that came too late, or too early: the stern and two masts still stand out of the water.
-  wreck(g, x, y) {
-    const wood = '#6d5a56';
-    foam(g, x + 1, y + 1.4, 21, 4.6);
-    g.save(); g.translate(x, y); g.rotate(-0.16);
-    for (const [mx, h, yard] of [[-2, 25, 7], [9, 17, 5]]) { line(g, [[mx, 0], [mx, -h]], 2.2); line(g, [[mx, 0], [mx, -h]], 1.2, '#8d7a72'); line(g, [[mx - yard, -h * 0.72], [mx + yard, -h * 0.76]], 1.6); line(g, [[mx - yard, -h * 0.72], [mx + yard, -h * 0.76]], 0.8, '#8d7a72'); }
-    cel(g, shape([-8, -17.4], [-2.8, -18], [-3, -10], [-4.4, -12], [-5.6, -8.4], [-6.6, -11.4], [-7.8, -9.4]), '#b9b0a8', 0.9);
-    cel(g, shape([-19, 3], [-18.6, -8.6], [-15, -9], [-14.4, -6], [-7, -4.4], [-5.4, -6.4], [-3.6, -3], [2, -2.4], [3.4, -4.8], [5, -1.8], [13, -0.6], [16.4, 3]), wood, 1.6, 0.6);
-    for (const u of [-15.6, -11, -6.4, -1.4]) ink(g, ellipse(u, -2 + (u + 16) * 0.13, 1, 1.1), '#1c1216', 0.3);
-    line(g, [[-18.4, -4.6], [-4, -1.8], [13, 1.2]], 0.5, darker(wood, 0.5));
-    g.restore();
-    line(g, [[x - 21, y + 2.2], [x - 9, y + 3.2], [x + 4, y + 2.6], [x + 18, y + 3]], 1.6, '#c4eef0');
-  },
-  reef(g, x, y) {
-    foam(g, x, y + 1.2, 11, 3.4);
-    for (const [dx, dy, h] of [[-4, -1, 9], [4.4, -0.6, 7], [0.6, 0.8, 13]]) spire(g, x + dx, y + dy, h + hash(x, dx) * 5);
-    line(g, [[x - 9, y + 2.2], [x, y + 3.2], [x + 9, y + 2]], 1.3, '#c4eef0');
-  },
+  boat: (g, x, y) => small(g, x, y, 0.62, () => (x < 520 ? boat(g, 0, 0, -1, 'fisher') : boat(g, 0, 0, 1, 'dhow'))),
+  wreck: (g, x, y) => small(g, x, y, 0.95, () => wreck(g, 0, 0, !HEALED, '#c4eef0')),
+  reef(g, x, y) { for (const [u, v, r] of [[-5, -1.6, 4.4], [2.6, 0, 6.4], [9, 1.4, 3]]) seaRock(g, x + u * (hash(x, y) > 0.5 ? 1 : -1), y + v, r * (0.85 + hash(u, x) * 0.3)); },
 };
 
 // ---------- what an old battle left ----------
 
-const BONE = '#e6d9b4';
+const { bone: BONE } = bones(false);
 const leaves = (x, y) => (MAP.id === 6 ? ['#7f8f3a', '#8c9440', '#74873a'][Math.floor(hash(x * 3, y * 3) * 3)] : MAP.id === 4 ? ['#8f9a3c', '#c9963a', '#a8a042'][Math.floor(hash(x * 3, y * 3) * 3)] : undefined); // undefined: green
-const vertebra = (g, x, y, k) => { cel(g, shape([x - 5 * k, y + 1], [x - 5 * k, y - 4 * k], [x - 1.4 * k, y - 5 * k], [x, y - 9 * k], [x + 1.6 * k, y - 5 * k], [x + 5 * k, y - 4 * k], [x + 5 * k, y + 1], [x, y + 3 * k, x - 5 * k, y + 1]), BONE, 1, 0.6); };
-// One long bone with knuckles at both ends.
+// One long bone with knuckles at both ends, lying on the ground.
 function long(g, x, y, length, a, w) {
-  g.save(); g.translate(x, y); g.rotate(a);
-  shadow(g, 2, w * 1.2, length * 0.56, w);
-  const [l, k] = [length / 2, w * 1.25];
-  cel(g, shape([-l, -k], [-l - k * 1.3, -k * 1.2, -l - k, 0], [-l - k * 1.4, k * 1.3, -l, k], [-l + k * 1.6, w * 0.6], [l - k * 1.6, w * 0.6], [l, k], [l + k * 1.4, k * 1.2, l + k, 0], [l + k * 1.3, -k * 1.3, l, -k], [l - k * 1.6, -w * 0.6], [-l + k * 1.6, -w * 0.6]), BONE, w * 0.45, 0.65);
-  g.restore();
+  const V = view(x, y, 0);
+  const at = (d, side = 0, h = w) => [Math.cos(a) * d - Math.sin(a) * side, h, (Math.sin(a) * d + Math.cos(a) * side) / 0.6];
+  const shaft = tube(Array.from({ length: 13 }, (_, i) => at((i / 6 - 1) * (length / 2))), (t) => w * (0.72 + 0.55 * Math.abs(t * 2 - 1) ** 5), 12);
+  const knob = ([u, h, z], r) => loft([-0.95, -0.7, -0.25, 0.25, 0.7, 0.95].map((e) => Array.from({ length: 12 }, (_, j) => [u + Math.cos(j * 0.5236) * r * Math.sqrt(1 - e * e), h + e * r, z + Math.sin(j * 0.5236) * r * Math.sqrt(1 - e * e)])), true);
+  const knobs = [-1, 1].flatMap((e) => [-1, 1].map((s) => knob(at(e * (length / 2 + w * 0.3), s * w * 0.95), w * 1.2))).sort((p, q) => p.rings[0][0][2] - q.rings[0][0][2]);
+  shade(g, [shaft, ...knobs].map((f) => [V, f]));
+  for (const f of knobs) solid(g, V, f, BONE, w * 0.3);
+  solid(g, V, shaft, BONE, w * 0.3);
 }
 const grown = (g, x, y, r) => { if (MAP.id !== 5) tree(g, x, y, r, leaves(x, y)); else if (fbm(x + 500, y, 26) + (hash(x, y) - 0.5) * 0.3 > 0.53) cypress(g, x, y, r * 3); else olive(g, x, y, r * 0.95); };
 
@@ -535,8 +521,8 @@ const RELICT = {
     line(g, [[x - 5, y - 0.6], [x + 4, y - 9]], 2.4); line(g, [[x - 5, y - 0.6], [x + 4, y - 9]], 1.2, '#4a3632');
     flame(g, x - 2, y + 0.6, 0.9); flame(g, x + 4.6, y + 1, 0.7);
   },
-  neck(g, x, y) { for (const [dx, dy, k] of [[-9, -2, 1.05], [2, -1, 1.15], [13, 1, 1.2]]) vertebra(g, x + dx, y + dy, k); },
-  hand(g, x, y) { long(g, x - 2, y + 2, 20, -1.1, 2); for (const [a, l] of [[-2.7, 8], [-2.2, 10], [-1.75, 10], [-1.2, 8]]) long(g, x - 7 + Math.cos(a) * 9, y - 9 + Math.sin(a) * 6, l, a, 1); },
+  neck(g, x, y) { for (const [dx, dy, k] of [[-9, -2, 1.05], [2, -1, 1.15], [13, 1, 1.2]]) { const V = view(x + dx, y + dy, 1.2, 0, k * 0.62); const parts = vertebra(10.4); shade(g, parts.map((f) => [V, f])); for (const f of parts) solid(g, V, f, BONE, 0.8); } },
+  hand: (g, x, y) => small(g, x, y, 0.62, () => claw(g, fingers(0, 0), BONE)),
   bone(g, x, y) { long(g, x, y, 52, 0.2, 3.8); },
   leg(g, x, y) { long(g, x + 2, y + 17, 36, 2.67, 2.8); long(g, x, y - 3, 46, 0.42, 3.6); },
   ox(g, x, y) { // a pack ox of the old army: long horned skull, humped back, ribs into the ground
@@ -615,34 +601,30 @@ const RELICT = {
     line(g, [[x + 1, y - 6.4], [x + 2, y - 3], [x + 1.4, y - 0.4]], 1.1, '#ee5a1f');
     for (const [u, v, r] of [[0.6, -12, 2.4], [2.8, -16.6, 3.2], [1, -22, 2.4]]) { g.fillStyle = 'rgba(190,180,190,.42)'; g.fill(ellipse(x + u, y + v, r, r * 0.8)); }
   },
-  peak(g, x, y, k) {
-    const [h, w] = [(48 + hash(x, y) * 16) * k, (31 + hash(y, x) * 7) * k];
-    const j = (k) => (hash(k, x) - 0.5) * 5;
-    const ridge = [[x - w, y], [x - w * 0.62, y - h * 0.4 + j(1)], [x - w * 0.36, y - h * 0.5], [x + j(2), y - h], [x + w * 0.3, y - h * 0.62], [x + w * 0.5, y - h * 0.56 + j(3)], [x + w, y]];
-    ink(g, shape(...ridge, [x, y + 6, x - w, y]), MAP.id === 5 ? '#a98f68' : '#8b7265', 0.9);
-    g.fillStyle = MAP.id === 5 ? '#dcc89c' : '#b39a86'; g.fill(shape([x - w * 0.97, y - 0.6], ...ridge.slice(1, 4), [x - w * 0.06, y - h * 0.5], [x - w * 0.24, y - h * 0.3], [x - w * 0.16, y + 2])); // the side in the light
-    ink(g, shape([x + j(2), y - h], [x - w * 0.2, y - h * 0.73], [x - w * 0.09, y - h * 0.68], [x, y - h * 0.76], [x + w * 0.09, y - h * 0.64], [x + w * 0.18, y - h * 0.76]), '#f7f1e2', 0.4);
-    line(g, [[x + w * 0.4, y - h * 0.4], [x + w * 0.3, y - h * 0.22], [x + w * 0.46, y - h * 0.08]], 0.7, '#5e483f');
-  },
+  peak: (g, x, y, k) => peak(g, x, y, (30 + hash(y, x) * 7) * k, (48 + hash(x, y) * 16) * k, STONE[0]),
 };
 
 /** The crossing through the giant's chest: its spine is the way, the far ribs stand up, the near ones hang down into the rift. */
 function ribs(g, q, { x, y, long: l, wide }) {
   q.save(); q.globalCompositeOperation = 'destination-out'; q.fillRect(x - l, y - wide, l * 2, wide * 2 + 4); q.restore();
   g.fillStyle = 'rgba(60,16,10,.4)'; g.fill(rect(x - l + 4, y + wide - 2, l * 2 - 8, 9, 3));
-  const at = (i) => x - l - 3 + i * ((l * 2 + 6) / 6);
-  for (let i = 6; i >= 0; i--) { // hanging ribs, behind the deck
-    const [u, h] = [at(i), 19 - Math.abs(i - 3) * 2.6];
-    cel(g, shape([u - 3, y + wide - 2], [u - 9, y + wide + h * 0.7, u + 1, y + wide + h], [u - 2.4, y + wide + h * 0.6, u + 2.6, y + wide - 2]), darker(BONE, 0.14), 1.1, 0.7);
+  const V = view(x, y, 0);
+  const far = wide / 0.46; // half as wide on the ground as it looks
+  const at = (i) => -l - 1 + i * ((l * 2 + 2) / 5);
+  const bent = (pts, r) => tube(Array.from({ length: 15 }, (_, n) => { const t = n / 14; const u = 1 - t; return pts[0].map((_, o) => u ** 3 * pts[0][o] + 3 * u * u * t * pts[1][o] + 3 * u * t * t * pts[2][o] + t ** 3 * pts[3][o]); }), (t) => r * (1 - t ** 2.6) + 0.35, 12);
+  for (let i = 0; i < 6; i++) { // standing ribs, behind the way
+    const [u, h] = [at(i), 44 - Math.abs(i - 2.5) * 4];
+    solid(g, V, bent([[u, -3, 2 - far], [u - 7, h * 0.4, -far - 15], [u - 5, h * 0.95, -far - 6], [u + 5, h, 12 - far]], 2.9), BONE, 1);
   }
-  for (let i = 0; i < 7; i++) { // standing ribs
-    const [u, h] = [at(i), 41 - Math.abs(i - 3) * 4.4];
-    cel(g, shape([u - 3.2, y - wide + 3], [u - 9.4, y - wide - h * 0.62, u + 5.4, y - wide - h], [u - 1.6, y - wide - h * 0.62, u + 2.8, y - wide + 3]), BONE, 1.4, 0.75);
+  for (let i = 0; i < 6; i++) { // hanging ribs, broken off over the rift
+    const [u, h] = [at(i), 21 - Math.abs(i - 2.5) * 2];
+    solid(g, V, bent([[u, -2, far - 3], [u - 5, -h * 0.4, far + 8], [u - 4, -h * 0.8, far + 7], [u + 1, -h, far]], 2.7), darker(BONE, 0.12), 1);
   }
-  for (let i = 0; i < 7; i++) { // the spine, wide enough to walk on
-    const u = at(i);
-    cel(g, shape([u - 4.2, y - wide], [u, y - wide - 2.6], [u + 4.2, y - wide], [u + 3.8, y], [u + 4.4, y + wide], [u, y + wide + 2.4], [u - 4.4, y + wide], [u - 3.8, y]), i % 2 ? BONE : '#ddcfa6', 1.4, 0.65);
-    line(g, [[u - 1.4, y - 4], [u - 0.6, y + 3.4]], 0.5, darker(BONE, 0.4));
+  for (let i = 0; i < 6; i++) { // the spine, wide enough to walk on
+    const [u, w] = [at(i), (l * 2 + 2) / 10 - 0.35];
+    const plate = (h, k) => [[-w, -far * 0.8], [-w * 0.55, -far], [w * 0.55, -far], [w, -far * 0.8], [w * 0.82, 0], [w, far * 0.8], [w * 0.55, far], [-w * 0.55, far], [-w, far * 0.8], [-w * 0.82, 0]].map(([a, z]) => [u + a * k, h, z * k]);
+    solid(g, V, loft([plate(-6, 1), plate(-1.4, 1), plate(0, 0.9)]), i % 2 ? BONE : darker(BONE, 0.07), 1);
+    line(g, [[u - 1.2, -wide * 0.42], [u - 0.2, -0.4], [u - 1, wide * 0.4]].map(([a, b]) => [x + a, y + b]), 0.6, darker(BONE, 0.42));
   }
 }
 
@@ -741,44 +723,22 @@ function gate(g, q, { x, y }) {
   for (const a of ring) if (Math.sin(a) >= 0 && Math.abs(Math.cos(a)) > (Math.cos(a) > 0 ? 0.99 : 0.2)) fang(a); // open on the side of the road
 }
 
-// The Mouth itself, seen from the side: jaws wide enough for an army, an eye that burns, horns like towers. 0,0 is between its lips.
-function mouth(g, q, { x, y }) {
-  const [stone, bone] = ['#5f5769', '#cdbfa8'];
-  g.save(); q.save();
-  g.translate(x, y); q.translate(x, y);
-  shadow(g, 80, 48, 120, 22);
-  const horn = (path, ridges) => { cel(g, path, bone, 5, 1.2); for (const r of ridges) line(g, r, 1.3, darker(bone, 0.4)); };
-  horn(shape([112, -88], [150, -120, 128, -176], [112, -204, 84, -206], [104, -186, 100, -156], [98, -122, 84, -96]), [[[90, -112], [106, -112], [126, -122]], [[98, -134], [114, -136], [134, -146]], [[101, -158], [114, -162], [130, -168]]]); // the far horn
-  for (const [u, h, w] of [[176, 118, 17], [212, 92, 15], [150, 100, 13], [246, 70, 14]]) pillar(g, u, 46, w, h); // the mountain it grew out of
-  // The throat, and what runs out of it.
-  ink(g, shape([-8, -20], [40, -34, 104, -22], [126, 6, 104, 34], [40, 46, -4, 34], [-14, 8, -8, -20]), '#7e1d14', 1.2, '#1a1219');
-  for (const [k, c] of [[0.86, '#c5361a'], [0.66, '#ee5a1f'], [0.44, '#ff9a2e'], [0.22, '#ffe27a']]) ink(g, ellipse(58, 6, 54 * k, 27 * k), c, 0);
-  g.fillStyle = '#ee5a1f'; g.fill(shape([80, -8], [52, -4, 30, -7], [10, -10, -10, -7], [-30, -4, -52, -11], [-64, 2, -52, 14], [-34, 8, -14, 13], [8, 18, 32, 14], [56, 12, 80, 20]));
-  for (const p of [[[34, -7], [10, -9], [-10, -7], [-30, -6], [-50, -10]], [[34, 14], [8, 16.5], [-14, 13], [-34, 10.4], [-50, 13]]]) line(g, p, 1.6, '#ffe27a');
-  g.fillStyle = '#ffc83e'; g.fill(shape([84, 0], [50, 4, 26, -1], [4, -4, -14, 0], [-34, 4, -56, -2], [-60, 3, -54, 6], [-32, 9, -12, 7], [8, 5, 28, 9], [52, 12, 84, 10]));
-  glow(q, 40, 4, 78, '255,140,40', 0.9);
-  glow(g, 30, 2, 70, '255,130,40', 0.45);
-  const tooth = (u, v, w, h, lean = 0) => cel(g, shape([u - w, v], [u - w * 0.4 + lean * 0.4, v + h * 0.6, u + lean, v + h], [u + w * 0.8, v + h * 0.5, u + w, v]), '#efe3cb', 1.6, 0.8);
-  // The lower jaw rests on the ground.
-  for (const [u, v, h] of [[92, 34, -13], [74, 37, -17], [54, 39, -15], [34, 39, -20], [16, 37, -15]]) tooth(u, v, 5.4, h, -2);
-  cel(g, shape([-2, 30], [-6, 44, 10, 50], [54, 66, 120, 58], [176, 52, 190, 8], [130, -4], [104, 30], [60, 42, 16, 36], [6, 32, -2, 30]), stone, 5, 1.2);
-  tooth(1, 34, 6, -27, -5); // a tusk
-  for (const p of [[[30, 48], [40, 53], [38, 58]], [[72, 47], [80, 55], [96, 54]], [[118, 36], [126, 46], [142, 44]]]) line(g, p, 1.2, darker(stone, 0.7));
-  // The upper jaw and the skull.
-  for (const [u, v, h] of [[98, -18, 13], [80, -23, 17], [60, -26, 16], [40, -28, 21], [22, -28, 15]]) tooth(u, v, 5.6, h, -1);
-  cel(g, shape([-12, -24], [-20, -42, -8, -52], [4, -62, 16, -58], [30, -64, 44, -84], [62, -108, 100, -104], [156, -100, 178, -52], [196, -10, 190, 34], [150, 30, 128, 6], [112, -18, 84, -21], [40, -28, 10, -24], [0, -20, -12, -24]), stone, 7, 1.3);
-  tooth(-2, -25, 6.4, 30, -3); // the fang over the lip
-  horn(shape([92, -92], [114, -136, 74, -166], [48, -182, 22, -172], [44, -160, 52, -140], [58, -118, 56, -94], [72, -84, 92, -92]), [[[58, -108], [74, -104], [94, -112]], [[55, -126], [72, -124], [93, -136]], [[49, -142], [64, -144], [82, -156]]]); // the near horn
-  cel(g, shape([20, -60], [34, -72, 54, -78], [84, -84, 104, -70], [100, -60, 88, -62], [62, -68, 28, -50]), lighter(stone, 0.16), 2.4, 1); // the brow
-  ink(g, shape([42, -56], [62, -68, 88, -61], [84, -44, 62, -44], [48, -46, 42, -56]), '#1a1219', 1, '#1a1219');
-  ink(g, shape([47, -55.5], [64, -64, 83, -58.6], [80, -48, 63, -48], [52, -49, 47, -55.5]), '#ff8a1e', 0);
-  ink(g, ellipse(64, -55.6, 5, 6), '#ffe27a', 0); ink(g, ellipse(62.6, -55.4, 1.7, 5), '#8a2410', 0); // it looks at the fort
-  glow(q, 64, -55, 30, '255,140,40', 0.9); glow(g, 64, -55, 24, '255,130,40', 0.35);
-  ink(g, shape([-7, -43], [-3, -50, 5, -47], [4, -41, -3, -39]), '#1a1219', 0.8, '#1a1219'); // the nostril
-  cel(g, shape([128, -34], [150, -52, 160, -84], [172, -60, 166, -30], [152, -10, 134, -16]), lighter(stone, 0.1), 2, 0.9); // an ear of rock
-  for (const p of [[[26, -46], [38, -38], [34, -32]], [[96, -48], [108, -40], [104, -30], [116, -24]], [[120, -84], [128, -72], [122, -62]], [[148, 0], [158, 10], [154, 22]]]) { line(g, p, 1.6, '#8a2410'); line(g, p, 0.8, '#ff8a1e'); line(q, p, 1.2, '#ff8a1e'); } // it is burning inside
-  for (const p of [[[12, -52], [20, -46], [16, -40]], [[84, -96], [92, -90], [90, -82]], [[160, -26], [170, -20], [168, -6]]]) line(g, p, 1.2, darker(stone, 0.7));
-  g.restore(); q.restore();
+// The Mouth itself, as on the big map but turned to the fort, with what runs out of it. After the war that is a spring.
+function theMouth(g, q, { x, y }) {
+  const [K, V] = [0.86, view(38, -8, 0.62, 0, 1, { flip: true })];
+  const from = (u, z) => V.at([u, 0, z]);
+  const colors = HEALED ? ['#4fa9c6', '#5bbdd2', '#74cfe0'] : ['#ee5a1f', '#ff9a2e', '#ffc83e'];
+  small(g, x, y, K, () => {
+    [[1, 15], [0.62, 9.6], [0.3, 4.6]].forEach(([k, w], i) => { // out over its lip and on to the left
+      const [a, b] = [from(-40 * k, 44), from(40 * k, 44)].sort((p, r) => p[1] - r[1]);
+      const c = from(0, 20);
+      ink(g, shape(a, [a[0] - 22, a[1] + 1 - w * 0.2, -52, 2 - w * 0.8], [-78, 4 - w * 0.5, -78, 4], [-78, 4 + w * 0.6, -48, 4 + w * 0.8], [b[0] - 34, b[1] - 4 + w * 0.3, b[0], b[1]], c), colors[i], 0);
+    });
+    mouth(g, !HEALED, V, true);
+  });
+  if (HEALED) return;
+  q.save(); q.globalCompositeOperation = 'destination-out'; small(q, x, y, K, () => mouth(q, true, V, true)); q.restore(); // the cracks behind it do not shine through
+  small(q, x, y, K, () => { glow(q, ...V.at([0, 20, 50]), 70, '255,140,40', 0.9); for (const s of [1, -1]) glow(q, ...V.at([s * 33, 66, 50]), 26, '255,140,40', 0.8); });
 }
 // Basalt that cooled into six-sided columns, broken off at different heights. `h` is that of the tallest.
 function pillar(g, x, y, w, h, stone = '#565064') {

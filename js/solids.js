@@ -13,12 +13,14 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = (a) => { const d = Math.hypot(...a) || 1; return a.map((v) => v / d); };
 const middle = (pts) => pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length, s[2] + p[2] / pts.length], [0, 0, 0]);
 
-/** Turns a thing by `yaw` (its front to the right) and leans it by `roll`, and puts it at x, y. */
-export function view(x, y, yaw, roll = 0, k = 1) {
-  const [c, s, p, q] = [Math.cos(yaw), Math.sin(yaw), Math.cos(roll), Math.sin(roll)];
-  const turn = ([u, h, z]) => { const [a, b] = [u * p + h * q, h * p - u * q]; return [a * c + z * s, b, z * c - a * s]; };
+/** Turns a thing by `yaw` (its front to the right) and leans it by `roll`, and puts it at x, y. With `flip` its front turns to the left. `lift` raises its front from the ground, around `hinge` behind it. */
+export function view(x, y, yaw, roll = 0, k = 1, { flip = false, lift = 0, hinge = 0 } = {}) {
+  const [c, s, p, q, d, e] = [Math.cos(yaw), Math.sin(yaw), Math.cos(roll), Math.sin(roll), Math.cos(lift), Math.sin(lift)];
+  const turn = ([u, v, w]) => { const [h, z] = [v * d + w * e, w * d - v * e]; const [a, b] = [u * p + h * q, h * p - u * q]; return [(a * c + z * s) * (flip ? -1 : 1), b, z * c - a * s]; };
   const flat = ([u, h, z]) => [x + u * k, y + (z * SIN - h * COS) * k];
-  return { turn, k, at: (v) => flat(turn(v)), cast: (v) => { const [u, h, z] = turn(v); const [a, b] = flat([u, 0, z]); return [a + Math.max(0, h) * CAST[0] * k, b + Math.max(0, h) * CAST[1] * k]; }, near: (v) => turn(v)[2] };
+  const still = lift ? sub(view(0, 0, yaw, roll, 1, { flip }).turn([0, 0, hinge]), turn([0, 0, hinge])) : [0, 0, 0]; // so that the hinge stays where it is
+  const put = (v) => turn(v).map((o, i) => o + still[i]);
+  return { turn, k, at: (v) => flat(put(v)), cast: (v) => { const [u, h, z] = put(v); const [a, b] = flat([u, 0, z]); return [a + Math.max(0, h) * CAST[0] * k, b + Math.max(0, h) * CAST[1] * k]; }, near: (v) => turn(v)[2] };
 }
 
 export const poly = (pts, path = new Path2D()) => { pts.forEach((p, i) => (i ? path.lineTo(...p) : path.moveTo(...p))); path.closePath(); return path; };

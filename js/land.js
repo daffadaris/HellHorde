@@ -27,7 +27,7 @@ const GROUND = [
   { top: '#5c5058', lip: '#8a7a80', rim: '#2c2229', lean: LEANS[1] },
 ];
 const NORTH = [['#eef4f4', '#a9c0c8'], ['#4d434e', '#2f262e']]; // the ground at the ends of the world: snow, ash
-const STONE = [{ peak: '#aca094', snow: '#fdfaf0' }, { peak: '#4d424e', snow: '#6f6370' }]; // of the mountains
+export const STONE = [{ peak: '#aca094', snow: '#fdfaf0' }, { peak: '#4d424e', snow: '#6f6370' }]; // of the mountains
 
 // ---------- ground ----------
 
@@ -149,7 +149,7 @@ function hills(g, x, y, t, color) { // the ground itself in soft waves, light on
   }
 }
 /** A mountain: a summit between two shoulders. Every top has a ridge running down from it, light on its left and in the shade on its right. */
-function peak(g, x, y, w, h, c) {
+export function peak(g, x, y, w, h, c) {
   const r = (k) => hash(k, Math.round(x * 3 + y));
   const at = (u, v) => [x + u * w, y - v * h];
   const climb = (a, b, salt, n = 4) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / (n + 1); return [a[0] + (b[0] - a[0]) * t + (r(salt + i) - 0.5) * w * 0.09, a[1] + (b[1] - a[1]) * (t + (i % 2 ? 0.05 : -0.05))]; }); // rough, from one point to another

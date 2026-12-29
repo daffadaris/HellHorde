@@ -25,7 +25,7 @@ import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from 
 import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
 import { causeway } from './tide.js';
-import { skull } from './skull.js';
+import { LIFTS, skull, skullFire } from './skull.js';
 import { pool, doomed } from './lava.js';
 import { head, powerColor, powerIcon, sign } from './icons.js';
 import { batch } from './batch.js';
@@ -1024,10 +1024,16 @@ function drawSkull(dt) {
   const to = skullAt(game.wave);
   if (to === 1 && agape === 0.2) { sound('gate'); rumble(5); for (let i = 0; i < 14; i++) puff('dust', LATE_GATE.x + between(-12, 40), LATE_GATE.y + between(-4, 10), between(4, 8), 1, { vy: -6 }); }
   agape = calm.matches || to < agape ? to : Math.min(to, agape + dt * 0.9);
+  const healed = Boolean(lit(LATE_GATE));
+  const at = (n) => sprite(`skull${healed}${n}`, 64, (g) => skull(g, LIFTS[n], healed));
+  const n = healed ? 0 : LIFTS.findLastIndex((l) => l <= agape + 0.001);
+  const open = LIFTS[n];
+  put(at(n), LATE_GATE.x, LATE_GATE.y);
+  if (n === 1) { const next = LIFTS.findIndex((_, i) => i && !sprites.has(`skullfalse${i}`)); if (next > 0) at(next); } // painted ahead, one a frame, before it opens
+  if (!open) return;
   ctx.save();
   ctx.translate(LATE_GATE.x, LATE_GATE.y);
-  ctx.scale(0.9, 0.9);
-  skull(ctx, lit(LATE_GATE) ? 0 : agape, calm.matches ? 0 : clock);
+  skullFire(ctx, open, calm.matches ? 0 : clock);
   ctx.restore();
 }
 
@@ -1037,7 +1043,7 @@ function drawLights() {
     const [dx, dy] = [Math.cos(l.aim), Math.sin(l.aim)];
     const [x, y] = [l.x + dx * l.r, l.y + dy * l.r];
     ctx.fillStyle = `rgba(255,236,140,${0.55 * (1 - l.t / l.life)})`;
-    ctx.fill(shape([l.x, l.y - 29], [x + dy * glare, y - dx * glare], [x + dx * 8, y + dy * 8, x - dy * glare, y + dx * glare]));
+    ctx.fill(shape([l.x, l.y - 23], [x + dy * glare, y - dx * glare], [x + dx * 8, y + dy * 8, x - dy * glare, y + dx * glare]));
   }
 }
 

@@ -55,32 +55,17 @@ const SET = (() => {
   return { bow, step: run.at(-1) / n, teeth: Array.from({ length: n }, (_, k) => { const i = Math.max(1, run.findIndex((l) => l >= ((k + 0.5) / n) * run.at(-1))); const [p, q] = [bow[i - 1], bow[Math.min(80, i + 1)]]; return [...bow[i], Math.atan2(q[1] - p[1], q[0] - p[0])]; }) };
 })();
 
-export function giant(g, burnt) {
-  const bone = burnt ? '#c3af99' : '#ead9ac';
-  const horn = burnt ? '#937a6b' : '#c4a470';
-  const [wall, dark] = burnt ? ['#8c2a18', '#2c0d13'] : ['#8d7657', '#2b1d1c'];
-  const [soil, soilLit, soilDark] = burnt ? ['#6d5a52', '#947d6f', '#453637'] : ['#dcb46a', '#f6deA0', '#ab7f42'];
-  const stones = burnt ? '#665a6a' : '#bba488';
-  const H = view(26, 1, 0.55, -0.07); // the head looks over its shoulder, to the right
-  const B = view(-30, 3, 1.12); // the chest lies behind it
-
-  // What it is made of. The ribs stand open to the sky, a far and a near row.
-  const ribs = [[22, 27, 62], [2, 28, 66], [-18, 26, 56], [-37, 21, 42]].map(([z, w, h]) => [1, -1].map((s) => tube(curve([s * w * 0.72, -8, z], [s * w * 1.5, h * 0.5, z - 2], [s * w * 1.1, h * 1.12, z + 3], [s * 4, h, z + 7]), (t) => 5.2 * (t < 0.4 ? 0.85 + t * 0.4 : 1.01 * (1 - ((t - 0.4) / 0.6) ** 2.4)) + 0.3, 12)));
-  const spine = [30, 17, 4, -9, -22, -35, -48, -60].map((z, i) => { const r = 7.4 - i * 0.42; return [loft([[0, 1], [6, 1.05], [9, 0.6]].map(([h, w]) => Array.from({ length: 10 }, (_, j) => { const a = (j / 10) * 6.283; return [Math.cos(a) * r * w * 1.1, h * r * 0.13, z + Math.sin(a) * r * w * 0.72]; }))), tube([[0, 5, z], [0, 11, z - 3], [0, 16 - i * 0.7, z - 7]], (t) => 3.4 - t * 2.6, 8)]; });
-  const skull = loft(Array.from({ length: 34 }, (_, i) => -4 + 94 * Math.sin((i / 33) * 1.571)).map((h) => SKULL.ring(h, 40)), true);
-  const [far, near] = [RAM(1), RAM(-1)];
-  const hand = [[-13, -4, 24, 0.75], [-4, 3, 33, 1], [6, 5, 31, 0.95], [15, 1, 22, 0.8]].map(([x, z, h, k]) => { const F = view(92, 11, 0.35, 0, k); return [F, tube([[x, -4, z], [x * 1.25, h * 0.3, z - 1], [x * 1.4, h * 0.56, z]], () => 3.7, 10), tube([[x * 1.4, h * 0.56, z], [x * 1.36, h * 0.9, z + 5], [x * 1.2, h * 1.02, z + 13], [x * 1.1, h * 0.84, z + 19]], (t) => 3.6 - t * 3, 10)]; });
-
-  // The bed it lies in: a hollow with its far rim, and the shadows on it.
-  fill(g, shape([-108, 2], [-96, -18, -62, -19], [-20, -30, 26, -24], [80, -26, 100, -8], [114, 5, 98, 18], [60, 34, 10, 31], [-50, 30, -88, 20], [-112, 14, -108, 2]), soilDark);
-  line(g, bend([-100, -4], [-70, -24], [30, -36], [96, -9], 20), 3, soilLit);
-  if (burnt) glow(g, -40, 0, 46, '255,90,25', 0.5);
-  shade(g, [[H, skull], [H, near], [H, far], ...ribs.flat().map((r) => [B, r]), ...hand.flatMap(([F, a, b]) => [[F, a], [F, b]])]);
-
-  for (const [f] of [...ribs].reverse()) solid(g, B, f, darker(bone, 0.2), 1.4);
-  for (const [b, spike] of [...spine].reverse()) { solid(g, B, b, bone, 1.2); solid(g, B, spike, bone, 1.1); }
-  for (const [, n] of [...ribs].reverse()) solid(g, B, n, bone, 1.7);
-
+export const bones = (burnt) => ({ bone: burnt ? '#c3af99' : '#ead9ac', horn: burnt ? '#937a6b' : '#c4a470' });
+let made; // the forms of the head, once
+const headForms = () => (made ??= [
+  loft(Array.from({ length: 34 }, (_, i) => -4 + 94 * Math.sin((i / 33) * 1.571)).map((h) => SKULL.ring(h, 40)), true),
+  RAM(-1), RAM(1),
+]);
+/** The head of the giant through the view `H`, without its shadow. `fire`, 0 to 1, burns in its eyes. */
+export function cranium(g, H, { burnt = false, fire = +burnt } = {}) {
+  const [skull, near, far] = headForms();
+  const { bone, horn } = bones(burnt);
+  const [wall, dark] = fire ? ['#8c2a18', '#2c0d13'] : ['#8d7657', '#2b1d1c'];
   solid(g, H, far, darker(horn, 0.12));
   rings(g, H, far, [0.14, 0.26, 0.38, 0.5, 0.62], darker(horn, 0.6));
   solid(g, H, skull, bone, 2);
@@ -91,9 +76,9 @@ export function giant(g, burnt) {
   // Eyes: deep, with walls inside, under a brow that runs out thin.
   for (const s of [1, -1]) {
     const eye = [[5, 38], [5, 47], [11, 55], [22, 57], [31, 53], [33, 43], [25, 34], [13, 32.5]].map(([x, h]) => [x * s, h]);
-    hollow(g, H, on(SKULL, eye), 12, wall, dark, burnt && (() => {
+    hollow(g, H, on(SKULL, eye), 12, wall, dark, fire > 0 && (() => {
       const [x, y] = H.at(SKULL.face(s * 18.5, 44, -6));
-      for (const [r, c] of [[10, '#d8401a'], [7, '#ff9422'], [3.8, '#ffe27a']]) fill(g, ellipse(x, y, r, r * 0.84), c);
+      for (const [r, c] of [[10, '#d8401a'], [7, '#ff9422'], [3.8, '#ffe27a']]) fill(g, ellipse(x, y, r * fire, r * 0.84 * fire), c);
     }), 1.5);
     solid(g, H, tube(curve([1, 47], [10, 61], [28, 67], [41, 50], 12).map(([x, h]) => SKULL.face(s * Math.min(x, 36.5), h, 0.4)), (t) => 0.8 + Math.sin(Math.min(1, t * 1.02) * 3.1) * 4.6, 12), bone, 1.2);
   }
@@ -118,9 +103,56 @@ export function giant(g, burnt) {
   solid(g, H, near, horn, 2);
   rings(g, H, near, [0.12, 0.22, 0.32, 0.42, 0.52, 0.62, 0.72], darker(horn, 0.6));
   solid(g, H, tube(curve([-28, 75, -3], [-32, 75, -4], [-36, 74, -6], [-41, 72.5, -8], 10), (t) => 1 + 12.4 * Math.sqrt(1 - (1 - Math.min(1, t * 1.15)) ** 2), 16), bone, 1.6); // the bone it grows from
-  if (burnt) for (const s of [1, -1]) glow(g, ...H.at(SKULL.face(s * 18, 42)), 24, '255,130,35', 0.45);
+  if (fire) for (const s of [1, -1]) glow(g, ...H.at(SKULL.face(s * 18, 42)), 24, '255,130,35', 0.45 * fire);
+}
+/** What it throws on the ground, for `shade`. */
+export const headShadow = (H) => headForms().map((f) => [H, f]);
+/** Moss and ivy over the head. */
+export function overgrown(g, H) {
+  const top = (x, h, q, out = 0) => [...H.at(SKULL.face(x, h, out)), q];
+  moss(g, [top(-23, 80, 7), top(-13, 85, 9), top(1, 88, 11), top(16, 85, 9.5), top(26, 78, 7)], [[...H.at(SKULL.face(-24, 78)), 20], [...H.at(SKULL.face(26, 76)), 18], [...H.at(SKULL.face(-8, 84)), 11]]);
+  const [hx, hy] = H.at([-50, 82, -22]);
+  moss(g, [[hx - 5, hy + 4, 6], [hx + 5, hy, 7.5]], [[hx - 6, hy + 6, 16]]);
+}
 
-  for (const [F, a, b] of hand) { solid(g, F, a, bone, 1.4); solid(g, F, b, bone, 1.4); }
+/** One bone of the back, `r` big: the body and its spike. */
+export const vertebra = (r, z = 0, i = 0) => [
+  loft([[0, 1], [6, 1.05], [9, 0.6]].map(([h, w]) => Array.from({ length: 10 }, (_, j) => { const a = (j / 10) * 6.283; return [Math.cos(a) * r * w * 1.1, h * r * 0.13, z + Math.sin(a) * r * w * 0.72]; }))),
+  tube([[0, 5, z], [0, 11, z - 3], [0, 16 - i * 0.7, z - 7]], (t) => 3.4 - t * 2.6, 8),
+];
+/** The fingers of its hand, which reach out of the ground at x, y. */
+export const fingers = (x, y) => [[-13, -4, 24, 0.75], [-4, 3, 33, 1], [6, 5, 31, 0.95], [15, 1, 22, 0.8]].map(([u, z, h, k]) => [
+  view(x, y, 0.35, 0, k),
+  tube([[u, -4, z], [u * 1.25, h * 0.3, z - 1], [u * 1.4, h * 0.56, z]], () => 3.7, 10),
+  tube([[u * 1.4, h * 0.56, z], [u * 1.36, h * 0.9, z + 5], [u * 1.2, h * 1.02, z + 13], [u * 1.1, h * 0.84, z + 19]], (t) => 3.6 - t * 3, 10),
+]);
+export const claw = (g, hand, bone) => { for (const [F, ...parts] of hand) for (const part of parts) solid(g, F, part, bone, 1.4); };
+
+export function giant(g, burnt) {
+  const { bone } = bones(burnt);
+  const [soil, soilLit, soilDark] = burnt ? ['#6d5a52', '#947d6f', '#453637'] : ['#dcb46a', '#f6deA0', '#ab7f42'];
+  const stones = burnt ? '#665a6a' : '#bba488';
+  const H = view(26, 1, 0.55, -0.07); // the head looks over its shoulder, to the right
+  const B = view(-30, 3, 1.12); // the chest lies behind it
+
+  // What it is made of. The ribs stand open to the sky, a far and a near row.
+  const ribs = [[22, 27, 62], [2, 28, 66], [-18, 26, 56], [-37, 21, 42]].map(([z, w, h]) => [1, -1].map((s) => tube(curve([s * w * 0.72, -8, z], [s * w * 1.5, h * 0.5, z - 2], [s * w * 1.1, h * 1.12, z + 3], [s * 4, h, z + 7]), (t) => 5.2 * (t < 0.4 ? 0.85 + t * 0.4 : 1.01 * (1 - ((t - 0.4) / 0.6) ** 2.4)) + 0.3, 12)));
+  const spine = [30, 17, 4, -9, -22, -35, -48, -60].map((z, i) => vertebra(7.4 - i * 0.42, z, i));
+  const hand = fingers(92, 11);
+
+  // The bed it lies in: a hollow with its far rim, and the shadows on it.
+  fill(g, shape([-108, 2], [-96, -18, -62, -19], [-20, -30, 26, -24], [80, -26, 100, -8], [114, 5, 98, 18], [60, 34, 10, 31], [-50, 30, -88, 20], [-112, 14, -108, 2]), soilDark);
+  line(g, bend([-100, -4], [-70, -24], [30, -36], [96, -9], 20), 3, soilLit);
+  if (burnt) glow(g, -40, 0, 46, '255,90,25', 0.5);
+  shade(g, [...headShadow(H), ...ribs.flat().map((r) => [B, r]), ...hand.flatMap(([F, a, b]) => [[F, a], [F, b]])]);
+
+  for (const [f] of [...ribs].reverse()) solid(g, B, f, darker(bone, 0.2), 1.4);
+  for (const part of [...spine].reverse()) part.forEach((form, i) => solid(g, B, form, bone, 1.2 - i * 0.1));
+  for (const [, n] of [...ribs].reverse()) solid(g, B, n, bone, 1.7);
+
+  cranium(g, H, { burnt });
+
+  claw(g, hand, bone);
 
   // The ground it sank into, over the feet of the bones.
   const drift = (pts, lit) => { ink(g, shape(...pts), soil, 1.1, darker(soil, 0.55)); line(g, lit, 2.2, soilLit); };
@@ -130,11 +162,7 @@ export function giant(g, burnt) {
   const S = view(0, 0, 0);
   for (const [x, y, r] of [[-104, 16, 5], [-14, 26, 7], [-3, 29, 4.4], [79, 24, 6]]) solid(g, view(x, y, 0), rock(0, 0, r, r * 1.3, 7, 0, false), stones, 1.2);
   if (burnt) return;
-  // Life took it back.
-  const top = (x, h, q, out = 0) => [...H.at(SKULL.face(x, h, out)), q];
-  moss(g, [top(-23, 80, 7), top(-13, 85, 9), top(1, 88, 11), top(16, 85, 9.5), top(26, 78, 7)], [[...H.at(SKULL.face(-24, 78)), 20], [...H.at(SKULL.face(26, 76)), 18], [...H.at(SKULL.face(-8, 84)), 11]]);
-  const [hx, hy] = H.at([-50, 82, -22]);
-  moss(g, [[hx - 5, hy + 4, 6], [hx + 5, hy, 7.5]], [[hx - 6, hy + 6, 16]]);
+  overgrown(g, H); // life took it back
   plants(g, [[72, 26, 2.3], [-24, 24, 2], [-88, 21, 1.6]]);
   for (const [x, y] of [[-66, 25], [26, 32], [94, 25]]) tuft(g, x, y);
 }
@@ -148,92 +176,96 @@ const M = view(-14, 1, 0.36); // so that the river still leaves at 0,24
 /** Where js/life.js lets its eyes glow. */
 export const EYES = [1, -1].map((s) => M.at(DEMON.face(s * 32, 66)));
 
-export function mouth(g, burnt) {
+/** The battlefield (art/map.js) sees it through another view `V`, and `clear` leaves out the rocks on the side of its roads. */
+export function mouth(g, burnt, V = M, clear = false) {
   const stone = burnt ? '#5c5164' : '#918d96';
   const skin = burnt ? '#8d7d86' : '#b1abab';
   const horn = burnt ? '#c0ab94' : '#e8dab8';
   const [wall, deep] = burnt ? ['#8a2416', '#2c0a12'] : ['#5b5560', '#1d1822'];
 
-  const peaks = [[4, -58, 40, 168, -6], [-46, -52, 38, 128, -8], [52, -54, 40, 140, 10], [-86, -22, 30, 92, -6], [90, -24, 32, 104, 6], [-108, 4, 22, 58, -4], [112, 2, 22, 66, 5], [-84, 16, 20, 44, -2], [94, 22, 16, 36, 3]].map(([x, z, r, h, lean]) => rock(x, z, r, h, 7, lean));
+  const peaks = (list) => list.filter(([x]) => !clear || x < 40).map(([x, z, r, h, lean]) => rock(x, z, r, h, 7, lean));
+  const behind = peaks([[4, -58, 40, 168, -6], [-46, -52, 38, 128, -8], [52, -54, 40, 140, 10], [-86, -22, 30, 92, -6], [90, -24, 32, 104, 6]]);
+  const before = peaks([[-108, 4, 22, 58, -4], [112, 2, 22, 66, 5], [-84, 16, 20, 44, -2], [94, 22, 16, 36, 3]]);
   const skull = loft([-3, 22, 44, 56, 66, 80, 91, 102, 112, 119].map((h) => DEMON.ring(h, 14, 0.13)));
   const arc = (s) => curve([s * 48, 94, -8], [s * 96, 82, 0], [s * 138, 118, 8], [s * 98, 178, 14], 24);
   const whole = tube(arc(1), (t) => 17 * (1 - t) ** 0.8 + 0.8, 14);
   const broken = tube(arc(-1).slice(0, 16), (t) => 17 * (1 - t * 0.64) ** 0.8, 14); // the left one lost its tip
 
-  fill(g, ellipse(6, 8, 138, 44), 'rgba(20,8,18,.3)');
+  fill(g, clear ? ellipse(62, 12, 84, 36) : ellipse(6, 8, 138, 44), 'rgba(20,8,18,.3)');
   if (burnt) glow(g, 0, -60, 130, '255,80,25', 0.3);
-  shade(g, [[M, skull], [M, whole], [M, broken], ...peaks.map((p) => [M, p])]);
-  const nearer = (p, q) => M.near(p.rings[0][0]) - M.near(q.rings[0][0]);
-  for (const p of peaks.slice(0, 5).sort(nearer)) solid(g, M, p, darker(stone, 0.1), 1.7);
-  if (burnt) for (const pts of [[[60, 104, -34], [55, 86, -28], [62, 70, -24]], [[-90, 70, -8], [-84, 52, -2], [-92, 36, 4], [-86, 18, 6]], [[94, 74, -6], [100, 54, -2], [92, 38, 4], [98, 20, 6]]]) crack(g, pts.map(M.at), 4, true);
+  shade(g, [[V, skull], [V, whole], [V, broken], ...[...behind, ...before].map((p) => [V, p])]);
+  const nearer = (p, q) => V.near(p.rings[0][0]) - V.near(q.rings[0][0]);
+  for (const p of behind.sort(nearer)) solid(g, V, p, darker(stone, 0.1), 1.7);
+  if (burnt) for (const pts of [[[60, 104, -34], [55, 86, -28], [62, 70, -24]], [[-90, 70, -8], [-84, 52, -2], [-92, 36, 4], [-86, 18, 6]], [[94, 74, -6], [100, 54, -2], [92, 38, 4], [98, 20, 6]]]) crack(g, pts.map(V.at), 4, true);
 
-  solid(g, M, whole, horn, 2);
-  rings(g, M, whole, [0.26, 0.36, 0.46, 0.56, 0.66], darker(horn, 0.6), 1.4);
-  solid(g, M, broken, horn, 2);
-  rings(g, M, broken, [0.4, 0.55, 0.7, 0.85], darker(horn, 0.6), 1.4);
-  const end = broken.rings.at(-1).map(M.at);
+  solid(g, V, whole, horn, 2);
+  rings(g, V, whole, [0.26, 0.36, 0.46, 0.56, 0.66], darker(horn, 0.6), 1.4);
+  solid(g, V, broken, horn, 2);
+  rings(g, V, broken, [0.4, 0.55, 0.7, 0.85], darker(horn, 0.6), 1.4);
+  const end = broken.rings.at(-1).map(V.at);
   const [cx, cy] = end.reduce(([a, b], [x, y]) => [a + x / end.length, b + y / end.length], [0, 0]);
   ink(g, poly(end.flatMap(([x, y], i) => { const k = [1.05, 0.72, 1.3, 0.8][i % 4]; return [[cx + (x - cx) * k, cy + (y - cy) * k - (i % 4 === 2 ? 5 : 0)]]; })), darker(horn, 0.34), 1.5, LINE); // hollow inside
 
-  solid(g, M, skull, skin, 2.4);
+  solid(g, V, skull, skin, 2.4);
 
   // The maw: a cave, and the fire (or the spring) that comes out of it.
   const maw = [[-46, -2], [-49, 22], [-40, 39], [-22, 46], [0, 43], [22, 46], [40, 39], [49, 22], [46, -2]];
-  const floor = (pts, h) => poly(pts.map(([x, z]) => M.at([x, h, z])));
+  const floor = (pts, h) => poly(pts.map(([x, z]) => V.at([x, h, z])));
   const pool = (w, c) => fill(g, floor([[-w * 1.5, -6], [w * 1.5, -6], [w * 1.25, 34], [w, 50], [w, 70], [-w, 70], [-w, 50], [-w * 1.25, 34]], 0), c);
-  hollow(g, M, on(DEMON, maw), 34, wall, deep, () => {
+  hollow(g, V, on(DEMON, maw), 34, wall, deep, () => {
     if (burnt) {
-      const back = (pts, z, c) => fill(g, poly(pts.map(([x, h]) => M.at([x, h, z]))), c); // flames at the back
+      const back = (pts, z, c) => fill(g, poly(pts.map(([x, h]) => V.at([x, h, z]))), c); // flames at the back
       back([[-50, 0], [-40, 26], [-28, 16], [-16, 36], [-4, 22], [10, 38], [20, 20], [34, 30], [50, 0]], 4, '#a42a18');
       back([[-40, 0], [-30, 14], [-20, 9], [-8, 24], [4, 13], [14, 24], [24, 10], [40, 0]], 12, '#e8551c');
       pool(32, '#e8551c'); pool(22, '#ff9c2c'); pool(12, '#ffe27a');
     } else {
-      fill(g, poly([[-13, 46], [13, 46], [16, 0], [-16, 0]].map(([x, h]) => M.at([x, h, 8]))), '#3c9cc0');
-      fill(g, poly([[-8, 44], [9, 44], [11, 0], [-11, 0]].map(([x, h]) => M.at([x, h, 9]))), '#74cfe0');
-      for (const x of [-5, 1, 7]) line(g, [[x, 40, 10], [x * 1.2, 5, 10]].map(M.at), 2, '#e4fbfb');
+      fill(g, poly([[-13, 46], [13, 46], [16, 0], [-16, 0]].map(([x, h]) => V.at([x, h, 8]))), '#3c9cc0');
+      fill(g, poly([[-8, 44], [9, 44], [11, 0], [-11, 0]].map(([x, h]) => V.at([x, h, 9]))), '#74cfe0');
+      for (const x of [-5, 1, 7]) line(g, [[x, 40, 10], [x * 1.2, 5, 10]].map(V.at), 2, '#e4fbfb');
       pool(24, '#3c9cc0'); pool(15, '#74cfe0');
-      for (const [x, r] of [[-15, 6], [-5, 8], [6, 8], [16, 6]]) fill(g, ellipse(...M.at([x, 2, 14]), r, r * 0.55), '#f2fdfd');
+      for (const [x, r] of [[-15, 6], [-5, 8], [6, 8], [16, 6]]) fill(g, ellipse(...V.at([x, 2, 14]), r, r * 0.55), '#f2fdfd');
     }
   }, 1.8);
 
   // Eyes and nose, cut deep; the brow hangs over them like a cliff.
   for (const s of [1, -1]) {
-    hollow(g, M, on(DEMON, [[12, 60], [15, 69], [32, 78], [52, 78], [55, 68], [44, 58], [25, 54]].map(([x, h]) => [x * s, h])), 12, wall, deep, burnt && (() => {
-      const slit = (k, c) => fill(g, poly([[17, 61], [26, 69], [48, 74], [47, 66], [38, 59], [26, 57]].map(([x, h]) => M.at(DEMON.face(s * (33 + (x - 33) * k), 65 + (h - 65) * k, -5)))), c);
+    hollow(g, V, on(DEMON, [[12, 60], [15, 69], [32, 78], [52, 78], [55, 68], [44, 58], [25, 54]].map(([x, h]) => [x * s, h])), 12, wall, deep, burnt && (() => {
+      const slit = (k, c) => fill(g, poly([[17, 61], [26, 69], [48, 74], [47, 66], [38, 59], [26, 57]].map(([x, h]) => V.at(DEMON.face(s * (33 + (x - 33) * k), 65 + (h - 65) * k, -5)))), c);
       slit(1.05, '#ee5a1f'); slit(0.68, '#ffc83e'); slit(0.34, '#fff3b8');
     }), 1.5);
-    solid(g, M, tube([[1, 58], [9, 69], [28, 82], [50, 88], [64, 82], [70, 68]].map(([x, h]) => DEMON.face(s * Math.min(66, x), h, 1.5)), (t) => 1.6 + Math.sin(t * 3.1) * 7, 7, false), lighter(skin, 0.08), 1.6);
-    hollow(g, M, on(DEMON, [[2.4, 53], [4.6, 63], [12.5, 56], [9.5, 51.6]].map(([x, h]) => [x * s, h])), 6, wall, deep, null, 1.2);
+    solid(g, V, tube([[1, 58], [9, 69], [28, 82], [50, 88], [64, 82], [70, 68]].map(([x, h]) => DEMON.face(s * Math.min(66, x), h, 1.5)), (t) => 1.6 + Math.sin(t * 3.1) * 7, 7, false), lighter(skin, 0.08), 1.6);
+    hollow(g, V, on(DEMON, [[2.4, 53], [4.6, 63], [12.5, 56], [9.5, 51.6]].map(([x, h]) => [x * s, h])), 6, wall, deep, null, 1.2);
   }
   // Teeth, the far side first.
   const ivory = burnt ? '#eadbb9' : '#fbf3dc';
   const point = (t) => (1 - t ** 1.7) * (1 - t * 0.12) + 0.03; // full at the root, sharp at the end
-  const fang = ([x, h], long, r, lean) => { const [u, , z] = DEMON.face(x, h, 0); solid(g, M, tube(curve([u, h + 0.5, z - 1], [u - lean * 0.6, h - long * 0.3, z + 5], [u - lean * 0.4, h - long * 0.7, z + 5], [u + lean, h - long, z - 1], 10), (t) => r * point(t), 12), ivory, 1.4); };
+  const fang = ([x, h], long, r, lean) => { const [u, , z] = DEMON.face(x, h, 0); solid(g, V, tube(curve([u, h + 0.5, z - 1], [u - lean * 0.6, h - long * 0.3, z + 5], [u - lean * 0.4, h - long * 0.7, z + 5], [u + lean, h - long, z - 1], 10), (t) => r * point(t), 12), ivory, 1.4); };
   const upper = [[34, 41, 37, 9.4], [20.5, 45.5, 20, 6.8], [8.5, 44, 14, 5.6], [-2, 43.5, 11, 5], [-13, 44.5, 16, 6], [-25, 45.5, 11, 5.4], [-37.5, 40, 38, 9.8]];
   for (const [x, h, long, r] of upper) fang([x, h], long, r, -Math.sign(x) * 1.6);
   // The lip of rock their roots sit in.
   const lip = [[51, 26], [44, 39], [24, 47.5], [0, 45], [-24, 47.5], [-44, 39], [-51, 26]].flatMap(([x, h], i, all) => (i ? [[(x + all[i - 1][0]) / 2, (h + all[i - 1][1]) / 2], [x, h]] : [[x, h]])).map(([x, h]) => DEMON.face(x, h, 1.5));
-  solid(g, M, tube(lip, (t) => 2.6 + Math.sin(t * 3.1416) * 1.4 + (hash(t * 50, 3) - 0.5) * 1.2, 7, false), lighter(skin, 0.06), 1.5);
+  solid(g, V, tube(lip, (t) => 2.6 + Math.sin(t * 3.1416) * 1.4 + (hash(t * 50, 3) - 0.5) * 1.2, 7, false), lighter(skin, 0.06), 1.5);
   // The lower jaw lies in the ground, open in the middle where the river leaves. Its tusks stand behind its rim.
   for (const s of [1, -1]) {
     for (const [x, z, r, h, long] of [[62, 38, 16, 16, 20], [46, 50, 14, 11, 12], [30, 58, 10, 8, 0]]) {
+      if (clear && s * x > 60) continue;
       const w = r * 0.46;
-      if (long) solid(g, M, tube(curve([s * (x - 5), 0, z - 5], [s * (x - 1), h * 0.6 + long * 0.4, z], [s * (x - 2), h * 0.6 + long * 0.7, z], [s * (x - 5), h * 0.6 + long, z - 3], 10), (t) => w * point(t), 12), ivory, 1.4);
-      solid(g, M, rock(s * x, z + 5, r, h, 8, 0, false), skin, 1.7);
+      if (long) solid(g, V, tube(curve([s * (x - 5), 0, z - 5], [s * (x - 1), h * 0.6 + long * 0.4, z], [s * (x - 2), h * 0.6 + long * 0.7, z], [s * (x - 5), h * 0.6 + long, z - 3], 10), (t) => w * point(t), 12), ivory, 1.4);
+      solid(g, V, rock(s * x, z + 5, r, h, 8, 0, false), skin, 1.7);
     }
   }
-  for (const p of peaks.slice(5).sort(nearer)) solid(g, M, p, stone, 1.7);
-  for (const [x, y, r] of [[-104, 26, 9], [-78, 38, 6], [70, 44, 6.5], [112, 30, 8]]) solid(g, view(x, y, 0), rock(0, 0, r, r * 1.2, 7, 0, false), stone, 1.4);
-  const mark = (pts, w, hot) => crack(g, pts.map(([x, h]) => M.at(DEMON.face(x, h, 1))), w, hot);
+  for (const p of before.sort(nearer)) solid(g, V, p, stone, 1.7);
+  for (const [x, y, r] of [[-104, 26, 9], [-78, 38, 6], [70, 44, 6.5], [112, 30, 8]]) if (!clear || x > 0) solid(g, view(x, y, 0), rock(0, 0, r, r * 1.2, 7, 0, false), stone, 1.4);
+  const mark = (pts, w, hot) => crack(g, pts.map(([x, h]) => V.at(DEMON.face(x, h, 1))), w, hot);
   mark([[2, 114], [-4, 106], [4, 98], [-2, 91], [2, 82]], 4.6, burnt);
   mark([[-36, 104], [-28, 100], [-30, 94]], 2.8, false);
   mark([[56, 54], [51, 46], [56, 36], [52, 26]], 3.4, burnt);
   mark([[-56, 52], [-51, 44], [-56, 34], [-52, 24]], 3.4, burnt);
 
   if (burnt) { glow(g, 2, 8, 70, '255,130,35', 0.34); return; }
-  const top = (x, h, q) => [...M.at(DEMON.face(x, h, 1)), q];
-  moss(g, [top(-56, 95, 8), top(-46, 100, 11), top(-31, 107, 12), top(-16, 112, 9)], [[...M.at(DEMON.face(-56, 92)), 30], [...M.at(DEMON.face(-40, 99)), 14], [...M.at(DEMON.face(-22, 108)), 16]]);
-  moss(g, [top(20, 109, 9), top(34, 104, 11), top(47, 97, 9)], [[...M.at(DEMON.face(46, 96)), 14], [...M.at(DEMON.face(26, 106)), 15]]);
-  moss(g, [top(68, 57, 8), top(-68, 57, 8)], [[...M.at(DEMON.face(68, 54)), 28], [...M.at(DEMON.face(-68, 54)), 24]]);
-  plants(g, [[-82, 36, 2.6], [92, 40, 2.8], [-112, 28, 2], [58, 46, 1.8]]);
+  const top = (x, h, q) => [...V.at(DEMON.face(x, h, 1)), q];
+  moss(g, [top(-56, 95, 8), top(-46, 100, 11), top(-31, 107, 12), top(-16, 112, 9)], [[...V.at(DEMON.face(-56, 92)), 30], [...V.at(DEMON.face(-40, 99)), 14], [...V.at(DEMON.face(-22, 108)), 16]]);
+  moss(g, [top(20, 109, 9), top(34, 104, 11), top(47, 97, 9)], [[...V.at(DEMON.face(46, 96)), 14], [...V.at(DEMON.face(26, 106)), 15]]);
+  moss(g, [top(68, 57, 8), top(-68, 57, 8)], [[...V.at(DEMON.face(68, 54)), 28], [...V.at(DEMON.face(-68, 54)), 24]]);
+  plants(g, [[-82, 36, 2.6], [92, 40, 2.8], [-112, 28, 2], [58, 46, 1.8]].filter(([x]) => !clear || x > 0));
 }

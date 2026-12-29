@@ -154,14 +154,16 @@ export function reef(spine, k = 1, side = 1, gaps = [0.36, 0.71]) {
 // ---------- the lighthouse ----------
 
 const LAMP = 41; // how high its light is
-/** On a rock of its own. About 44 wide and 54 high over x, y. */
-export function lighthouse(g, x, y, k = 1) {
+/** On a rock of its own. About 44 wide and 54 high over x, y. `dry` stands on land, `ruin` lost its top and its keeper. */
+export function lighthouse(g, x, y, k = 1, { dry = false, ruin = false } = {}) {
   g.save();
   g.translate(x, y);
   g.scale(k, k);
   const V = view(0, 0, 0.3);
-  g.fillStyle = 'rgba(214,244,245,.5)'; g.fill(blob(1, 2, 28, 13.4, 13, 0.16, 3));
-  g.fillStyle = '#e8fafa'; g.fill(blob(1, 1.6, 24.4, 11.2, 13, 0.16, 3));
+  if (dry) { g.fillStyle = 'rgba(28,12,20,.3)'; g.fill(ellipse(5, 3, 26, 11)); } else {
+    g.fillStyle = 'rgba(214,244,245,.5)'; g.fill(blob(1, 2, 28, 13.4, 13, 0.16, 3));
+    g.fillStyle = '#e8fafa'; g.fill(blob(1, 1.6, 24.4, 11.2, 13, 0.16, 3));
+  }
   const stone = (u, z, r, h, color, seed) => { const W = view(...V.at([u, 0, z]), seed); solid(g, W, loft([ring(-1, r, r * 0.9, 7, 0.24, seed), ring(h * 0.6, r * 0.94, r * 0.84, 7, 0.24, seed, 0.4), ring(h, r * 0.6, r * 0.54, 7, 0.3, seed)]), color, 1.1); };
   stone(-15, -7, 5.4, 6, '#8d8279', 2);
   solid(g, V, loft([ring(-1, 20.6, 17, 11, 0.16, 5), ring(4, 19.4, 16, 11, 0.16, 5, 0.3), ring(6.4, 16.6, 13.6, 11, 0.16, 5, 0.2)]), '#988c80', 1.5);
@@ -169,16 +171,31 @@ export function lighthouse(g, x, y, k = 1) {
   ink(g, poly(lawn), '#86b936', 0.9, '#3c6a14');
   // The keeper's house.
   const box = (u0, u1, z0, z1, h0, h1, color) => solid(g, V, loft([h0, h1].map((h) => [[u0, h, z0], [u0, h, z1], [u1, h, z1], [u1, h, z0]])), color, 1);
-  box(4, 13, -4, 4, 6.4, 13, '#f3e8cf');
-  solid(g, V, loft([[[3, 12.6, -5], [3, 12.6, 5], [3, 18, 0]], [[14, 12.6, -5], [14, 12.6, 5], [14, 18, 0]]]), '#3f78b8', 1);
-  ink(g, poly([[6.6, 11.6, 4], [6.6, 8.8, 4], [9.2, 8.8, 4], [9.2, 11.6, 4]].map(V.at)), '#ffd35a', 0.8, LINE);
+  if (!ruin) {
+    box(4, 13, -4, 4, 6.4, 13, '#f3e8cf');
+    solid(g, V, loft([[[3, 12.6, -5], [3, 12.6, 5], [3, 18, 0]], [[14, 12.6, -5], [14, 12.6, 5], [14, 18, 0]]]), '#3f78b8', 1);
+    ink(g, poly([[6.6, 11.6, 4], [6.6, 8.8, 4], [9.2, 8.8, 4], [9.2, 11.6, 4]].map(V.at)), '#ffd35a', 0.8, LINE);
+  }
   // The tower, in bands.
   const T = view(...V.at([-4.6, 6.4, 0]), 0.3);
   g.fillStyle = 'rgba(38,60,14,.4)'; g.fill(ellipse(-1, -3.4, 9.6, 3.4));
   const wide = (h) => 6.6 - (h / 30) * 2.4;
-  solid(g, T, loft([ring(0, wide(0), wide(0), 22), ring(30, wide(30), wide(30), 22)], true), '#fbf1da', 1.5);
-  for (let i = 0; i < 6; i++) solid(g, T, loft([ring(i * 5, wide(i * 5), wide(i * 5), 22), ring(i * 5 + 5, wide(i * 5 + 5), wide(i * 5 + 5), 22)], true), i % 2 ? '#fbf1da' : '#e04a34', 0.55);
+  const [lime, red] = ruin ? ['#d3c8b4', '#b5604f'] : ['#fbf1da', '#e04a34'];
   const front = (a, h, w, tall, color) => { const p = (d, e) => T.at([Math.cos(a + d) * wide(h + e), h + e, Math.sin(a + d) * wide(h + e)]); const q = w / wide(h); ink(g, poly([p(-q, 0), p(-q, tall * 0.7), p(-q * 0.6, tall), p(q * 0.6, tall), p(q, tall * 0.7), p(q, 0)]), color, 0.9, LINE); };
+  if (ruin) { // broken off above the third band
+    const edge = (h, r) => ring(h, wide(h) * r, wide(h) * r, 22).map(([u, , z], j) => [u, h + [0, 3.4, 1.4, 5.6, 2.2, 4, -1.4][j % 7], z]);
+    solid(g, T, loft([ring(0, wide(0), wide(0), 22), edge(14, 1)], true), lime, 1.5);
+    ink(g, poly(edge(14, 1).map(T.at)), '#5a4a4c', 1, LINE);
+    for (const [from, to, color] of [[0, 5, lime], [5, 10, red]]) solid(g, T, loft([ring(from, wide(from), wide(from), 22), ring(to, wide(to), wide(to), 22)], true), color, 0.55);
+    const wall = edge(14, 1).slice(0, 12); // the side towards us
+    ink(g, poly([...wall, ...ring(10, wide(10), wide(10), 22).slice(0, 12).reverse()].map(T.at)), lime, 0.9, LINE);
+    front(1.25, 0, 1.9, 6, '#241a1c'); line(g, [[1, 14], [2.6, 11], [1.4, 8.4], [3, 6.4]].map(([u, h]) => T.at([u, h, wide(h)])), 0.8, LINE);
+    for (const [u, z, r, h, color, seed] of [[8, 2, 4.4, 5, lime, 3], [13, -3, 3, 3.4, red, 8], [4.6, 7, 2.6, 3, red, 9], [-14, 8, 3.4, 3.4, lime, 12]]) stone(u, z, r, h + 5, color, seed);
+    g.restore();
+    return;
+  }
+  solid(g, T, loft([ring(0, wide(0), wide(0), 22), ring(30, wide(30), wide(30), 22)], true), '#fbf1da', 1.5);
+  for (let i = 0; i < 6; i++) solid(g, T, loft([ring(i * 5, wide(i * 5), wide(i * 5), 22), ring(i * 5 + 5, wide(i * 5 + 5), wide(i * 5 + 5), 22)], true), i % 2 ? lime : red, 0.55);
   front(1.25, 0, 1.9, 6, '#7a4526'); front(1.5, 11.4, 1.1, 3.2, '#4a2f3a'); front(1.1, 21, 1, 3, '#4a2f3a');
   solid(g, T, loft([ring(29.4, 5, 5, 18), ring(30.6, 6.8, 6.8, 18), ring(31.8, 6.8, 6.8, 18)], true), '#b9ab9c', 1); // the walk around the lamp
   solid(g, T, loft([ring(31.8, 3.6, 3.6, 8), ring(38, 3.6, 3.6, 8)]), '#ffe27a', 1.1);

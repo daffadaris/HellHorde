@@ -1,6 +1,7 @@
 // What stands on one map only: ruins you restore and helpers you hire. Drawn like js/works.js, in game units, the ground under the middle at 0,0.
 import { FLAT, INK, hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, rock, cone, house, flag } from './paint.js';
 import { sign } from './icons.js';
+import { lighthouse } from './seasights.js';
 import { worn } from './kingdom.js';
 
 const WOOD = '#a86f3c';
@@ -165,40 +166,17 @@ export const RELICS = {
       board(g, 15, 9.8, 'coin');
     }
   },
-  // A white tower on black rocks. The top has fallen in; restored, its lamp throws two beams.
+  // The lighthouse of the big map. The top has fallen in; restored, its lamp throws two beams.
   light(g, up) {
-    const lime = up ? '#f1ebdc' : '#c9c1b0';
-    shadow(g, 2, 6, 17, 7);
-    for (const [x, y, r] of [[-10.6, 5.4, 5], [10.8, 5.8, 4.6], [-4.6, 8.4, 3.6], [5.4, 8.8, 3.2]]) rock(g, x, y, r, '#8a8088');
-    drum(g, 0, 4.6, 9.4, 3, '#a59a8c', { stones: 6 });
-    const wide = (h) => 7.6 - h * 0.17; // it grows thinner towards the top
-    const band = (from, to, color) => {
-      const [a, b] = [wide(from), wide(to)];
-      cel(g, shape([-a, 1.4 - from], [-b, 1.4 - to], [b, 1.4 - to], [a, 1.4 - from], [a, 1.4 - from + a * FLAT * 1.1, 0, 1.4 - from + a * FLAT * 1.1], [-a, 1.4 - from + a * FLAT * 1.1, -a, 1.4 - from]), color, 1.8);
-    };
-    const red = up ? '#dc4a34' : '#a8695c';
-    if (up) {
-      for (const s of [-1, 1]) for (const [to, k] of [[15, 0.5], [19, 0.75], [23, 1]]) { g.fillStyle = 'rgba(255,236,150,.22)'; g.fill(shape([0, -22.6], [s * to, -21.4 - 5 * k], [s * (to + 1.6), -21.4, s * to, -21.4 + 5 * k], [0, -20.2])); }
-      glow(g, 0, -21.4, 12, '255,225,120', 0.9);
-      ink(g, rect(-2.6, -24.4, 5.2, 6, 0.6), '#ffe88a', 0.6);
-      flat(g, ellipse(-0.4, -21.4, 1.3, 1.9), '#fffbe0');
-      for (const x of [-2.6, 2.6]) line(g, [[x, -24.4], [x, -18.6]], 0.7);
-      cone(g, 0, -24, 4, 4.6, '#dc4a34');
-      ink(g, ellipse(0, -28.8, 0.9), '#ffc233', 0.35);
-      for (const [f, t, c] of [[12, 17, lime], [8, 12.6, red], [4, 8.6, lime], [0, 4.6, red]]) band(f, t, c);
-      drum(g, 0, -16.6, 6, 1.5, '#8c7f74', { deck: '#b8ab9c' });
-      for (const x of [-5.4, -2.8, 2.8, 5.4]) line(g, [[x, -17.6 + (Math.abs(x) < 4 ? 1.6 : 0)], [x, -20 + (Math.abs(x) < 4 ? 1.6 : 0)]], 0.6);
-      line(g, [[-5.6, -20], [-2.8, -18.4], [2.8, -18.4], [5.6, -20]], 0.7);
-      ink(g, rect(-2.6, -24, 5.2, 5.2, 0.6), '#ffe88a', 0.5); line(g, [[0, -24], [0, -18.8]], 0.5);
+    if (up) { // its beams go round only while the game draws them, so these stand still
+      const [u, v] = [0, -17.6];
+      lighthouse(g, 2.6, 5.4, 0.62, { dry: true });
+      for (const s of [-1, 1]) { g.fillStyle = 'rgba(255,236,150,.4)'; g.fill(shape([u + s * 2.4, v - 0.8], [u + s * 21, v - 5], [u + s * 22.4, v, u + s * 21, v + 5], [u + s * 2.4, v + 0.8])); }
+      glow(g, u, v, 12, '255,225,120', 0.8);
     } else {
-      cel(g, shape([-6.2, -5], [-5.4, -11.6], [-3.2, -10], [-1.6, -13.8], [0.4, -10.6], [2.8, -12], [3.4, -8.6], [6, -7.6], [6.2, -5], [0, -2]), lime, 1.6);
-      for (const [f, t, c] of [[4, 8, lime], [0, 4.6, red]]) band(f, t, c);
-      line(g, [[-1.6, -13], [-0.4, -9.4], [-2, -6.6], [-0.6, -3.4]], 0.5, '#5f564e');
-      for (const [x, y, w, a] of [[-11.4, 9.6, 6, 0.4], [9.8, 10.2, 5, -0.3]]) { g.save(); g.translate(x, y); g.rotate(a); cel(g, rect(-w / 2, -1.7, w, 3.4, 0.5), a > 0 ? red : lime, 0.8); g.restore(); }
-      grass(g, -7, 7.4); grass(g, 7.4, 6.6, 0.9);
+      lighthouse(g, 2.6, 5.4, 0.62, { dry: true, ruin: true });
+      board(g, 15.4, 8.4, 'hammer');
     }
-    ink(g, shape([-2.2, 5.2], [-2.2, 1.6], [-2.2, -0.6, 0, -0.6], [2.2, -0.6, 2.2, 1.6], [2.2, 5.2]), up ? '#7a4526' : '#241a1c', 0.6);
-    if (up) ink(g, rect(-1, -9.6, 2, 2.8, 1), '#ffd45a', 0.4); else { ink(g, rect(-1, -7.4, 2, 2.6, 1), '#241a1c', 0.4); board(g, 15.4, 8.4, 'hammer'); }
   },
   // A gable with an empty arch, and the bell on the ground before it. Restored, the bell hangs again.
   chapel(g, up) {

@@ -31,6 +31,17 @@ const ripple = (g, x, y, w, c) => { // where something stands in the water: brok
 };
 const fill = (g, path, color) => { g.fillStyle = color; g.fill(path); };
 
+/** The ship that came to help: a mast and a bow. */
+export function wreck(g, x, y, burnt, foam) {
+  g.save();
+  g.translate(x, y - 50);
+  line(g, [[8, 50], [13, 27]], 3.4); line(g, [[8, 50], [13, 27]], 1.8, '#c08a50');
+  line(g, [[6, 34], [20, 38]], 2.4); line(g, [[6, 34], [20, 38]], 1.1, '#c08a50');
+  cel(g, shape([-10, 52], [-13, 40, -7, 35], [2, 45, 11, 47], [12, 52]), burnt ? '#5a4a4c' : '#8a5a34', 1.4, 1.1);
+  ripple(g, 0, 50, 14, foam);
+  g.restore();
+}
+
 // A bay town after the flood: the ridge of a house still looks out of the water, the rest shows through it.
 function sunken(g, x, y, k, roof, burnt, sea) {
   const whole = () => { g.translate(x, y + 5 * k); g.rotate((hash(x, 5) - 0.5) * 0.24); house(g, 0, 0, 17 * k, 8 * k, 9 * k, burnt ? '#6d6065' : '#efdfbb', burnt ? '#3d3239' : ROOFS[roof], roof === 2); };
@@ -163,11 +174,7 @@ export const LANDMARKS = [
     cottage(g, -30, 15, 0, burnt, 1.1);
     cottage(g, 25, 16, 1, burnt, 1);
     turret(g, 40, 14, 20, burnt, '#c9573a', 5.6);
-    // a mast and a bow: the ship that came to help
-    line(g, [[8, 50], [13, 27]], 3.4); line(g, [[8, 50], [13, 27]], 1.8, '#c08a50');
-    line(g, [[6, 34], [20, 38]], 2.4); line(g, [[6, 34], [20, 38]], 1.1, '#c08a50');
-    cel(g, shape([-10, 52], [-13, 40, -7, 35], [2, 45, 11, 47], [12, 52]), burnt ? '#5a4a4c' : '#8a5a34', 1.4, 1.1);
-    ripple(g, 0, 50, 14, sea.foam);
+    wreck(g, 0, 50, burnt, sea.foam);
   } },
   { ...stands(3, 9, -5), room: [53, 29], paint: giant }, // something huge lay down here to die
   { ...stands(4, -34, 2), room: [34, 26], paint(g, burnt) { // two towns that never agreed, each with its towers

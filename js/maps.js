@@ -240,7 +240,7 @@ export const MAPS = [
     ribs: 1, // this crossing is its chest
     // What the old battle left behind: the rest of the giant, the knights who fell around their tomb, the graves by the chapel.
     props: [
-      ['neck', 577, 277], ['hand', 601, 246], ['bone', 690, 314], ['leg', 712, 350],
+      ['neck', 577, 277], ['hand', 682, 260], ['bone', 690, 314], ['leg', 712, 350],
       ['banner', 452, 356], ['sword', 508, 322], ['shield', 520, 328], ['sword', 440, 344], ['cart', 530, 308],
       ['grave', 158, 292], ['grave', 170, 284], ['grave', 156, 308], ['grave', 226, 312], ['grave', 170, 320],
       ['banner', 540, 116], ['shield', 556, 128], ['sword', 528, 128], ['ox', 812, 432], ['ox', 392, 512], ['sword', 612, 420], ['shield', 624, 432],
