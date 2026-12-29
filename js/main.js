@@ -31,6 +31,7 @@ import { head, powerColor, powerIcon, sign } from './icons.js';
 import { batch } from './batch.js';
 import { KINGDOMS, dress, kingdom, worn } from './kingdom.js';
 import { hold, placeAt, steer, sway } from './camera.js';
+import { freeWhenZoomed, noTapZoom } from './taps.js';
 import './skin.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2849,6 +2850,8 @@ $('skip').onclick = () => { endGuide(); view.focus(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); keepNow(); } syncUp(); }); // away: what was built since the last wave; back: what another device did
 addEventListener('online', () => syncUp());
 document.addEventListener('contextmenu', (event) => event.preventDefault());
+noTapZoom(document);
+freeWhenZoomed(document.documentElement, window.visualViewport);
 addEventListener('resize', resize);
 
 // ---------- loop ----------

@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "npx --yes http-server . -p 8080 -c-1",
-    "test": "node --test test/sim.test.js test/camera.test.js test/batch.test.js test/vfx.test.js test/map2.test.js test/map3.test.js test/map4.test.js test/map5.test.js test/map6.test.js test/relics.test.js test/arsenal.test.js test/town.test.js test/spells.test.js test/horde.test.js test/progress.test.js test/world.test.js test/offline.test.js test/kingdom.test.js test/forts.test.js test/account.test.js test/snapshot.test.js test/balance-trial.test.js test/balance-map2.test.js test/balance-map3.test.js test/balance-map4.test.js test/balance-map5.test.js test/balance-map6.test.js test/balance-weak.test.js test/balance-strong.test.js test/balance-forms.test.js"
+    "test": "node --test test/sim.test.js test/camera.test.js test/batch.test.js test/vfx.test.js test/map2.test.js test/map3.test.js test/map4.test.js test/map5.test.js test/map6.test.js test/relics.test.js test/arsenal.test.js test/town.test.js test/spells.test.js test/horde.test.js test/progress.test.js test/world.test.js test/offline.test.js test/kingdom.test.js test/forts.test.js test/account.test.js test/snapshot.test.js test/bosses.test.js test/taps.test.js test/balance-trial.test.js test/balance-map2.test.js test/balance-map3.test.js test/balance-map4.test.js test/balance-map5.test.js test/balance-map6.test.js test/balance-weak.test.js test/balance-strong.test.js test/balance-forms.test.js"
   }
 }

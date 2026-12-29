@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f1613">
 <meta name="description" content="Hold a walled town against the hordes of hell: towers, traps, archers, an economy to grow and powers to call down.">
 <title>HellHorde</title>
@@ -17,6 +17,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); color: var(--text);
     font: 500 14px/1.25 system-ui, "Segoe UI", Roboto, sans-serif; font-variant-numeric: lining-nums tabular-nums; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .zoomed, .zoomed * { touch-action: manipulation !important; } /* the page itself is zoomed in: let two fingers zoom it out */
   [hidden] { display: none !important; }
   canvas { display: block; flex: none; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
