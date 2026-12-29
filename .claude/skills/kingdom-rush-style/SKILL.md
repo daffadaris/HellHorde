@@ -27,6 +27,8 @@ moving parts), `assets/boats.js` (seven small things of one kind) and
 - **For a set**, make each member differ in outline first, then in color, then in detail.
   A new color on the same shape is not variety. Look for real kinds of the thing (seven
   boats: dhow, jukung, pinisi, junk, longship, cog, rowing boat).
+- Draw what was asked and nothing beside it. If an empty place seems to need something more,
+  offer it in a sentence; do not add it.
 - If the request leaves the subject open, offer one idea with a reason, or draw it if
   the user wants no questions.
 
@@ -70,6 +72,8 @@ Rules of the look:
 - Thick dark outline `#21130f` around each form; thin lines or none inside it. Where many
   lines meet, make them thinner or leave parts out.
 - Chunky proportions: large heads, thick limbs, short masts, few large parts.
+- Leave open space between the parts, and around the whole thing up to the nearest shore,
+  road or neighbor. If it does not fit, leave parts out; do not push them together.
 - Clear, warm colors; one accent color that stands out.
 - Pattern lies **on the form**: give points on its surface, never flat marks on the picture.
 - Eyes, where there are any, carry the character: iris, dark pupil, one white glint, and a
@@ -95,10 +99,11 @@ rounds, even when the first looks good. Each round asks something else:
 
 1. **Against the references.** Is it that thing? What would a stranger take it for? In a
    set: can each be told from the others at the smallest size?
-2. **As a drawing.** Tones, clean edges, clipped parts, clogged lines? Fewer and larger parts if colors turn to mush when small. Every moment of the
-   motion, and both directions, not only the best one.
-3. **In the game.** Desktop and phone. Does it cover a button, label or road? Does it outshine
-   what the player must see? Is its size right beside its neighbors?
+2. **As a drawing.** Tones, clean edges, clipped parts, clogged lines? Do parts touch or
+   crowd each other? Fewer and larger parts if colors turn to mush when small. Every moment
+   of the motion, and both directions, not only the best one.
+3. **In the game.** Desktop and phone. Does it cover or touch a button, label, road
+   or coast, on every map that shows it? Does it outshine what the player must see? Is its size right beside its neighbors?
 
 ```bash
 NODE_PATH=$(npm root -g) node .claude/skills/kingdom-rush-style/scripts/sheet.cjs js/zaratan.js zaratan sheet.png 2,9,19.7,23.6
