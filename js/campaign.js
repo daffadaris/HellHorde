@@ -6,6 +6,8 @@ import { cel, ellipse, ink, line, shadow, shape } from './paint.js';
 import { head, sign } from './icons.js';
 import { paintLand } from './land.js';
 import { life } from './life.js';
+import { boat } from './props.js';
+import { worldView } from './worldview.js';
 import { EDGE, LAND, spotAt } from './realm.js';
 import { canLearn, earned, isOpen, kitMax, left, nowKey, pack, rankIn, runKey, saveProgress } from './progress.js';
 import { KIT, NODES } from './tech.js';
@@ -36,9 +38,11 @@ function banner(g, won) { // the color of the kingdom where the battle is won, r
   ink(g, ellipse(0, -16.4, 2), '#ffc93c', 0.8);
 }
 
-/** `el` and `icon` are the page's own helpers. `fight(id, { hard })` starts a battle, `resume(id)` goes on with a saved one, `menu` opens the menu over the map, `nodePicture` and `nodeText` show a node of the tech tree. */
-export function campaign({ el, icon, progress, nodePicture, nodeText, fight, resume, menu }) {
+/** `el` and `icon` are the page's own helpers. `fight(id, { hard })` starts a battle, `resume(id)` goes on with a saved one, `menu` opens the menu over the map, `closed()` says that a land is not open yet, `nodePicture` and `nodeText` show a node of the tech tree. */
+export function campaign({ el, icon, progress, nodePicture, nodeText, fight, resume, menu, closed }) {
   let chosen = null; // map id, 'tree' or null
+  let far = false; // the whole world is shown, not this continent
+  let ahead; // timer
   let packing = false; // the page where spells and towers are chosen is open, over the card of a battle
   let painted = '';
   let fresh = null; // the map won for the first time since the land was last seen
@@ -47,6 +51,8 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   const moving = el('canvas', { ariaHidden: 'true' });
   const signs = (name, size) => icon(size, 10.4, (g) => sign(g, name));
   const tree = techTree({ el, signs, progress, nodePicture, nodeText, close: () => choose(null) });
+  const total = () => `${earned(progress)}/${MAPS.length * 4}`;
+  const world = worldView({ el, signs, progress, stars: total, enter: () => look(false), closed });
   const starsWon = (id) => progress.stars[id] + (progress.trials[id] ? 1 : 0);
   const starRow = (id, size) => el('span', { className: 'stars', role: 'img', ariaLabel: `${starsWon(id)} stars` },
     ...[1, 2, 3].map((n) => signs(progress.stars[id] >= n ? 'star' : 'nostar', size)),
@@ -126,15 +132,25 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
       el('button', { className: 'primary', textContent: 'Done', onclick: done }));
   }
 
+  function look(out) { // at the whole world, or back at this continent
+    far = out;
+    chosen = null;
+    packing = false;
+    show();
+    root.querySelector(out ? '.continent' : '.world').focus();
+  }
+
   function show() {
-    paint();
+    if (!far) paint();
     const able = Object.keys(NODES).some((id) => canLearn(progress, id));
-    root.replaceChildren(canvas, moving, ...flags(),
+    root.replaceChildren(...(far ? world(sharp()) : [canvas, moving, ...flags(),
+      el('button', { className: 'world', ariaLabel: 'The whole world', onclick: () => look(true) }, icon(34, 19, (g) => boat(g, 0, 9)), 'World')]),
       el('button', { className: 'leave', onclick: menu, ariaLabel: 'Menu' }, signs('menu', 24)),
-      el('div', { className: 'plaque total', role: 'img', ariaLabel: `${earned(progress)} of ${MAPS.length * 4} stars, ${left(progress)} souls` }, signs('star', 26), `${earned(progress)}/${MAPS.length * 4}`, signs('soul', 26), `${left(progress)}`),
+      el('div', { className: 'plaque total', role: 'img', ariaLabel: `${earned(progress)} of ${MAPS.length * 4} stars, ${left(progress)} souls` }, signs('star', 26), total(), signs('soul', 26), `${left(progress)}`),
       el('button', { className: `upgrades${able ? ' primary waiting' : ''}`, onclick: () => choose('tree') }, signs('hammer', 34), 'Tech tree'),
       ...(chosen === 'tree' ? [tree.page] : chosen && packing ? [kitPage()] : chosen ? [card(MAPS.find((m) => m.id === chosen))] : []));
     if (chosen === 'tree') { alive.stop(); tree.show(); return; }
+    if (far) { alive.stop(); clearTimeout(ahead); ahead = setTimeout(() => { if (far && !root.hidden) paint(); }, 400); return; } // the land is painted ahead of the first tap on it
     if (fresh) heal();
     alive.start();
   }
@@ -146,22 +162,28 @@ export function campaign({ el, icon, progress, nodePicture, nodeText, fight, res
   }
 
   moving.addEventListener('click', () => { packing = false; if (chosen) choose(null); });
-  addEventListener('keydown', (event) => { if (event.key === 'Escape' && !root.hidden && !root.inert && !(chosen === 'tree' && tree.fold())) (packing ? (packing = false, choose(chosen)) : chosen ? choose(null) : menu()); });
+  addEventListener('keydown', (event) => { if (event.key === 'Escape' && !root.hidden && !root.inert && !(chosen === 'tree' && tree.fold())) (packing ? (packing = false, choose(chosen)) : chosen ? choose(null) : far ? look(false) : menu()); });
   let later;
   addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!root.hidden) show(); }, 150); });
 
   return {
     starRow,
     hint: (id) => NEXT[starsWon(id)],
-    /** `what` is open from the start: the id of a map, or 'tree'. */
+    /** `what` is open from the start: the id of a map, 'tree', or 'world'. */
     open(what) {
       chosen = null;
       packing = false;
       root.hidden = false;
+      if (what === 'world') { look(true); return; }
+      far = false;
       show();
       if (what) { choose(what); return; }
       (root.querySelector('.flag.next') ?? [...root.querySelectorAll('.flag')].at(-1)).focus();
     },
+    /** A battle waits to be continued. */
+    waits: () => MAPS.some((m) => savedRun(m.id)),
+    /** What `open` needs to come back to the same view. */
+    view: () => (far ? 'world' : undefined),
     close() { root.hidden = true; alive.stop(); },
     /** After the kingdom changed its color. */
     repaint() { if (!root.hidden) show(); },

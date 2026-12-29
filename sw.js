@@ -10,7 +10,7 @@ const FILES = [ // test/offline.test.js checks that nothing is missing
   'assets/map-4.webp', 'assets/map-5.webp', 'assets/map-6.webp', 'assets/title.webp', 'js/account.js', 'js/army.js', 'js/batch.js', 'js/bosses.js', 'js/camera.js', 'js/campaign.js', 'js/cloud.js', 'js/craft.js', 'js/creatures.js', 'js/crowd.js',
   'js/data.js', 'js/folk.js', 'js/forms.js', 'js/forts.js', 'js/garrison.js', 'js/icons.js', 'js/kingdom.js', 'js/land.js', 'js/landmarks.js', 'js/lava.js', 'js/life.js', 'js/magic.js', 'js/main.js', 'js/maps.js', 'js/mobs.js',
   'js/music.js', 'js/paint.js', 'js/progress.js', 'js/props.js', 'js/realm.js', 'js/relics.js', 'js/scenery.js', 'js/sim.js',
-  'js/skin.js', 'js/skull.js', 'js/snapshot.js', 'js/sound.js', 'js/taps.js', 'js/tech.js', 'js/tide.js', 'js/tiles.js', 'js/tree.js', 'js/vfx.js', 'js/works.js', 'js/world.js',
+  'js/skin.js', 'js/skull.js', 'js/snapshot.js', 'js/sound.js', 'js/taps.js', 'js/tech.js', 'js/tide.js', 'js/tiles.js', 'js/tree.js', 'js/vfx.js', 'js/works.js', 'js/world.js', 'js/worldview.js',
 ];
 
 self.addEventListener('install', (e) => {

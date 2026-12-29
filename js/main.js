@@ -2481,6 +2481,7 @@ const land = campaign({
     confirmNew(() => bigMap(), run.wave, start);
   },
   menu: () => menuScreen(),
+  closed: () => toast('This land is not open yet'),
 });
 function bigMap(what) {
   covered = true;
@@ -2490,6 +2491,7 @@ function bigMap(what) {
   select(null);
   $('cover').hidden = true;
   $('land').inert = false;
+  $('toast').hidden = true; // news of a battle stays there
   land.open(what);
   if (back) syncUp();
 }
@@ -2498,7 +2500,7 @@ const techTree = () => bigMap('tree');
 // Over the big map.
 function menuScreen() {
   cover('HellHorde', [line(`Hell is emptying onto your land. Hold every wall for ${LAST_WAVE} waves.`)], [
-    ['To the map', () => bigMap()],
+    ['To the map', () => bigMap(land.view())],
     ['Profiles', () => profilesScreen()],
     ...(account ? [['Account', () => accountScreen()]] : []),
     ['How to play', () => howTo(menuScreen)],
@@ -2521,7 +2523,7 @@ function profilesScreen(news = 'Each profile has its own stars, souls, tech tree
     const p = peek(n);
     const gone = 'Its stars, souls, tech tree and battles will be gone for good, unless you save it to a file first.';
     const buttons = [
-      [p ? 'Play' : 'Start', n === profile ? () => bigMap() : () => openProfile(n)],
+      [p ? 'Play' : 'Start', n === profile ? () => bigMap(land.view()) : () => openProfile(n)],
       ['Save file', () => el('a', { href: `data:application/json,${encodeURIComponent(backup(n))}`, download: `hellhorde-profile-${n}.json` }).click(), !p], // not a blob: the Android app could not read that
       ['Load file', p ? ask(`Replace profile ${n}?`, gone, 'Choose a file', () => loadFile(n)) : () => loadFile(n)],
       ['Delete', ask(`Delete profile ${n}?`, gone, 'Delete', () => { erase(n); if (n === profile) openProfile(n); else profilesScreen(); }), !p],
@@ -2584,7 +2586,7 @@ function clashScreen(news = 'It was played on two devices. Keep one; the other i
       el('small', { textContent: at ? new Date(at).toLocaleString('en', DAY) : ' ' }));
   };
   cover(`Which profile ${n}?`, [line(news), el('div', {}, plate('This device', clash.here, clash.hereAt), plate('Your account', clash.cloud, clash.cloudAt))],
-    [['Decide later', () => { later = true; bigMap(); }], ['Keep this device', keepIt('here')], ['Keep the account', keepIt('cloud')]]);
+    [['Decide later', () => { later = true; bigMap(land.view()); }], ['Keep this device', keepIt('here')], ['Keep the account', keepIt('cloud')]]);
 }
 function accountScreen(news) {
   const title = 'Account';
@@ -2963,7 +2965,7 @@ logo.hidden = Boolean(how);
 logo.classList.remove('loading');
 if (how) begin(how);
 else {
-  bigMap(peek(profile) ? undefined : MAPS[0].id); // somebody new only has to tap Fight
+  bigMap(!peek(profile) ? MAPS[0].id : progress.stars[MAPS[0].id] && !land.waits() ? 'world' : undefined); // somebody new only has to tap Fight; a battle under way is continued from the big map
   for (const end of ['animationend', 'pointerdown', 'keydown']) addEventListener(end, () => { logo.hidden = true; }, { once: true });
 }
 requestAnimationFrame(frame);

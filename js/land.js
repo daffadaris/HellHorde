@@ -13,12 +13,16 @@ const band = (pts, grow = 0) => shape(...beside(pts, (i) => pts[i][2] + grow), .
 
 const WATER = { flow: '#5bbdd2', gleam: '#c4eef0', deep: '#3f9fc0', bank: '#a8703e', bankRim: '#4f4a1c', bankLip: '#e2e08a' };
 const LAVA = { flow: '#ee5a1f', gleam: '#ffc83e', deep: '#c5361a', bank: '#3a2c35', bankRim: '#241a22', bankLip: '#8b7a80' };
-const SEA = ['#4fb0c8', '#54b6cc', '#5fc3d6', '#a9e0e6', '#d4f1f2'];
+export const SEA = ['#4fb0c8', '#54b6cc', '#5fc3d6', '#a9e0e6', '#d4f1f2'];
 const ROAD = [{ road: '#ecd3a0', rim: '#8d6236' }, { road: '#8d7f7d', rim: '#3b3036' }];
 // The tiles of a country lean towards a color of their own, in the order of the road.
+export const LEANS = [ // alive, then burnt
+  ['#a3bf35', '#c3b446', '#8cba55', '#dcc27a', '#adba5e', '#81a34a', '#97954f', '#a3bf35'],
+  ['#61555a', '#64504d', '#575664', '#6b5c54', '#5c5566', '#4e424d', '#5b4142', '#61555a'],
+];
 const GROUND = [
-  { top: '#9ab53a', lip: '#d5e06a', rim: '#4c5a1a', lean: ['#a3bf35', '#c3b446', '#8cba55', '#dcc27a', '#adba5e', '#81a34a', '#97954f', '#a3bf35'] },
-  { top: '#5c5058', lip: '#8a7a80', rim: '#2c2229', lean: ['#61555a', '#64504d', '#575664', '#6b5c54', '#5c5566', '#4e424d', '#5b4142', '#61555a'] },
+  { top: '#9ab53a', lip: '#d5e06a', rim: '#4c5a1a', lean: LEANS[0] },
+  { top: '#5c5058', lip: '#8a7a80', rim: '#2c2229', lean: LEANS[1] },
 ];
 const NORTH = [['#eef4f4', '#a9c0c8'], ['#4d434e', '#2f262e']]; // the ground at the ends of the world: snow, ash
 const STONE = [{ peak: '#aca094', snow: '#fdfaf0' }, { peak: '#4d424e', snow: '#6f6370' }]; // of the mountains
