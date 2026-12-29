@@ -1,7 +1,7 @@
 // Everything the player builds, in game units. The ground under its middle is 0,0; things stand up from there, towards -y.
 import { KINDS } from './data.js';
-import { archer, scarfOf } from './army.js';
-import { worn } from './kingdom.js';
+import { SIGNS, defender, scarfOf } from './garrison.js';
+import { kingdom, worn } from './kingdom.js';
 import {
   INK, FLAT, hash, darker, lighter, ellipse, shape, rect, spin, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, crystal, flag, pile, rock,
 } from './paint.js';
@@ -112,8 +112,8 @@ function rubble(g, s, level) {
   for (const [x, y, i] of list) if (i % 6 === 2) flame(g, x, y, 0.8);
 }
 
-/** Archers standing on a section, facing the field. Their banner is drawn apart, so that no tower hides it. */
-export function archers(g, s, level, form) {
+/** A unit `kind` standing on a section, facing the field. Their banner is drawn apart, so that no tower hides it. */
+export function garrison(g, s, kind, level, form) {
   const n = 2 + Math.min(level, 3);
   const top = WALL_TOP[(s.level ?? 1) - 1];
   const places = steps(s, 1, 8);
@@ -123,7 +123,7 @@ export function archers(g, s, level, form) {
     g.save();
     g.translate(x + 0.6, y - top + 0.4);
     g.scale(side * 1.25, 1.25);
-    archer(g, level, form);
+    defender(g, kind, level, form);
     g.restore();
   }
 }
@@ -136,15 +136,15 @@ export function bannerAt(s) {
   return { x: x - (outward(s)[0] > 0.1 ? aside : -aside), y };
 }
 const cloak = () => worn('#3f7fd8');
-/** The banner of the archers, hung from a crossbar. A wall without one has nobody on it. */
-export function banner(g, x, y, level, form) {
+/** The banner of a unit `kind`, hung from a crossbar. A wall without one has nobody on it. */
+export function banner(g, x, y, kind, level, form) {
   const color = cloak();
   line(g, [[x, y + 1], [x, y - 18]], 1.7); line(g, [[x, y + 1], [x, y - 18]], 0.8, '#c08a50');
   ink(g, ellipse(x, y - 18.6, 1.1), GOLD, 0.35);
   cel(g, shape([x - 3.8, y - 16.6], [x + 3.8, y - 16.6], [x + 3.8, y - 8], [x, y - 5.4], [x - 3.8, y - 8]), color, 0.8, 0.45);
   ink(g, shape([x - 3.8, y - 9.4], [x, y - 6.8], [x + 3.8, y - 9.4], [x + 3.8, y - 7.8], [x, y - 5.2], [x - 3.8, y - 7.8]), scarfOf(level, form), 0.4);
   line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 1.6); line(g, [[x - 4.4, y - 16.8], [x + 4.4, y - 16.8]], 0.7, GOLD);
-  line(g, [[x, y - 9], [x, y - 14]], 1, '#fff6dc'); ink(g, shape([x - 1.8, y - 12.6], [x, y - 15.4], [x + 1.8, y - 12.6]), '#fff6dc', 0.2, darker(color, 0.5)); // an arrow
+  g.save(); g.translate(x, y - 11.6); SIGNS[kind](g, kingdom === 'white' ? '#4a4654' : '#fff6dc'); g.restore();
 }
 /** Iron points along the outer face of a section, once the masons have put them there. */
 export function thorns(g, s) {
@@ -481,7 +481,7 @@ export const BUILDINGS = {
     door(g, 0, 6.4, 5, 6.2);
     for (const s of [-1, 1]) {
       drum(g, s * 8, 7.6, 4, 12, color, { stones: 5 });
-      g.save(); g.translate(s * 8, -4); g.scale(s, 1); archer(g, 3); g.restore();
+      g.save(); g.translate(s * 8, -4); g.scale(s, 1); defender(g, 'archers', 3); g.restore();
     }
   },
   reaper(g, level) { // tusks around a pit of gold, two scythes over it

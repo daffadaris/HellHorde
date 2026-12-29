@@ -150,6 +150,30 @@ export const KINDS = {
       torch: { name: 'Fire archers', steps: [{ cost: 140, range: 86, rate: 1.1, dmg: 15, arrows: 11, burn: 9 }, { cost: 170, range: 90, rate: 1.2, dmg: 17, arrows: 14, burn: 15, catching: true }] },
     },
   },
+  spears: { // each flies on through `pierce` devils
+    place: 'wall', name: 'Spear throwers',
+    steps: [{ cost: 60, range: 72, rate: 0.7, dmg: 18, pierce: 4 }, { cost: 90, range: 77, rate: 0.75, dmg: 30, pierce: 5 }, { cost: 120, range: 82, rate: 0.8, dmg: 44, pierce: 6 }],
+    forms: {
+      javelins: { name: 'Javelin guard', steps: [{ cost: 160, range: 86, rate: 0.85, dmg: 40, pierce: 5, fan: 3 }, { cost: 200, range: 90, rate: 0.9, dmg: 48, pierce: 6, fan: 4 }] },
+      pinners: { name: 'Pinning spears', steps: [{ cost: 160, range: 88, rate: 0.8, dmg: 80, pierce: 7, stun: 0.8 }, { cost: 200, range: 94, rate: 0.8, dmg: 115, pierce: 9, stun: 1.2 }] },
+    },
+  },
+  pots: { // `lobs` pots at a time, each at someone in the crowd
+    place: 'wall', name: 'Bombardiers',
+    steps: [{ cost: 70, range: 60, rate: 0.4, dmg: 11, splash: 10, lobs: 2 }, { cost: 100, range: 63, rate: 0.42, dmg: 15, splash: 10.5, lobs: 2 }, { cost: 140, range: 66, rate: 0.45, dmg: 21, splash: 11, lobs: 2 }],
+    forms: {
+      barrage: { name: 'Barrage', steps: [{ cost: 180, range: 70, rate: 0.5, dmg: 22, splash: 11.5, lobs: 4 }, { cost: 220, range: 74, rate: 0.55, dmg: 28, splash: 12.5, lobs: 6 }] },
+      naphtha: { name: 'Naphtha', steps: [{ cost: 180, range: 68, rate: 0.45, dmg: 18, splash: 13, lobs: 2, fire: 11, lasts: 3 }, { cost: 220, range: 72, rate: 0.45, dmg: 24, splash: 14.5, lobs: 3, fire: 17, lasts: 4 }] },
+    },
+  },
+  mages: { // `bolts` of light at the toughest, no armor stops them; one that `jumps` goes on from devil to devil, a `hex` lets them take that much more damage from everything for `lasts` seconds
+    place: 'wall', name: 'Wall mages',
+    steps: [{ cost: 80, range: 72, rate: 0.9, dmg: 38, bolts: 1 }, { cost: 110, range: 77, rate: 0.85, dmg: 40, bolts: 2 }, { cost: 150, range: 82, rate: 0.85, dmg: 56, bolts: 3 }],
+    forms: {
+      stormers: { name: 'Storm callers', steps: [{ cost: 180, range: 86, rate: 0.85, dmg: 62, bolts: 1, jumps: 6 }, { cost: 220, range: 90, rate: 0.9, dmg: 76, bolts: 1, jumps: 9 }] },
+      hexers: { name: 'Hexers', steps: [{ cost: 180, range: 90, rate: 0.85, dmg: 80, bolts: 4, hex: 0.2, lasts: 4 }, { cost: 220, range: 96, rate: 0.9, dmg: 105, bolts: 5, hex: 0.3, lasts: 5 }] },
+    },
+  },
   tar: {
     place: 'trap', name: 'Tar pit', radius: 15,
     steps: [{ cost: 40, drag: 0.5 }, { cost: 60, drag: 0.65 }, { cost: 90, drag: 0.75 }],
@@ -276,23 +300,23 @@ export const ENEMIES = {
   imp: { name: 'Devil', brief: 'The bulk of the horde', many: 'Devils', blurb: 'Tiny, red and endless: the bulk of the horde. Anything kills it.', hp: 9, speed: 34, atk: 1, bounty: 0.42, fear: 1, size: 2.3 },
   hound: { name: 'Hound', brief: 'Fast, hunts gold camps', many: 'Hounds', blurb: 'Fast, and turns on gold camps. Cannons barely hurt it: use Bolts and archers.', hp: 11, speed: 58, atk: 1, bounty: 0.6, fear: 0.3, size: 2.8, hunts: true, takes: { cannon: 0.3 } },
   mite: { name: 'Mite', brief: 'Weak, but packed tight', many: 'Mites', blurb: 'Weaker still, and packed tight. Use Cannons.', hp: 4, speed: 40, atk: 0.4, bounty: 0.15, fear: 0.6, size: 1.8 },
-  brute: { name: 'Brute', brief: 'Armored, smashes walls', many: 'Brutes', blurb: 'Armored: Bolts and arrows barely hurt it. Smashes walls. Use Cannons and Soul beams.', hp: 120, speed: 22, atk: 12, bounty: 5, fear: 0.6, size: 4.6, takes: { bolt: 0.3, archers: 0.25 } },
+  brute: { name: 'Brute', brief: 'Armored, smashes walls', many: 'Brutes', blurb: 'Armored: Bolts and arrows barely hurt it. Smashes walls. Use Cannons, Soul beams and Wall mages.', hp: 120, speed: 22, atk: 12, bounty: 5, fear: 0.6, size: 4.6, takes: { bolt: 0.3, archers: 0.25, spears: 0.6 } },
   raider: { name: 'Raider', brief: 'Runs for your best building', many: 'Raiders', blurb: 'Runs for your most valuable building, gold camps too. Slow it with Frost.', hp: 34, speed: 52, atk: 4, bounty: 2, fear: 2, size: 2.8, raids: true },
-  tusker: { name: 'Tusker', brief: 'Champion: runs you over', many: 'Tuskers', blurb: 'The champion of wave 10, a boar with a burning mane. Soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1150, speed: 17, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
-  headsman: { name: 'Headsman', brief: 'Champion: chops walls', many: 'Headsmen', blurb: 'The champion of wave 10. His axe goes through walls, and soldiers can\'t stop him. Freeze him, and burn him down with Soul beams.', hp: 1000, speed: 15, atk: 55, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
-  gatehound: { name: 'Gatehound', brief: 'Champion: three heads', many: 'Gatehounds', blurb: 'The champion of wave 10, watchdog of the Mouth. It is quick for its size, and soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1250, speed: 18, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5 } },
-  maw: { name: 'Bellymaw', brief: 'Swallows your soldiers', many: 'Bellymaws', blurb: 'His tongue takes the nearest soldier, and he heals from it. When he opens his mouth, send your soldiers away.', hp: 1200, speed: 15, atk: 60, bounty: 120, fear: 0.4, size: 12, king: true, reach: 62, trick: { kind: 'gulp', every: 8, winds: 1, rests: 1.5, heals: 0.05 }, takes: { cannon: 0.5 } },
+  tusker: { name: 'Tusker', brief: 'Champion: runs you over', many: 'Tuskers', blurb: 'The champion of wave 10, a boar with a burning mane. Soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1150, speed: 17, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5, pots: 0.5 } },
+  headsman: { name: 'Headsman', brief: 'Champion: chops walls', many: 'Headsmen', blurb: 'The champion of wave 10. His axe goes through walls, and soldiers can\'t stop him. Freeze him, and burn him down with Soul beams.', hp: 1000, speed: 15, atk: 55, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5, pots: 0.5 } },
+  gatehound: { name: 'Gatehound', brief: 'Champion: three heads', many: 'Gatehounds', blurb: 'The champion of wave 10, watchdog of the Mouth. It is quick for its size, and soldiers can\'t stop it. Freeze it, and burn it down with Soul beams.', hp: 1250, speed: 18, atk: 60, bounty: 120, fear: 0.4, size: 8, king: true, takes: { cannon: 0.5, pots: 0.5 } },
+  maw: { name: 'Bellymaw', brief: 'Swallows your soldiers', many: 'Bellymaws', blurb: 'His tongue takes the nearest soldier, and he heals from it. When he opens his mouth, send your soldiers away.', hp: 1200, speed: 15, atk: 60, bounty: 120, fear: 0.4, size: 12, king: true, reach: 62, trick: { kind: 'gulp', every: 8, winds: 1, rests: 1.5, heals: 0.05 }, takes: { cannon: 0.5, pots: 0.5 } },
   bomber: { name: 'Bomber', brief: 'Blows up walls and men', many: 'Bombers', blurb: 'Blows up on soldiers, walls and buildings, or where it dies. Shoot it early.', hp: 20, speed: 42, atk: 1, bounty: 1.6, fear: 0.4, size: 2.9, blast: 70, reach: 15 },
   shaman: { name: 'Shaman', brief: 'Heals the others: smite it', many: 'Shamans', blurb: 'Heals the devils around it. Smite it: lightning loves its staff.', hp: 60, speed: 30, atk: 2, bounty: 6, fear: 1.4, size: 3.2, heals: 0.1, reach: 34, takes: { smite: 6 } },
-  winged: { name: 'Winged devil', brief: 'Flies over your walls', many: 'Winged devils', blurb: 'Flies over walls, traps and soldiers. Cannons can\'t aim that high: use Bolts and archers.', hp: 16, speed: 40, atk: 2, bounty: 1.2, fear: 0, size: 2.7, flies: 11, takes: { cannon: 0 } },
+  winged: { name: 'Winged devil', brief: 'Flies over your walls', many: 'Winged devils', blurb: 'Flies over walls, traps and soldiers. Cannons can\'t aim that high: use Bolts, archers and Wall mages.', hp: 16, speed: 40, atk: 2, bounty: 1.2, fear: 0, size: 2.7, flies: 11, takes: { cannon: 0 } },
   brood: { name: 'Broodmother', brief: 'Bursts into Mites', many: 'Broodmothers', blurb: 'Bursts into Mites when it dies. Keep a Cannon behind the front.', hp: 90, speed: 24, atk: 5, bounty: 3, fear: 0.6, size: 4.4, brood: 8 },
   digger: { name: 'Digger', brief: 'Tunnels under walls', many: 'Diggers', blurb: 'Tunnels under your walls, and nothing can reach it down there. Kill it on the way, or keep soldiers in its path.', hp: 48, speed: 31, atk: 5, bounty: 2.4, fear: 0.5, size: 3.6, digs: true },
   caller: { name: 'Bonecaller', brief: 'Raises the dead: burn them', many: 'Bonecallers', blurb: 'Raises the devils that fall around it as bones. Kill it first, or use fire: burnt bodies stay down.', hp: 75, speed: 28, atk: 2, bounty: 6, fear: 1.2, size: 3.4, raises: 4, reach: 40, takes: { bell: 2 } },
   scorpion: { name: 'Scorpion', brief: 'Hurls rocks at walls', many: 'Scorpions', blurb: 'Stops far from your walls and hurls rocks at them with its tail. Go out and get it: Barracks and towers beside the roads.', hp: 70, speed: 26, atk: 45, every: 3.5, bounty: 5, fear: 0.4, size: 4.4, hurls: 105 },
   salamander: { name: 'Salamander', brief: 'Swims through the lava', many: 'Salamanders', blurb: 'Needs no bridge: it swims through the lava, and only its fin shows. Frost turns it to stone.', hp: 55, speed: 30, atk: 6, bounty: 2.6, fear: 0.3, size: 3.9, swims: true, takes: { frost: 5 } },
-  warlord: { name: 'Warlord', brief: 'His drum makes them run', many: 'Warlords', blurb: 'The last one. When he drums, all devils around him run faster. Freeze or slow the crowd he walks in.', hp: 3600, speed: 14, atk: 80, bounty: 200, fear: 0.2, size: 13, king: true, reach: 90, trick: { kind: 'drum', every: 12, winds: 1, rests: 0.9, lasts: 4, haste: 0.5 }, takes: { cannon: 0.5 } },
+  warlord: { name: 'Warlord', brief: 'His drum makes them run', many: 'Warlords', blurb: 'The last one. When he drums, all devils around him run faster. Freeze or slow the crowd he walks in.', hp: 3600, speed: 14, atk: 80, bounty: 200, fear: 0.2, size: 13, king: true, reach: 90, trick: { kind: 'drum', every: 12, winds: 1, rests: 0.9, lasts: 4, haste: 0.5 }, takes: { cannon: 0.5, pots: 0.5 } },
   risen: { name: 'Bone devil', brief: 'Raised from the dead', many: 'Bone devils', blurb: 'A dead devil on its feet again. It pays nothing.', hp: 7, speed: 26, atk: 1, bounty: 0, fear: 0.6, size: 2.3, takes: { bell: 4 } },
-  widow: { name: 'Cinder Widow', brief: 'Webs your towers shut', many: 'Cinder Widows', blurb: 'She throws webs over towers, and they stop shooting. Tap a webbed tower three times to tear it free. Frost hurts her most.', hp: 1500, speed: 14, atk: 70, bounty: 150, fear: 0.2, size: 12, king: true, reach: 95, trick: { kind: 'web', every: 10, winds: 1, rests: 0.9, count: 2, lasts: 8, taps: 3 }, takes: { cannon: 0.5, frost: 5 } },
+  widow: { name: 'Cinder Widow', brief: 'Webs your towers shut', many: 'Cinder Widows', blurb: 'She throws webs over towers, and they stop shooting. Tap a webbed tower three times to tear it free. Frost hurts her most.', hp: 1500, speed: 14, atk: 70, bounty: 150, fear: 0.2, size: 12, king: true, reach: 95, trick: { kind: 'web', every: 10, winds: 1, rests: 0.9, count: 2, lasts: 8, taps: 3 }, takes: { cannon: 0.5, pots: 0.5, frost: 5 } },
 };
 export const HP_GROWTH = 1.135;
 export const LATE_GROWTH = 1.05; // on top of that after wave 10, when towers take their final forms

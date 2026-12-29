@@ -1,4 +1,4 @@
-// Your own side in arms: the soldiers of the Barracks, whoever comes out of the Tavern, those for hire and the archers on the walls. Built like the crews in js/folk.js.
+// Your own side in arms: the soldiers of the Barracks, whoever comes out of the Tavern and those for hire. Who stands on the walls is in js/garrison.js. Built like the crews in js/folk.js.
 // In game units, the feet on 0,0, looking right. js/creatures.js paints every pose of them once, next to the horde.
 import { INK, darker, lighter, ellipse, shape, ink, line, glow } from './paint.js';
 import { SKIN, IRON, STEEL, BRASS, part, oval, curve, limbOf, rivet } from './craft.js';
@@ -8,7 +8,7 @@ import { kingdom, worn } from './kingdom.js';
 const steelOf = (level) => ['#a2aab8', '#bcc6d3', '#dbe3ec'][level - 1];
 /** What a pose of js/creatures.js means for a man: `rest` while he walks or stands, `back` with his arm drawn back, `blow` as he strikes, `dead`. */
 const stateOf = ({ reach = 0, raised, dead }) => (dead ? 'dead' : raised ? 'back' : reach > 0.5 ? 'blow' : 'rest');
-const held = (g, [x, y], angle, draw) => { g.save(); g.translate(x, y); g.rotate(angle); draw(g); g.restore(); };
+export const held = (g, [x, y], angle, draw) => { g.save(); g.translate(x, y); g.rotate(angle); draw(g); g.restore(); };
 
 /** Where the hand goes and how the weapon points, for one hand and for two. A weapon lies along +x from the hand. */
 const ONE = { rest: [[-2.7, -2.5], -1.95], back: [[-2.9, -6.1], -2.65], blow: [[3.3, -3.7], 0.04] };
@@ -65,13 +65,13 @@ const boards = (steel) => (h) => { // round and wooden, with a boss
   for (const u of [-0.66, 0.05, 0.75]) line(h, [[u, -1.4 + Math.abs(u) * 0.3], [u, 1.4 - Math.abs(u) * 0.3]], 0.2, '#6a4426');
   part(h, oval(0, 0, 0.7), steel, { w: 0.28, edge: 0.22 });
 };
-const bowstave = (h, x, y, tall, pull, wood) => { // a bow held upright at x, y, its string drawn back by `pull`
+export const bowstave = (h, x, y, tall, pull, wood) => { // a bow held upright at x, y, its string drawn back by `pull`
   line(h, [[x - 1.1, y - tall], [x - 1.1 - pull, y], [x - 1.1, y + tall]], 0.22, '#f3e6c8');
   part(h, limbOf([...curve([x - 1.2, y - tall], [x + 0.6, y - tall * 0.7], [x + 0.5, y], 7), ...curve([x + 0.5, y], [x + 0.6, y + tall * 0.7], [x - 1.2, y + tall], 7).slice(1)], (q) => 0.18 + Math.sin(q * Math.PI) * 0.32), wood, { w: 0.32, edge: 0.18 });
 };
-const arrow = (h, x, y, tail, point = '#e6ecf4') => { line(h, [[x - tail, y], [x, y]], 0.62); line(h, [[x - tail, y], [x, y]], 0.28, '#e2c79a'); ink(h, shape([x - 0.2, y - 0.6], [x + 1.3, y], [x - 0.2, y + 0.6]), point, 0.28); };
-const crest = (h, color) => part(h, [[0, -8], [-1.4, -10.6, -3.9, -9.6], [-3.4, -9.1], [-4, -7.4], [-2.2, -7.9, -1.3, -7]], color, { w: 0.36, edge: 0.25 });
-const cape = (h, color, long = -0.2) => part(h, [[-1.4, -4.6], [-3.4, -3, -3.9, long], [-2.5, long - 0.5], [-1.4, long + 0.3], [0.6, -3.4]], color, { w: 0.36, edge: 0.25 });
+export const arrow = (h, x, y, tail, point = '#e6ecf4') => { line(h, [[x - tail, y], [x, y]], 0.62); line(h, [[x - tail, y], [x, y]], 0.28, '#e2c79a'); ink(h, shape([x - 0.2, y - 0.6], [x + 1.3, y], [x - 0.2, y + 0.6]), point, 0.28); };
+export const crest = (h, color) => part(h, [[0, -8], [-1.4, -10.6, -3.9, -9.6], [-3.4, -9.1], [-4, -7.4], [-2.2, -7.9, -1.3, -7]], color, { w: 0.36, edge: 0.25 });
+export const cape = (h, color, long = -0.2) => part(h, [[-1.4, -4.6], [-3.4, -3, -3.9, long], [-2.5, long - 0.5], [-1.4, long + 0.3], [0.6, -3.4]], color, { w: 0.36, edge: 0.25 });
 /** A hood with a point that hangs back; the face looks out of its shade. */
 const cowl = (color, rim) => (h) => {
   part(h, [[-2.3, -3.9], [-2.8, -7.6, -1.2, -8.8], [-1.6, -9.8, -3.4, -9.7], [-0.6, -11.4, 1.2, -8.9], [2.7, -8.2, 2.5, -6.3], [1.6, -7.3, 0.4, -7.1], [-1.3, -6.8, -1, -4.4], [-1.5, -3.6, -2.3, -3.9]], color, { w: 0.42, edge: 0.32 });
@@ -295,31 +295,3 @@ export const ARMY = {
     g.restore();
   },
 };
-
-// ---------- the archer on the wall ----------
-
-const SCARVES = ['#f3e6c8', '#2fae8a', '#e8a92e'];
-/** The scarf of the archers and the hem of their banner tell the level or the form. */
-export const scarfOf = (level, form) => ({ marksmen: '#9a5fd0', torch: '#f0702a' }[form] ?? SCARVES[level - 1]);
-/** An archer of the town with his bow drawn, his feet on 0,0, looking right. */
-export function archer(g, level, form) {
-  const [coat, scarf, step] = [town(3), scarfOf(level, form), Math.min(level, 3)];
-  g.save(); g.scale(1.16, 1.16);
-  lad(g, 0, 0, {
-    coat, bare: true, step: -0.4, trim: '#5a3520',
-    before: (h) => { ink(h, shape([-2.6, -4.6], [-4.4, -4], [-4.2, -2.6], [-2, -3.4]), darker(scarf, 0.2), 0.3); held(h, [-2.4, -2.4], -0.4, (q) => { for (const x of [-0.5, 0.35]) ink(q, shape([x - 0.3, -1], [x - 0.5, -2.8], [x + 0.5, -2.8], [x + 0.3, -1]), '#f3e6c8', 0.24); part(q, [[-0.95, -1.4], [0.95, -1.4], [0.75, 2], [-0.75, 2]], '#8a5a34', { w: 0.32, edge: 0.18 }); }); },
-    hat: (h) => {
-      part(h, [[-2, -4.8], [0.2, -3.9, 2, -4.6], [2.2, -3.5], [0.2, -2.9, -2.1, -3.7]], scarf, { w: 0.32, edge: 0.2 });
-      if (form) crest(h, scarf);
-      helmet(['#8f97a8', '#b4bdca', '#dbe3ec'][step - 1], step > 2 ? BRASS : '#6d7588')(h);
-    },
-    after: (h) => {
-      const [x, y] = [4.2, -4];
-      bowstave(h, x, y, 4.6, 2, form ? BRASS : '#b9773a');
-      arrow(h, x + 1.5, y, 4.4);
-      if (form === 'torch') { glow(h, x + 2.4, y - 0.4, 2.4, '255,150,40', 0.9); ink(h, shape([x + 1, y + 0.8], [x + 0.6, y - 1, x + 2, y - 2.4], [x + 3.4, y - 0.8, x + 2.4, y + 0.9]), '#ff9d2e', 0.3, '#7c2a12'); }
-      arm(h, [[1.4, -3.9], [2.8, -4], [x + 0.5, y]], coat); arm(h, [[-1.4, -3.9], [-1.8, -3.2], [x - 3.2, y + 0.1]], coat);
-    },
-  });
-  g.restore();
-}

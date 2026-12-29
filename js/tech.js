@@ -4,7 +4,7 @@ import { KINDS, POWERS, REFUND } from './data.js';
 
 export const TABS = { powers: 'Spells', towers: 'Towers', soldiers: 'Units', town: 'Town', walls: 'Walls', base: 'Base' };
 /** How large the page of a tab is. The smallest phone shows 580 by 318 of it at a time, the rest is dragged into view. */
-export const BOARDS = { powers: [600, 500], towers: [580, 500], soldiers: [580, 420], town: [580, 500], base: [700, 420] };
+export const BOARDS = { powers: [600, 500], towers: [580, 500], soldiers: [580, 420], town: [580, 500], walls: [750, 380], base: [700, 420] };
 export const SCREEN = [580, 318];
 export const SOULS = { perKill: 0.1, won: 100, star: 50, trial: 1.5 }; // `trial` multiplies what the dead of a hard trial are worth
 
@@ -30,6 +30,9 @@ const BETTER = {
   beam: ['Hotter beam', 0.08, ['dmg'], (p) => `Beams burn ${p} hotter`, 'arms'],
   hook: ['Long chains', 0.07, ['pulls', 'dmg', 'slings'], (p) => `Drags them ${p} further and hits ${p} harder`, 'reach'],
   archers: ['Fine arrows', 0.08, ['dmg', 'burn'], (p) => `Arrows hit ${p} harder`, 'arms'],
+  spears: ['Long shafts', 0.08, ['dmg'], (p) => `Spears hit ${p} harder`, 'arms'],
+  pots: ['Hot pitch', 0.08, ['dmg', 'fire'], (p) => `Pots and their fire hit ${p} harder`, 'arms'],
+  mages: ['Old scrolls', 0.08, ['dmg'], (p) => `Their light hits ${p} harder`, 'arms'],
   tar: ['Thick tar', 0.04, ['drag', 'burn', 'hold'], (p) => `Everything it does is ${p} stronger`, 'up'],
   spikes: ['Deep pit', 0.12, ['room', 'eats'], (p) => `Swallows ${p} more`, 'up'],
   mine: ['Rich ore', 0.06, ['pay', 'mana'], (p) => `Mines give ${p} more`, 'coin'],
@@ -102,11 +105,16 @@ work('town', [150, 400, 1], 'camp');
 work('town', [290, 400, 1], 'mason');
 work('town', [430, 400, 1], 'lookout', { cost: 300, needs: 'mason' });
 
-work('walls', [140, 100, -1], 'archers');
-work('walls', [440, 100, -1], 'tar');
-work('walls', [440, 222, 1], 'spikes');
-group('walls', [140, 222, 1], 'mortar', { name: 'Good mortar', sign: 'hammer', costs: climb(60), text: (n) => `Walls have ${n * 8}% more health` }, {
-  watch: { name: 'Night watch', sign: 'arms', costs: climb(40, 4), text: (n) => `The lone guards on walls without archers hit ${n * 50}% harder` },
+work('walls', [300, 100, -1], 'archers');
+work('walls', [146, 100, -1], 'spears', { cost: 150, needs: 'archers' });
+work('walls', [454, 100, -1], 'pots', { cost: 200, needs: 'archers' });
+work('walls', [608, 100, -1], 'mages', { cost: 300, needs: 'pots' });
+work('walls', [508, 280, 1], 'tar');
+work('walls', [662, 280, 1], 'spikes');
+group('walls', [98, 280, 1], 'builders', { name: 'Master builders', sign: 'wall', costs: [200], text: () => 'Tap the core to raise all your walls by a level at once' });
+group('walls', [375, 280, 1], 'muster', { name: 'Call to the walls', sign: 'horn', costs: [200], text: () => 'Tap the core to fill every empty wall, or to raise everyone on the walls by a level at once' });
+group('walls', [236, 280, 1], 'mortar', { name: 'Good mortar', sign: 'hammer', costs: climb(60), text: (n) => `Walls have ${n * 8}% more health` }, {
+  watch: { name: 'Night watch', sign: 'arms', costs: climb(40, 4), text: (n) => `The lone guards on empty walls hit ${n * 50}% harder` },
 });
 
 group('base', [240, 110, -1], 'heart', { name: 'Strong heart', sign: 'core', costs: climb(60), text: (n) => `The core has ${n * 10} more health` }, {
@@ -137,6 +145,7 @@ export const isKnown = (game, id) => !game.tech || !NODES[id] || Boolean(NODES[i
 export const KIT = {
   powers: { name: 'Spells', max: 2, all: Object.keys(POWERS) },
   towers: { name: 'Towers', max: 5, more: 'wagons', all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'tower') },
+  walls: { name: 'Wall units', max: 3, all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'wall') },
   buildings: { name: 'Buildings', max: 6, all: Object.keys(KINDS).filter((kind) => KINDS[kind].place === 'plot') },
 };
 export const kitPart = (id) => Object.keys(KIT).find((part) => KIT[part].all.includes(id));

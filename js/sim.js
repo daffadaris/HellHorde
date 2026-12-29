@@ -175,7 +175,7 @@ const redraw = (game) => {
   maps.delete(game);
   for (const key of Object.keys(game.aid)) game.aid[key] = Math.max(0, ...game.built.map((b) => (b?.hp && improved(game, b.kind, gear(b))[key]) || 0)); // damaged or not, or reaches would flicker
 };
-const strength = (g) => (g.chain ? (g.dmg * g.rate * g.chain) / 60 : g.men ? (g.men * g.dmg * g.holds) / 60 : g.warm ? (g.dmg * g.most * (g.rays ?? 1)) / 120 : ((g.dmg * g.rate * (g.pierce * 0.4 * (g.fan ?? 1) || g.arrows || 8)) / 60) * (g.slow ? 2 : 1));
+const strength = (g) => (g.chain ? (g.dmg * g.rate * g.chain) / 60 : g.men ? (g.men * g.dmg * g.holds) / 60 : g.warm ? (g.dmg * g.most * (g.rays ?? 1)) / 120 : ((g.dmg * g.rate * (g.pierce * 0.4 * (g.fan ?? 1) || g.arrows || (g.lobs ?? 0) * 3 || (g.bolts ?? 0) * (g.jumps ?? 1) || 8)) / 60) * (g.slow ? 2 : 1));
 
 // Distance from every cell to each slot and to the core, worked out once: this runs again whenever a wall breaks.
 const gaps = ({ x, y }) => Float32Array.from(cells, (p) => Math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2));
@@ -331,7 +331,7 @@ export function clearOut(game) {
   const fewer = kit?.length < game.kit?.length;
   if (fewer) {
     const towers = KIT.towers.all.filter((id) => isKnown(game, id));
-    game.kit = [...kit, ...(kit.some((id) => towers.includes(id)) ? [] : towers.slice(0, KIT.towers.max)), ...KIT.buildings.all.filter((id) => !kit.includes(id))];
+    game.kit = [...kit, ...(kit.some((id) => towers.includes(id)) ? [] : towers.slice(0, KIT.towers.max)), ...['walls', 'buildings'].flatMap((part) => KIT[part].all.slice(0, KIT[part].max)).filter((id) => !kit.includes(id))];
   }
   return gone.length > 0 || fewer || [...game.enemies, ...game.queue].some(({ type }) => !ENEMIES[type]);
 }
@@ -637,6 +637,35 @@ export function upgradeWall(game, section) {
   w.hp += wallMax(game, w.level + 1) - wallMax(game, w.level);
   w.level++;
   redraw(game);
+  return true;
+}
+
+/** What the core can order at once with the tech for it: `walls` raises all standing walls by a level, `fill` puts `kind` on every empty wall, `raise` trains everyone on the walls by a level, `form` turns every `kind` of the last common level into `form`. Tells the slots or sections it is about and what it costs together. */
+export function orderPlan(game, { what, kind, form }) {
+  if (!isKnown(game, what === 'walls' ? 'builders' : 'muster')) return { at: [], cost: 0 };
+  if (what === 'walls') {
+    const at = game.walls.flatMap((w, i) => (w.hp && wallPrice(game, i) !== null ? [i] : []));
+    return { at, cost: at.reduce((sum, i) => sum + wallPrice(game, i), 0) };
+  }
+  const posts = SLOTS.flatMap((s, i) => (s.place === 'wall' && game.walls[s.section].hp && !isShut(game, i) ? [i] : []));
+  if (what === 'fill') {
+    const at = canUse(game, kind) ? posts.filter((i) => !game.built[i]) : [];
+    return { at, cost: at.length * price(game, kind) };
+  }
+  const chooses = (b) => b.level === FORM_LEVEL - 1; // these wait for somebody to pick their form
+  const at = posts.filter((i) => { const b = game.built[i]; return b && (what === 'form' ? b.kind === kind && chooses(b) && isKnown(game, form) : !chooses(b) && price(game, b.kind, b.level, b.form) !== null); });
+  return { at, cost: at.reduce((sum, i) => sum + price(game, game.built[i].kind, game.built[i].level, game.built[i].form ?? form), 0) };
+}
+
+/** Carries out an order for all its walls, or for none if the gold does not reach. */
+export function order(game, wish) {
+  const { at, cost } = orderPlan(game, wish);
+  if (!at.length || !playing(game) || cost > game.gold) return false;
+  for (const i of at) {
+    if (wish.what === 'walls') upgradeWall(game, i);
+    else if (wish.what === 'fill') build(game, i, wish.kind);
+    else upgrade(game, i, wish.form);
+  }
   return true;
 }
 
@@ -1268,6 +1297,7 @@ function chill(e, slow, seconds) {
 
 // ---------- towers, archers, powers and the core ----------
 
+const LOW = ['cannon', 'pots']; // these can't aim at what flies
 function fireTowers(game, dt) {
   game.built.forEach((b, i) => {
     const arms = b && armsOf(game, b);
@@ -1277,7 +1307,7 @@ function fireTowers(game, dt) {
     if (b.cooldown > 0) return;
     const { x, y } = SLOTS[i];
     const far = arms.range ** 2;
-    const seen = game.enemies.filter((e) => (e.x - x) ** 2 + (e.y - y) ** 2 <= far && e.hp > 0 && !e.under && !(e.def.flies && b.kind === 'cannon'));
+    const seen = game.enemies.filter((e) => (e.x - x) ** 2 + (e.y - y) ** 2 <= far && e.hp > 0 && !e.under && !(e.def.flies && LOW.includes(b.kind)));
     if (b.on?.length) b.on = b.on.filter((o) => seen.includes(o.e));
     if (!seen.length) return;
     b.cooldown = 1 / arms.rate;
@@ -1292,6 +1322,8 @@ function fireTowers(game, dt) {
     if (arms.breath) { breathe(game, b, arms, seen, x, y); return; }
     if (arms.dives) { dive(game, b, arms, seen, x, y); return; }
     if (arms.pours) { if (!pour(game, arms, seen, x, y)) b.cooldown = 0.3; return; }
+    if (arms.lobs) { lob(game, b, arms, seen, SLOTS[i]); return; }
+    if (arms.bolts) { chant(game, b, arms, seen, x, y); return; }
     if (arms.arrows) {
       const hits = b.form === 'marksmen' ? seen.sort((p, q) => q.hp - p.hp).slice(0, arms.arrows) : Array.from({ length: arms.arrows }, () => seen[Math.floor(random(game) * seen.length)]);
       for (const e of hits) {
@@ -1328,13 +1360,39 @@ function fireTowers(game, dt) {
   });
 }
 
+// ---------- who else stands on the walls ----------
+
+// Every pot from another man on the wall, at someone in the crowd.
+function lob(game, b, arms, seen, { x, y, section }) {
+  const { a, b: end } = SECTIONS[section];
+  for (let n = 0; n < arms.lobs; n++) {
+    const e = seen[Math.floor(random(game) * seen.length)];
+    const t = 0.2 + (0.6 * (n + 0.5)) / arms.lobs;
+    const [px, py] = [a.x + (end.x - a.x) * t, a.y + (end.y - a.y) * t];
+    const far = Math.max(4, Math.hypot(e.x - px, e.y - py));
+    game.shots.push({ kind: 'pots', form: b.form, arms, x: px, y: py, px, py, dx: (e.x - px) / far, dy: (e.y - py) / far, go: far, whole: far });
+  }
+  game.events.push({ type: 'fire', kind: 'pots', form: b.form, x, y, aim: 0, r: arms.range });
+}
+
+// The mages pick the toughest; the light of the Storm callers goes on from there to whoever is near.
+function chant(game, b, arms, seen, x, y) {
+  const tough = seen.sort((p, q) => q.hp - p.hp);
+  const hits = arms.jumps ? leaps(seen, arms.jumps, tough[0]) : tough.slice(0, arms.bolts);
+  game.events.push({ type: 'spell', form: b.form, x, y, at: hits.map(seenAt) });
+  for (const e of hits) {
+    hurt(game, e, arms.dmg, 'mages');
+    if (arms.hex) mark(e, arms.lasts, arms.hex);
+  }
+}
+
 // Lightning from the shrine: it jumps from one to the nearest next, as long as that is close enough.
 const LEAP = 34;
-// Those something passes through that jumps from the front of the horde to the nearest next, `most` at a time.
-function leaps(seen, most) {
+// Those something passes through that jumps from the front of the horde, or from `first`, to the nearest next, `most` at a time.
+function leaps(seen, most, first = seen.reduce((a, o) => (o.left < a.left ? o : a))) {
   const hits = [];
   const free = new Set(seen);
-  let e = seen.reduce((a, o) => (o.left < a.left ? o : a));
+  let e = first;
   while (e && hits.length < most) {
     free.delete(e);
     hits.push(e);
@@ -1518,7 +1576,7 @@ function fireGuards(game, dt) { // one arrow a second each
   });
 }
 
-const SHOT_SPEED = { bolt: 300, impaler: 420, cannon: 170, ship: 190, mangonel: 130, frost: 200, tomb: 105, griffin: 210 };
+const SHOT_SPEED = { bolt: 300, impaler: 420, cannon: 170, ship: 190, mangonel: 130, frost: 200, tomb: 105, griffin: 210, spears: 250, pots: 120 };
 function moveShots(game, dt) {
   game.shots = game.shots.filter((s) => {
     const { arms } = s;

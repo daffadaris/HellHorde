@@ -21,7 +21,7 @@ GROW A TECH TREE
 Every slain devil leaves a soul behind, won or lost. Spend them on a tree of over 100 nodes: new spells, towers and buildings, new forms, tougher soldiers, thicker walls, a core that won't die. Change your mind for free. Three stars wait in every battle, and a fourth in its hard trial.
 
 BUILD YOUR DEFENSE
-Raise towers on the wall, behind it, or on rocks beside the roads. A Hook tower drags the biggest devil back down the road. A Soul beam burns hotter the longer it holds one. Frost slows the whole crowd. Dig tar and spike pits where the horde has to pass. A Barracks sends soldiers to hold a road. Post archers on the wall, and rebuild it in stone.
+Raise towers on the wall, behind it, or on rocks beside the roads. A Hook tower drags the biggest devil back down the road. A Soul beam burns hotter the longer it holds one. Frost slows the whole crowd. Dig tar and spike pits where the horde has to pass. A Barracks sends soldiers to hold a road. Post archers, spear throwers, bombardiers or mages on the wall, and rebuild it in stone.
 
 EVERYTHING BECOMES SOMETHING
 After three upgrades everything you build takes another form, for good. Turn a Bolt into a Stormbow or an Impaler. Make a Cannon shake the earth. Let Frost freeze everyone at once, or teach your soldiers to hunt demons. Set a tar pit alight. Two towers can open one more: a Devil slinger that throws them back at the horde.
@@ -43,7 +43,7 @@ Armored brutes shrug off bolts. Hounds and bosses shrug off cannons. Raiders run
 
 QUICK TO PLAY
 - Six maps of 20 waves, 20 to 25 minutes each, with double and triple speed
-- 6 towers, archers, 2 traps, 6 town buildings and gold camps, with 37 final forms, plus 6 spells
+- 6 towers, 4 units for the walls, 2 traps, 6 town buildings and gold camps, with 43 final forms, plus 6 spells
 - Nineteen kinds of enemies, up to a thousand on screen
 - Call the next wave early for bonus gold, if you dare
 - Pick up where you left off at the start of the wave

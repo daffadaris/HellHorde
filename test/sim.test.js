@@ -21,7 +21,7 @@ function fight(spots, setup = () => {}) {
   setup(game);
   startWave(game);
   game.queue = [];
-  game.enemies = spots.map(([type, x, y, hp = 1e9]) => ({ type, def: { takes: {}, ...ENEMIES[type] }, hp, maxHp: hp, x, y, bridge: 0, over: false, cooldown: 0, rhythm: 0, slow: 0, slowLeft: 0, frozen: 0, hurt: 0, aim: 0, striking: false, left: Infinity }));
+  game.enemies = spots.map(([type, x, y, hp = 1e9]) => ({ type, def: { takes: {}, ...ENEMIES[type] }, hp, maxHp: hp, x, y, bridge: 0, over: false, cooldown: 0, rhythm: 0, slow: 0, slowLeft: 0, frozen: 0, hurt: 0, aim: 0, striking: false, marked: 0, marks: 0, left: Infinity }));
   return game;
 }
 const run = (game, seconds, each = () => {}) => { for (let t = 0; t < seconds / STEP && game.phase === 'fight'; t++) { step(game); each(game); } };
@@ -267,6 +267,27 @@ test('every form does something the plain tower can not', () => {
   assert.ok(fire.game.fires.length > 0);
   run(fire.game, 0.6); // the next shell is still being loaded
   assert.ok(fire.lost().some((l, i) => l > before[i]), 'the ground keeps burning');
+
+  const line = (n, type = 'imp') => Array.from({ length: n }, (_, i) => [type, -30 - i * 5, 0]);
+  const through = (form, level) => versus('spears', form, level, line(5), 0.6).all;
+  assert.ok(through(undefined, 1).filter((e) => e.hp < e.maxHp).length >= 3, 'a spear goes through several');
+  assert.ok(through('pinners', 4).some((e) => e.stun > 0), 'and a heavy one stops them');
+  const many = versus('spears', 'javelins', 4, line(1)).game;
+  step(many);
+  assert.equal(many.shots.length, 3);
+
+  const pots = versus('pots', undefined, 1, crowdOf(12), 1);
+  assert.ok(pots.lost().filter(Boolean).length >= 4, 'a pot hits a crowd');
+  assert.deepEqual(['imp', 'winged'].map((type) => versus('pots', undefined, 1, [[type, -40, 0]], 0.1).game.shots.length), [2, 0], 'but not what flies');
+  assert.ok(versus('pots', 'naphtha', 4, crowdOf(6), 1).game.fires.length > 0);
+  const lobbed = versus('pots', 'barrage', 5, crowdOf(6)).game;
+  step(lobbed);
+  assert.equal(lobbed.shots.length, KINDS.pots.forms.barrage.steps[1].lobs);
+
+  const shone = (form, level, spots) => versus('mages', form, level, spots, 0.1);
+  assert.deepEqual(shone(undefined, 1, [['imp', -30, 0, 1e3], ['brute', -40, 0, 1e6]]).lost(), [0, KINDS.mages.steps[0].dmg], 'light finds the toughest, through armor');
+  assert.equal(shone('stormers', 4, line(5)).lost().filter(Boolean).length, 5);
+  assert.ok(shone('hexers', 4, line(3)).all.every((e) => e.marked > 0 && e.marks === 0.2));
 
   const cold = versus('frost', 'blizzard', 4, [['imp', -40, 0], ['imp', 30, 30], ['imp', -20, -40]], 0.2).all;
   assert.ok(cold.every((e) => e.slowLeft > 0), 'a Blizzard reaches all around');

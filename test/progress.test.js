@@ -311,7 +311,7 @@ test('the Last stand saves the core once', () => {
 
 test('a battle takes two spells and five towers along, and every building', () => {
   const p = { ...readProgress(null), souls: 1e5 };
-  assert.deepEqual(p.kit, { powers: ['smite', 'meteor'], towers: ['bolt', 'cannon', 'frost', 'barracks'], buildings: ['mine', 'forge', 'mason'] });
+  assert.deepEqual(p.kit, { powers: ['smite', 'meteor'], towers: ['bolt', 'cannon', 'frost', 'barracks'], walls: ['archers'], buildings: ['mine', 'forge', 'mason'] });
   p.stars[3] = 1;
   for (const id of ['freeze', 'beam']) assert.ok(learn(p, id));
   assert.deepEqual([p.kit.powers.length, p.kit.towers.includes('beam')], [2, true]); // the fifth place went to the first new one
@@ -343,8 +343,8 @@ test('souls spent on what the game no longer has come back, and its places in th
   const old = { ...kept, tech: { ...kept.tech, gale: 1, tempest: 1, drum: 1, 'gale+': 5, fury: 1, hedge: 1 }, kit: { powers: ['fury', 'freeze'], towers: ['gale', 'bolt', 'drum'], buildings: ['treasury', 'market', 'mine'] } };
   const [p, plain] = [old, kept].map((o) => readProgress(JSON.stringify(o)));
   assert.deepEqual([p.tech, left(p)], [plain.tech, left(plain)]);
-  assert.deepEqual(p.kit, { powers: ['freeze', 'smite'], towers: ['bolt', 'cannon', 'frost', 'barracks'], buildings: ['mine', 'forge', 'mason', 'tavern'] });
-  const chosen = { powers: ['freeze'], towers: ['cannon'], buildings: ['mine'] }; // nothing of it is gone: towers and spells stay as they were packed
+  assert.deepEqual(p.kit, { powers: ['freeze', 'smite'], towers: ['bolt', 'cannon', 'frost', 'barracks'], walls: ['archers'], buildings: ['mine', 'forge', 'mason', 'tavern'] });
+  const chosen = { powers: ['freeze'], towers: ['cannon'], walls: ['archers'], buildings: ['mine'] }; // nothing of it is gone: towers and spells stay as they were packed
   assert.deepEqual(readProgress(JSON.stringify({ ...kept, kit: chosen })).kit, { ...chosen, buildings: ['mine', 'forge', 'mason', 'tavern'] });
 });
 

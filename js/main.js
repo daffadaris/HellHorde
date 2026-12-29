@@ -4,7 +4,7 @@ import {
 import { MAPS } from './maps.js';
 import {
   STEP, createGame, isGift, isShut, step, startWave, earlyBonus, enemiesLeft, build, upgrade, upgradeWall, wallPrice, sell, sellValue, repair, repairAll, repairPlan, repairCost,
-  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed, tear,
+  enemyHp, starsOf, price, income, maxHp, previewRoute, cast, rally, order, orderPlan, armsOf, coreMax, wallMax, manaMax, harvest, caravanAt, clearOut, invite, manaCost, aimed, tear,
 } from './sim.js';
 import { KIT, SOULS, canUse, isKnown, powerOf } from './tech.js';
 import { campaign } from './campaign.js';
@@ -19,8 +19,8 @@ import { AREA, FLAT, INK, ellipse, hash, ink, line as streak, shape } from './pa
 import { paintCreatures, silhouette, FOOTMEN, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
 import { MOUTH, net, tongue, webbed } from './bosses.js';
 import { newTower, mouth } from './forts.js';
-import { archer } from './army.js';
-import { WALL_TOP, wallSection, archers, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
+import { defender, firepot } from './garrison.js';
+import { WALL_TOP, wallSection, garrison, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
 import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from './magic.js';
 import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
@@ -96,11 +96,14 @@ function undo() {
   save();
   updateHud();
 }
+// A battle from before the units on the walls were chosen takes along those of the profile.
+function manWalls(run) { if (run.kit && !run.kit.some((id) => KIT.walls.all.includes(id))) run.kit.push(...progress.kit.walls); }
 function loadSave() {
   try {
     const run = { ...createGame(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; // fills in what older versions did not save
     run.kit ??= Object.values(progress.kit).flat(); // from before there was a choice
     if (!run.kit.some((id) => KIT.buildings.all.includes(id))) run.kit.push(...KIT.buildings.all); // from before buildings were chosen
+    manWalls(run);
     run.low = Math.min(run.low, run.coreHp); // from before there were stars
     clearOut(run);
     while (run.built.length < SLOTS.length) run.built.push(null); // from before there were camps
@@ -480,6 +483,21 @@ const onEvent = {
     }
   },
   ray() { sound('beam'); },
+  spell(e) { // the light of the mages, from one of their staffs
+    sound('spell');
+    const { a, b } = SECTIONS.find((o) => o.x === e.x && o.y === e.y);
+    const color = { stormers: '255,226,90', hexers: '208,122,255' }[e.form] ?? '150,232,255';
+    let [x, y] = [0, 0];
+    e.at.forEach((to, n) => {
+      if (!n || e.form !== 'stormers') { const t = between(0.15, 0.85); [x, y] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - 24]; }
+      const end = [to.x, to.y - 4];
+      if (e.form === 'stormers') strikeLine(x, y, ...end, color, 1.1, 0.24);
+      else flashes.push({ points: [[x, y], end], color, width: 1, life: 0.22, t: 0 });
+      play(e.form === 'stormers' ? 'zap' : 'steel', ...end, e.form ? 9 : 7, 0.28, { turn: Math.atan2(end[1] - y, end[0] - x) });
+      if (e.form === 'hexers') puff('ghost', ...end, 3.4, 0.5, { vy: -10, alpha: 0.7 });
+      [x, y] = end;
+    });
+  },
   loose(e) { sound('arrow'); arrows.push({ x: e.x, y: e.y + 4, tx: e.at.x, ty: e.at.y, t: 0 }); }, // arrows are drawn as if from a wall: 9 above and down to the feet
   arc(e) {
     sound('smite');
@@ -583,6 +601,7 @@ const onEvent = {
       rumble(1);
       return;
     }
+    if (e.kind === 'pots') { sound('pop'); explode(e.x, e.y, e.r * 0.8, 'fire', Math.random() < 0.25); return; }
     if (e.kind === 'cannon' || e.kind === 'ship' || e.kind === 'mangonel') {
       sound('shell');
       explode(e.x, e.y, e.r * (e.form === 'hellfire' ? 0.7 : 1));
@@ -1214,11 +1233,11 @@ function standing() {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   } });
-  SECTIONS.forEach((s, i) => { // a banner over every wall with archers on it
+  SECTIONS.forEach((s, i) => { // a banner over every wall with somebody on it
     const [w, b] = [game.walls[i], game.built[SLOTS.findIndex((o) => o.section === i)]];
     if (!w.hp || !b) return;
     const at = bannerAt({ ...s, level: w.level });
-    list.push({ y: at.y + 1, draw: () => put(sprite(`banner${b.level}${b.form}`, 21, (g) => banner(g, 0, 9, b.level, b.form)), at.x, at.y - WALL_TOP[w.level - 1] - 9) });
+    list.push({ y: at.y + 1, draw: () => put(sprite(`banner${b.kind}${b.level}${b.form}`, 21, (g) => banner(g, 0, 9, b.kind, b.level, b.form)), at.x, at.y - WALL_TOP[w.level - 1] - 9) });
   });
   for (const s of SECTIONS.filter(sideways)) list.push({ y: Math.min(s.a.y, s.b.y) + 2, draw: () => drawWalls([s]) }); // before both its corners
   return list.sort((a, b) => a.y - b.y);
@@ -1233,7 +1252,7 @@ function drawWalls(list) {
     const [w, b] = [game.walls[i], game.built[SLOTS.findIndex((o) => o.section === i)]];
     if (!w.hp) continue;
     if (game.built.some((o) => o?.form === 'thorn')) put(sprite(`thorns${i}`, 38, (g) => { g.translate(-s.x, -s.y); thorns(g, s); }), s.x, s.y);
-    if (b) put(sprite(`archers${i},${w.level},${b.level}${b.form}`, 38, (g) => { g.translate(-s.x, -s.y); archers(g, { ...s, level: w.level }, b.level, b.form); }), s.x, s.y);
+    if (b) put(sprite(`${b.kind}${i},${w.level},${b.level}${b.form}`, 46, (g) => { g.translate(-s.x, -s.y); garrison(g, { ...s, level: w.level }, b.kind, b.level, b.form); }), s.x, s.y);
   }
 }
 
@@ -1370,14 +1389,17 @@ function drawBeams() {
 }
 
 const BOLT = [[14, 1, 'rgba(255,255,255,.4)'], [9.4, 1.9, INK], [9, 0.9, '#e2b27a'], [3.4, 2.4, INK], [3, 1.4, '#f4f1ea']]; // [length, width, color]
+const SPEAR = [[16, 1.4, 'rgba(255,255,255,.35)'], [11, 1.9, INK], [10.6, 0.9, '#c08a50'], [3.6, 2.8, INK], [3.2, 1.7, '#dbe3ec']];
+const HARPOON = [[24, 2, 'rgba(255,255,255,.4)'], [14, 2.6, INK], [13.6, 1.4, '#c08a50'], [5.4, 4.4, INK], [4.9, 3, '#e6ecf4']];
 const IMPALER = [[34, 2, 'rgba(255,255,255,.45)'], [19.6, 3, INK], [19, 1.8, '#c98a4a'], [6.6, 4, INK], [6, 2.8, '#ffffff']];
+const LONG = { spears: SPEAR, pinners: HARPOON, impaler: IMPALER }; // whatever flies along a line, a Bolt if not here
 function drawShots() {
   const part = Math.min(1, owed / STEP);
   for (const s of game.shots) {
     const [x, ground] = [s.px + (s.x - s.px) * part, s.py + (s.y - s.py) * part];
-    if (s.kind === 'bolt') {
+    if (s.kind === 'bolt' || s.kind === 'spears') {
       const y = ground - 3 - 11 * (s.go / (s.arms.range * 1.1)); // sinks from the deck to the ground
-      for (const [len, width, color] of s.form === 'impaler' ? IMPALER : BOLT) {
+      for (const [len, width, color] of LONG[s.form] ?? LONG[s.kind] ?? BOLT) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.beginPath();
@@ -1393,6 +1415,13 @@ function drawShots() {
       ctx.globalAlpha = 0.9 * fade;
       put(sprite(`rider${stride}${s.dx < 0}`, 24, (g) => { g.scale(s.dx < 0 ? -1.15 : 1.15, 1.15); rider(g, stride); }), x, ground);
       ctx.globalAlpha = 1;
+      continue;
+    }
+    if (s.kind === 'pots') { // tumbles over the wall, its rag on fire
+      const up = (s.go / s.whole) * 22 + Math.sin(Math.PI * (s.go / s.whole)) * Math.min(20, s.whole * 0.3);
+      ctx.fillStyle = 'rgba(30,14,20,.3)';
+      ctx.fill(ellipse(x, ground, 2, 2 * FLAT));
+      put(sprite(`pot${s.form === 'naphtha'}`, 7, (g) => firepot(g, s.form === 'naphtha')), x, ground - up, calm.matches ? 0 : s.go * 0.09 * (s.dx < 0 ? 1 : -1));
       continue;
     }
     if (s.kind === 'griffin') { drawGriffin(x, ground - 16 - Math.sin(Math.PI * Math.min(1, s.go / s.whole)) * 14, Math.atan2(s.dy, s.dx), ground); continue; }
@@ -1782,7 +1811,7 @@ function hint() {
     if (open === 'plot') return { text: 'Build a Mine. It pays gold after every wave.', option: 'mine' };
     return { text: 'Now your economy. Tap the glowing plot in town.', spot: GUIDE_SPOTS.mine };
   }
-  if (!count('wall') && price(game, 'archers') <= game.gold) {
+  if (!count('wall') && canUse(game, 'archers') && price(game, 'archers') <= game.gold) {
     if (open === 'wall') return { text: 'Post archers on this wall.', option: 'archers' };
     return { text: 'Walls hold the horde back while your towers fire. Tap the gate.', spot: GUIDE_SPOTS.gate };
   }
@@ -1841,7 +1870,8 @@ function kindIcon(kind, level, form, size = 40) {
   if (TRAPS[kind]) return icon(size, KINDS[kind].radius + 1.5, (g) => TRAPS[form ?? kind](g, level));
   if (RELICS[kind]) return icon(40, 19, (g) => { g.translate(0, 6); RELICS[kind](g, true); });
   if (BUILDINGS[kind]) return tallIcon(size, 15.5, 4, (g) => BUILDINGS[form ?? kind](g, level));
-  return icon(size, 9.4, (g) => { for (const [x, y] of [[-3.8, 5], [0.8, 7.8]]) { g.save(); g.translate(x, y); archer(g, level, form); g.restore(); } });
+  const k = { spears: 0.84, pots: 0.8, mages: 0.72 }[kind] ?? 1; // two of them, however tall
+  return icon(size, 9.4, (g) => { for (const [x, y] of [[-3.8, 5], [0.8, 7.8]]) { g.save(); g.translate(x, y); g.scale(k, k); defender(g, kind, level, form); g.restore(); } });
 }
 function manIcon(type, size) { // a soldier as he stands, cut out of the sheet and as large as the icon allows
   return icon(size, 12, (g) => {
@@ -1974,6 +2004,15 @@ function stats(kind, level, form, of = game) {
     archers: () => `${t.arrows} arrows a volley, ${t.dmg} damage each`,
     marksmen: () => `${t.arrows} arrows, ${t.dmg} damage, ignore armor${t.finish ? `, kill anyone left under ${percent(t.finish)} health` : ''}`,
     torch: () => `${t.arrows} arrows, ${t.dmg} damage, then ${t.burn} a second for 3 seconds${t.catching ? ', fire spreads from the dead' : ''}`,
+    spears: () => `${t.dmg} damage to ${t.pierce} in a line`,
+    javelins: () => `${t.fan} spears at once, ${t.dmg} damage to ${t.pierce} each`,
+    pinners: () => `${t.dmg} damage to ${t.pierce} in a line, stuns ${t.stun} seconds`,
+    pots: () => `${t.lobs} pots of fire at a time, ${t.dmg} damage to everyone near each. Can't hit flyers`,
+    barrage: () => `${t.lobs} pots of fire at a time, ${t.dmg} damage to everyone near each. Can't hit flyers`,
+    naphtha: () => `${t.lobs} jars at a time, ${t.dmg} damage, then burning ground: ${t.fire} a second for ${t.lasts} seconds. Can't hit flyers`,
+    mages: () => `Light hits the ${t.bolts > 1 ? `${t.bolts} toughest` : 'toughest'}, ${t.dmg} damage${t.bolts > 1 ? ' each' : ''}, ignores armor`,
+    stormers: () => `Lightning jumps through ${t.jumps} of them, ${t.dmg} damage each, ignores armor`,
+    hexers: () => `Hits the ${t.bolts} toughest for ${t.dmg}, ignores armor. For ${t.lasts} seconds they take ${percent(t.hex)} more damage from everything`,
     tar: () => `Slows ${percent(t.drag)}`,
     pitch: () => `Slows ${percent(t.drag)} and burns for ${t.burn} a second`,
     grasp: () => `Slows ${percent(t.drag)}, holds each for ${t.hold} seconds`,
@@ -2001,27 +2040,29 @@ function stats(kind, level, form, of = game) {
     griffin: () => `Dives on the thickest crowd in a wide reach: ${t.dmg} damage to everyone there. Hits flyers too`,
     sluice: () => `When its road is crowded, it lets lava down it: ${t.pours} damage a second for ${t.lasts} seconds. Can't hit flyers`,
     lodge: () => `${t.men} rangers hold the road. Each shoots an arrow a second, ${t.arrow} damage, at flyers too`,
-    forge: () => `Towers and archers cost ${percent(t.discount)} less`,
-    guild: () => `Towers and archers cost ${percent(t.discount)} less`,
-    runes: () => `Towers and archers ${percent(t.discount)} cheaper. After every spell all your towers and soldiers hit ${percent(t.runs)} harder for ${t.holds} seconds`,
+    forge: () => `Towers and wall units cost ${percent(t.discount)} less`,
+    guild: () => `Towers and wall units cost ${percent(t.discount)} less`,
+    runes: () => `Towers and wall units ${percent(t.discount)} cheaper. After every spell all your towers and soldiers hit ${percent(t.runs)} harder for ${t.holds} seconds`,
     school: () => `Spells cost ${percent(t.thrift)} less mana and hit ${percent(t.might)} harder`,
     frugal: () => `Spells cost ${percent(t.thrift)} less mana and hit ${percent(t.might)} harder`,
     echo: () => `Every spell strikes a second time at ${percent(t.echoes)} strength. Spells cost ${percent(t.thrift)} less and hit ${percent(t.might)} harder`,
-    lookout: () => `Towers and archers reach ${percent(t.sight)} further`,
-    eagle: () => `Towers and archers reach ${percent(t.sight)} further`,
+    lookout: () => `Towers and wall units reach ${percent(t.sight)} further`,
+    eagle: () => `Towers and wall units reach ${percent(t.sight)} further`,
     marker: () => `The strongest devil on the field takes ${percent(t.marks)} more damage from everything. Towers reach ${percent(t.sight)} further`,
     alarm: () => `When a wall falls, all towers shoot twice as fast for ${Math.round(t.rings)} seconds. Towers reach ${percent(t.sight)} further`,
     tavern: () => `${t.brawlers} brawlers fight at the gates, ${t.dmg} damage a blow. Whoever falls is back for the next wave`,
     feast: () => `${t.brawlers} brawlers fight at the gates, ${t.dmg} damage a blow. Whoever falls is back for the next wave`,
     heroes: () => `A hero fights for you and is back for every wave. You choose which of the three sits at the table`,
     fallen: () => `Up to ${t.recalls} of your people who fell come back as ghosts when the next wave starts. ${t.brawlers} brawlers fight at the gates`,
-    war: () => `Towers and archers ${percent(t.discount)} cheaper, ${percent(t.edge)} more damage`,
+    war: () => `Towers and wall units ${percent(t.discount)} cheaper, ${percent(t.edge)} more damage`,
   }[form ?? kind]();
 }
 const GOOD_AT = { // a few words each: they have to fit on a card
   hook: 'Drags one back', chains: 'Drags many back', crusher: 'Crushes the biggest', slinger: 'Throws devils',
   bolt: 'Hits a line', cannon: 'Hits a crowd', frost: 'Slows them', beam: 'Melts one', barracks: 'Holds a road', 
   archers: 'Arrows from above', tar: 'Slows them', spikes: 'Swallows', mine: 'Steady gold', mason: 'Mends walls', forge: 'Cuts prices', camp: 'Gold every wave',
+  spears: 'Through a line', javelins: 'Many at a time', pinners: 'Stops a line',
+  pots: 'Against crowds', barrage: 'A rain of pots', naphtha: 'Burning ground', mages: 'Against armor', stormers: 'Lightning that jumps', hexers: 'Weakens the toughest',
   storm: 'Against swarms', impaler: 'Against the big ones', quake: 'Stops a rush', hellfire: 'Holds a road',
   blizzard: 'Holds an area', shatter: 'Helps other towers', marksmen: 'Against the toughest', torch: 'Against swarms',
   shields: 'Holds firm', hunters: 'Big game', 
@@ -2105,6 +2146,23 @@ function showTip(options = []) {
   tip.style.top = `${top}px`;
 }
 
+// What the core orders for all walls at once, once the tech tree has it. All of them or none: a card stays grey until the gold is there for every one.
+function orders() {
+  const card = (wish, name, more, picture) => {
+    const { at, cost } = orderPlan(game, wish);
+    if (!at.length) return [];
+    const walls = `${at.length} wall${at.length > 1 ? 's' : ''}`;
+    return [{ name, info: `× ${at.length}`, more: `${more(walls)}. All at once or not at all`, cost, picture, act: () => order(game, wish), at: wish.what === 'walls' ? at.map((i) => SLOTS.findIndex((s) => s.section === i)) : at }];
+  };
+  const units = KIT.walls.all.filter((kind) => canUse(game, kind));
+  return [
+    ...card({ what: 'walls' }, 'Raise all walls', (n) => `Raises ${n} by one level each${game.walls.some((w) => !w.hp) ? '. Repair the breached ones first' : ''}`, () => wallIcon(3)),
+    ...card({ what: 'raise' }, 'Train all', (n) => `Raises everyone on ${n} by one level`, () => signIcon('up', 34)),
+    ...units.flatMap((kind) => card({ what: 'fill', kind }, KINDS[kind].name, (n) => `Posts them on ${n} without anybody. ${stats(kind, 1)}`, () => kindIcon(kind, 1))),
+    ...units.flatMap((kind) => Object.entries(KINDS[kind].forms).flatMap(([form, f]) => card({ what: 'form', kind, form }, f.name, (n) => `Turns all ${KINDS[kind].name.toLowerCase()} of level ${FORM_LEVEL - 1} into this form, for good, on ${n}. ${stats(kind, FORM_LEVEL, form)}`, () => kindIcon(kind, FORM_LEVEL, form)))),
+  ];
+}
+
 let menuShown = '';
 function updateMenu() {
   const menu = $('menu');
@@ -2135,7 +2193,9 @@ function updateMenu() {
     levels = [w.level, WALL.hp.length];
     note = `${Math.ceil(w.hp)}/${wallMax(game, w.level)} health`;
     options.push(...wallOptions(spot.section));
-  } else if (selected !== 'core') {
+  } else if (selected === 'core') {
+    options.push(...orders());
+  } else {
     title = { tower: 'Build a tower', trap: 'Dig a trap', plot: 'Build economy', claim: 'Claim this gold' }[spot.place] ?? KINDS[spot.place].name;
     note = spot.place === 'claim' ? 'Outside the wall. Hounds and Raiders attack it, so guard it with towers.' : RELICS[spot.place] ? 'Only on this map. You pay once, and it needs no upgrades.' : '';
   }
@@ -2160,7 +2220,7 @@ function updateMenu() {
   const what = spot.place === 'wall' ? `wall${spot.section}` : selected;
   const fix = game.phase === 'build' && repairCost(game, what);
   if (fix) options.push({ name: 'Repair', info: 'Back to full health', cost: fix, picture: () => signIcon('hammer', 34), act: () => repair(game, what) });
-  if (b) options.push({ name: spot.place === 'wall' ? 'Dismiss archers' : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(game, b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
+  if (b) options.push({ name: spot.place === 'wall' ? `Dismiss ${KINDS[b.kind].name.toLowerCase()}` : b.kind === 'cave' ? 'Dismiss the giant' : b.kind === 'lodge' ? 'Dismiss the rangers' : b.kind === 'ship' ? 'Dismiss the corsairs' : b.kind === 'tomb' ? 'Dismiss the knights' : b.kind === 'caravan' ? 'Dismiss the caravan' : b.kind === 'griffin' ? 'Free the griffin' : 'Sell', info: 'Frees spot', more: 'Frees this spot', cost: -sellValue(game, b), sound: 'sell', picture: () => signIcon('coin', 30), act: () => sell(game, selected) });
 
   shownOptions = options;
   const wanted = hint()?.option;
@@ -2218,6 +2278,7 @@ function choose(option) {
   const [slot, was] = [selected, game.built[selected] && { ...game.built[selected] }];
   if (!change(option.act)) return;
   if (SLOTS[slot]) showWork(slot, was);
+  for (const i of option.at ?? []) { fresh[i] = clock; play('build', SLOTS[i].x, SLOTS[i].y + 3, 15, 0.7); planks(SLOTS[i].x, SLOTS[i].y, 5); }
   sound(option.sound ?? 'build');
   if (guiding) select(null); // the open menu would cover the next spot
   updateHud();
@@ -2286,7 +2347,7 @@ const again = () => newRun(game.hard);
 
 const HOW_TO = [
   [() => enemyIcon('imp', 36), 'The horde crosses the rift where your towers cover it least. The arrows show its plan. Tap the coming wave to see what stops it.'],
-  [() => wallIcon(2), 'Walls hold it back. Thicken them, post archers on them and dig traps on the roads. Once inside, the horde goes for your buildings, then the core.'],
+  [() => wallIcon(2), 'Walls hold it back. Thicken them, post archers and others on them and dig traps on the roads. Once inside, the horde goes for your buildings, then the core.'],
   [() => kindIcon('barracks', 2), 'A Barracks sends soldiers to hold the road. Tap it to move them. Every map also has a ruin to restore and a helper to hire: look for the signs.'],
   [() => kindIcon('mine', 3), 'Your town pays after every wave. Gold camps outside the wall pay most, but Hounds and Raiders attack them.'],
   [() => kindIcon('bolt', 4, 'storm'), 'After level 3, what you build takes one of its forms, for good. You open them in the tech tree.'],
@@ -2338,7 +2399,7 @@ function kingdomScreen(then) {
   const take = $('cover').querySelector('.primary');
   function wear(id) {
     dress(id);
-    sample.replaceChildren(icon(108, 24, (g) => { g.translate(-9, 14); cornerWall(g, 0, 0); cornerRoof(g, 0, 0); g.translate(20, 3); g.scale(1.5, 1.5); archer(g, 1); }));
+    sample.replaceChildren(icon(108, 24, (g) => { g.translate(-9, 14); cornerWall(g, 0, 0); cornerRoof(g, 0, 0); g.translate(20, 3); g.scale(1.5, 1.5); defender(g, 'archers', 1); }));
     take.textContent = `Choose ${KINGDOMS[id].name.toLowerCase()}`;
   }
   wear(kingdom);
@@ -2388,6 +2449,7 @@ function loadNow() {
     const run = thaw(localStorage.getItem(NOW_KEY));
     while (run.built.length < SLOTS.length) run.built.push(null); // from before there was a Bigger town
     if (clearOut(run)) return null; // the start of the wave will do
+    manWalls(run);
     return run.built.length === SLOTS.length && run.walls.length === SECTIONS.length ? { ...createGame(), ...run } : null; // fills in what an older version did not have
   } catch { return null; }
 }

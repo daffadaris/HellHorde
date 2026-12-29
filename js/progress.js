@@ -24,7 +24,7 @@ const whole = (n) => Math.max(0, Math.floor(Number(n)) || 0);
 
 /** Reads what was saved; anything odd in it counts as nothing. `won` is the furthest map won, from before there were stars. */
 export function readProgress(text, won = 0) {
-  const p = { stars: {}, trials: {}, souls: 0, tech: {}, kit: { powers: [], towers: [], buildings: [] }, kingdom: null };
+  const p = { stars: {}, trials: {}, souls: 0, tech: {}, kit: Object.fromEntries(Object.keys(KIT).map((part) => [part, []])), kingdom: null };
   let old = {};
   try { old = JSON.parse(text) ?? {}; } catch { /* unreadable: start afresh */ }
   for (const { id } of MAPS) {
@@ -38,7 +38,7 @@ export function readProgress(text, won = 0) {
   if (left(p) < 0) p.tech = {};
   for (const part of Object.keys(KIT)) if (Array.isArray(old.kit?.[part])) p.kit[part] = [...new Set(old.kit[part])].filter((id) => KIT[part].all.includes(id) && rankIn(p, id)).slice(0, kitMax(p, part));
   if (!p.kit.towers.length) fillKit(p);
-  else fillKit(p, Object.keys(KIT).filter((part) => { const { all } = KIT[part]; return all.length <= kitMax(p, part) || old.kit[part]?.some?.((id) => !all.includes(id)); })); // where there is nothing to choose, or something the game no longer has
+  else fillKit(p, Object.keys(KIT).filter((part) => { const { all } = KIT[part]; return all.length <= kitMax(p, part) || !Array.isArray(old.kit[part]) || old.kit[part]?.some?.((id) => !all.includes(id)); })); // where there is nothing to choose, a part from after the save, or something the game no longer has
   return p;
 }
 // Takes along what is known, as far as there is room.
@@ -95,12 +95,13 @@ function comeAlong(p, id) { // a new one does while there is room
 }
 export const forget = (p) => { p.tech = {}; fillKit(p); };
 
-/** Takes a spell, tower or building along, or leaves it at home. False when there is no room, or when no tower would be left. */
+const NEEDED = ['towers', 'walls']; // one of these has to come along
+/** Takes a spell, tower, wall unit or building along, or leaves it at home. False when there is no room, or when no tower or nobody for the walls would be left. */
 export function pack(p, id) {
   const part = kitPart(id);
   const along = p.kit[part];
   if (along.includes(id)) {
-    if (part === 'towers' && along.length === 1) return false;
+    if (NEEDED.includes(part) && along.length === 1) return false;
     p.kit[part] = along.filter((o) => o !== id);
     return true;
   }

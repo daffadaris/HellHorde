@@ -11,7 +11,7 @@ const ARMS = ['bolt', 'cannon', 'frost', 'beam', 'barracks', 'archers', 'tar', '
 
 // How many enemies one shot of a kind usually hits, by how tightly they pack.
 const CROWD = { mite: 1.5, imp: 1, hound: 0.8, raider: 0.7, brute: 0.45, tusker: 0.1, headsman: 0.1, gatehound: 0.1, maw: 0.1, widow: 0.1, warlord: 0.1, bomber: 0.7, shaman: 0.4, winged: 0.7, brood: 0.45, digger: 0.55, caller: 0.4, risen: 1, scorpion: 0.5, salamander: 0.5 };
-const reach = (g) => Math.min(g.pierce, 9) * 0.6 * (1 + ((g.fan ?? 1) - 1) * 0.6) || g.arrows || ((g.splash ?? g.range * 0.35) / 6) ** 2;
+const reach = (g) => Math.min(g.pierce, 9) * 0.6 * (1 + ((g.fan ?? 1) - 1) * 0.6) || g.arrows || (g.bolts ? g.bolts * (g.jumps ?? 1) : (g.lobs ?? 1) * ((g.splash ?? g.range * 0.35) / 6) ** 2);
 
 // How well a kind works on the enemies of the next three waves, weighted by their health.
 function fit(game, kind, g) {
@@ -145,8 +145,8 @@ export function caster(game) {
 
 /** What someone has researched who won the first battles: every door open, and a little of everything better. */
 export const SOME_TECH = allOpen({ 'bolt+': 2, 'cannon+': 2, 'frost+': 1, 'beam+': 2, 'archers+': 2, drill: 2, blades: 1, chest: 3 });
-/** The two spells, five towers and six buildings they take along. */
-export const SOME_KIT = ['smite', 'meteor', 'bolt', 'cannon', 'frost', 'beam', 'barracks', 'mine', 'forge', 'mason', 'school', 'lookout', 'tavern'];
+/** The two spells, five towers, the unit for the walls and the six buildings they take along. */
+export const SOME_KIT = ['smite', 'meteor', 'bolt', 'cannon', 'frost', 'beam', 'barracks', 'archers', 'mine', 'forge', 'mason', 'school', 'lookout', 'tavern'];
 
 /** Plays a whole game. `early` calls every wave as soon as the game allows it. */
 export function play(bot, seed, { early = false, hands = caster, setup } = {}) {
