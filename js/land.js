@@ -1,9 +1,9 @@
 // The big map as one still picture: every country in its own colors, burnt until its battles are won. What moves on it is in js/life.js.
-import { hash, darker, lighter, mix as mixed, rgb, ellipse, shape, ink, cel, line, glow, shadow, rock } from './paint.js';
+import { hash, darker, lighter, mix as mixed, rgb, ellipse, shape, rect, ink, cel, line, glow, shadow, rock } from './paint.js';
 import { acacia, bush, cactus, cypress, deadTree, oak, olive, poplar, reeds, spire, tree, willow } from './scenery.js';
 import { chasm, gate, mesa, mill, nets, pine, pool, ruin, seaRock, sheep, skulls, stake, tent, tower, vent, vines } from './props.js';
-import { EDGE, HOME, LAND, beside, bridges, inside, isLand, kinds, land, near, outline, outlines, ownerOf, rivers, road, shares, spotAt, way } from './realm.js';
-import { TILES, around, corner, middle, tileAt } from './tiles.js';
+import { EDGE, HOME, LAND, beside, bridges, inside, isLand, kinds, land, near, outline, ownerOf, rivers, road, shares, spotAt, way } from './realm.js';
+import { TILES, around, middle, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 import { FLEET } from './boats.js';
 import { coastline, lighthouse, reef } from './seasights.js';
@@ -42,88 +42,112 @@ const CRUST = (() => { // cracks between the plates of the burnt ground
   }
   return p;
 })();
+const GRASS = (() => { // light hand-drawn grass ticks on open green ground
+  const p = new Path2D();
+  for (let j = 0; j < 44; j++) for (let i = 0; i < 58; i++) {
+    if (hash(i * 7 + 3, j * 11 + 5) > 0.36) continue;
+    const [x, y] = [-EDGE + i * 24 + (hash(i, j + 17) - 0.5) * 18, j * 17 - 150 + (hash(j + 31, i) - 0.5) * 12];
+    p.moveTo(x - 2, y); p.lineTo(x - 3, y - 2.6);
+    p.moveTo(x, y + 0.4); p.lineTo(x + 0.4, y - 3.2);
+    p.moveTo(x + 2, y); p.lineTo(x + 3.2, y - 2.2);
+  }
+  return p;
+})();
 const blend = (a, b, t) => { const [p, q] = [rgb(a), rgb(b)]; return `#${mixed(p, q, t).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`; };
 const every = Array.from({ length: TILES }, (_, t) => t);
 const LANDS = every.filter(isLand);
-const hexes = (tiles, size = 1) => tiles.reduce((all, t) => { all.addPath(shape(...[0, 1, 2, 3, 4, 5].map((n) => corner(t, n, size)))); return all; }, new Path2D());
-const LANDGRID = hexes(LANDS);
-const SEAGRID = hexes(every.filter((t) => !isLand(t)));
-const ICE = outline((t) => kinds[t] === 'i');
-const ICEGRID = hexes(every.filter((t) => kinds[t] === 'i'));
-const shelves = [1, 2, 3].map((far) => { // the sea up to so many tiles from the land
+const ICE = outline((t) => kinds[t] === 'i', { passes: 2, step: 6.5, crag: 5.5, scale: 22 });
+const COUNTRIES = Array.from({ length: HOME + 1 }, (_, n) => outline((t) => isLand(t) && ownerOf(t) === n, { passes: 4, step: 5.5, crag: 7, scale: 36 }));
+const SNOW = outline((t) => isLand(t) && kinds[t] < 'a', { passes: 4, step: 5, crag: 6, scale: 30 });
+const WOODFLOOR = outline((t) => isLand(t) && kinds[t].toLowerCase() === 't', { passes: 4, step: 5, crag: 6, scale: 28 });
+const ROCKFLOOR = outline((t) => isLand(t) && kinds[t].toLowerCase() === 'm', { passes: 4, step: 5, crag: 5.5, scale: 26 });
+const MEADOW = outline((t) => isLand(t) && kinds[t] === 'p' && hash(t, 9) > 0.5, { passes: 4, step: 5.5, crag: 6, scale: 30 });
+const shelves = [1, 2].map((far) => { // shallow water shelves around the coast
   let reach = new Set(LANDS);
   for (let i = 0; i < far; i++) reach = new Set([...reach].flatMap((t) => [t, ...around(t)]));
-  return outline((t) => reach.has(t));
+  return outline((t) => reach.has(t), { passes: 5, step: 6, crag: 5.5, scale: 38 });
 }).reverse();
 
 function sea(g) {
   g.fillStyle = SEA[0];
   g.fillRect(-EDGE, -EDGE, LAND.w + EDGE * 2, LAND.h + EDGE * 2);
   shelves.forEach((path, i) => { g.fillStyle = SEA[i + 1]; g.fill(path); });
-  g.lineWidth = 0.7;
-  g.strokeStyle = 'rgba(255,255,255,.17)';
-  g.stroke(SEAGRID);
-  g.lineWidth = 5;
-  g.strokeStyle = '#eefaf4';
-  g.stroke(land); // surf
+  // Crisp coastal shallows and hand-drawn water ripple rings hugging the shore and cliff base.
+  g.lineJoin = 'round';
+  g.save();
+  g.translate(0, 3.5);
+  for (const [w, color] of [[24, SEA[2]], [14, SEA[3]], [10, SEA[2]], [6.5, '#eefaf4']]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(land); }
+  g.restore();
+  for (const [w, color] of [[6, '#eefaf4']]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(land); }
   for (let i = 0; i < 260; i++) { // waves
     const [x, y] = [-EDGE + hash(i, 1) * 1360, -40 + hash(1, i) * 620];
     if (![-14, 0, 14].some((d) => inside(shelves[1], x + d, y) || inside(ICE, x + d, y))) line(g, [[x - 6, y], [x - 3, y - 1.6], [x, y], [x + 3, y - 1.6], [x + 6, y]], 1, i % 3 ? '#8fd6de' : SEA[4]);
   }
-  ink(g, ICE, '#eef6f6', 1.2, '#5b8aa0');
-  g.lineWidth = 0.7;
-  g.strokeStyle = '#c3dbe3';
-  g.stroke(ICEGRID);
-  g.lineWidth = 1.2;
-  g.strokeStyle = '#5b8aa0';
-  g.stroke(ICE);
+  // Ice floes with subtle thickness edge underneath.
+  g.save();
+  g.translate(0, 2.4);
+  ink(g, ICE, '#8eb6c6', 1.1, '#3e6478');
+  g.restore();
+  ink(g, ICE, '#eef6f6', 1.1, '#4f7a90');
 }
-/** The color of a tile: that of its country, or of the next one here and there near a border, and of what stands on it. */
+/** The color of a tile: that of its country and of what stands on it. */
 const tone = (t, burnt) => {
   const kind = kinds[t];
-  const [x, y] = middle(t);
-  const stray = tileAt(x + (hash(t, 5) - 0.5) * 46, y + (hash(5, t) - 0.5) * 46);
-  const c = GROUND[+burnt].lean[ownerOf(isLand(stray) ? stray : t)];
-  const base = kind < 'a' ? NORTH[+burnt][0] : hash(t, 9) > 0.5 ? lighter(c, 0.045) : c;
+  const c = GROUND[+burnt].lean[ownerOf(t)];
+  const base = kind < 'a' ? NORTH[+burnt][0] : c;
   return { t: darker(base, 0.1), m: burnt ? '#51464f' : blend('#a3968a', base, 0.25) }[kind.toLowerCase()] ?? base;
 };
 /** All ground, all burnt or all alive, inside a clip of where it is so. */
 function floor(g, burnt) {
   const c = GROUND[+burnt];
-  for (const t of LANDS) {
-    const path = hexes([t]);
-    g.fillStyle = g.strokeStyle = tone(t, burnt);
-    g.lineWidth = 0.6;
-    g.fill(path);
-    g.stroke(path);
-    if (burnt || kinds[t] !== 'p') continue;
-    const [x, y] = middle(t);
-    if (ownerOf(t) === 3) line(g, [[x - 8, y + 1.8], [x - 3, y - 0.8], [x + 3, y - 0.4], [x + 8, y + 2]], 1, hash(t, 2) > 0.5 ? '#cfa35e' : '#f4deaa'); // dunes
+  if (burnt) {
+    // Raised coastal cliff face dropping down into the sea, giving the continents thickness.
+    g.save();
+    g.translate(0, 4.6);
+    ink(g, land, '#2f242c', 1.4, '#2b1a14');
+    g.restore();
   }
   g.save();
   g.clip(land);
-  if (burnt) { g.globalAlpha = 0.3; g.lineCap = 'round'; g.lineWidth = 1; g.strokeStyle = c.rim; g.stroke(CRUST); g.globalAlpha = 1; }
-  g.lineWidth = 0.8;
-  g.strokeStyle = burnt ? 'rgba(30,18,26,.55)' : 'rgba(70,74,22,.22)';
-  g.stroke(LANDGRID);
+  g.fillStyle = c.top;
+  g.fill(land);
   g.lineJoin = 'round';
-  for (const [w, color] of burnt ? [[7, '#4a3f45'], [5.6, '#6f6262']] : [[7.4, '#c9ab62'], [6, '#f0dda4']]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(land); } // the beach
+  g.lineWidth = 4;
+  COUNTRIES.forEach((path, n) => { g.fillStyle = g.strokeStyle = c.lean[n]; g.fill(path); g.stroke(path); });
+  g.fillStyle = burnt ? 'rgba(255,240,220,.04)' : 'rgba(255,250,215,.1)';
+  g.fill(MEADOW);
+  g.fillStyle = NORTH[+burnt][0];
+  g.fill(SNOW);
+  g.fillStyle = burnt ? 'rgba(24,14,24,.24)' : 'rgba(38,48,14,.14)';
+  g.fill(WOODFLOOR);
+  g.fillStyle = burnt ? '#51464f' : 'rgba(163,150,138,.66)';
+  g.fill(ROCKFLOOR);
+  if (!burnt) {
+    g.globalAlpha = 0.28; g.lineCap = 'round'; g.lineWidth = 0.9; g.strokeStyle = c.rim; g.stroke(GRASS); g.globalAlpha = 1;
+    for (const t of LANDS) if (kinds[t] === 'p' && ownerOf(t) === 3) {
+      const [x, y] = middle(t);
+      line(g, [[x - 8, y + 1.8], [x - 3, y - 0.8], [x + 3, y - 0.4], [x + 8, y + 2]], 1, hash(t, 2) > 0.5 ? '#cfa35e' : '#f4deaa'); // dunes
+    }
+  }
+  if (burnt) { g.globalAlpha = 0.36; g.lineCap = 'round'; g.lineWidth = 1; g.strokeStyle = c.rim; g.stroke(CRUST); g.globalAlpha = 1; }
+  for (const [w, color] of burnt ? [[6.2, '#4a3f45'], [4.4, '#6b5e60']] : [[6.4, '#c2a258'], [4.6, '#edd89e']]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(land); } // coastal rim / beach
   g.restore();
-  g.lineWidth = 1.1;
-  g.strokeStyle = burnt ? c.rim : '#a07a3e';
+  g.lineJoin = 'round';
+  g.lineWidth = 1.6;
+  g.strokeStyle = '#2b1a14';
   g.stroke(land);
   if (!burnt) FARMS.forEach((t) => farm(g, t));
 }
 
 // What the living ground of a country is marked by.
-const farm = (g, t) => { // the whole tile under the plough, in three parcels between hedges
+const farm = (g, t) => { // the field under the plough, in three parcels between hedges
   const [x, y] = middle(t);
   const turn = [0.25, -0.3, 1.2][Math.floor(hash(t, 61) * 3)];
   const crops = [['#e6c659', '#c99f38'], ['#a9c043', '#7f9c2c'], ['#c4cf57', '#9aae38'], ['#b98a4c', '#94683a']];
   g.save();
-  g.clip(hexes([t], 0.95));
   g.translate(x, y);
   g.rotate(turn);
+  g.clip(rect(-10.5, -9.5, 21, 19, 5.5));
   [[-15, -15, 30, 11.5], [-15, -2.5, 15.5, 18], [1.5, -2.5, 14, 18]].forEach(([u, v, w, h], i) => {
     const [soil, row] = crops[Math.floor(hash(t * 3 + i, 63) * crops.length)];
     g.fillStyle = soil;
@@ -341,15 +365,20 @@ export function paintLand(canvas, { k, ox, oy, battles, only, grown = 1 }) {
   const base = (q) => { q.setTransform(k, 0, 0, k, ox * k, oy * k); return q; };
   base(g);
   const parts = shares(seats(battles));
-  const union = (keep) => parts.reduce((all, { path }, i) => { if (keep(battles[i])) all.addPath(path); return all; }, new Path2D());
-  const healed = union((b) => b.won);
-  healed.addPath(outlines[HOME]);
+  const healedTiles = new Set(LANDS.filter((t) => ownerOf(t) === HOME));
+  parts.forEach(({ tiles }, i) => { if (battles[i].won) tiles.forEach((t) => healedTiles.add(t)); });
+  const healed = outline((t) => healedTiles.has(t));
   const alive = (x, y) => inside(healed, x, y);
 
   if (!only) sea(g);
   floor(g, true);
   lines(g, true);
   for (const [x, y] of CHASMS) if (!alive(x, y)) chasm(g, [[x - 10, y, 0.4], [x - 3, y + 2, 2.4], [x + 4, y - 1, 2.6], [x + 10, y + 1, 0.4]]);
+  g.save();
+  g.translate(0, 4.6);
+  g.clip(healed);
+  ink(g, land, '#7b5b3a', 1.4, '#2b1a14');
+  g.restore();
   g.save();
   g.clip(healed);
   floor(g, false);
@@ -422,15 +451,25 @@ export function paintLand(canvas, { k, ox, oy, battles, only, grown = 1 }) {
   }
 
   // Smoke dims what cannot be reached yet, so the next battle stands out.
-  g.save();
-  g.clip(land);
-  g.fillStyle = `rgba(24,12,24,${only ? 0.24 : 0.5})`; // small as it is there, all would be black
-  parts.forEach(({ path }, i) => { if (!battles[i].open) g.fill(path); });
-  if (!battles.every((b) => b.won)) outlines.forEach((path, n) => { if (n !== HOME && !parts.some((p) => p.country === n)) g.fill(path); });
-  g.restore();
+  const smoked = new Set();
+  parts.forEach(({ tiles }, i) => { if (!battles[i].open) tiles.forEach((t) => smoked.add(t)); });
+  if (!battles.every((b) => b.won)) {
+    const claimed = new Set(parts.map((p) => p.country));
+    LANDS.forEach((t) => { const c = ownerOf(t); if (c !== HOME && !claimed.has(c)) smoked.add(t); });
+  }
+  if (smoked.size) {
+    g.save();
+    g.clip(land);
+    g.fillStyle = `rgba(24,12,24,${only ? 0.24 : 0.5})`; // small as it is there, all would be black
+    g.fill(outline((t) => smoked.has(t)));
+    g.restore();
+  }
   if (only) {
+    const cut = outline((t) => other.has(t));
     g.globalCompositeOperation = 'destination-out';
-    g.fill(hexes([...other], 1.3));
+    g.lineWidth = 10;
+    g.lineJoin = 'round';
+    for (const dy of [0, 5]) { g.save(); g.translate(0, dy); g.fill(cut); g.stroke(cut); g.restore(); }
     g.globalCompositeOperation = 'source-over';
     return alive;
   }

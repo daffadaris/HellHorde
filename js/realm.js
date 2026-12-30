@@ -1,6 +1,6 @@
 // Where everything lies on the big map: the tiles of the land, the road with its places, the rivers and the countries, all made by art/world.js.
 // In units; LAND is always on the screen and the picture goes on EDGE past it.
-import { shape } from './paint.js';
+import { smooth } from './paint.js';
 import { TILES, middle, rims, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 
@@ -37,8 +37,8 @@ export const road = (from, to) => way.slice(STOPS[from - 1] * 10, STOPS[to - 1] 
 export const { kinds } = WORLD;
 const every = Array.from({ length: TILES }, (_, t) => t);
 export const isLand = (t) => kinds[t] !== '~' && kinds[t] !== 'i';
-/** One path around all tiles for which `has(t)` holds. */
-export const outline = (has) => rims(has).reduce((all, pts) => { all.addPath(shape(...pts)); return all; }, new Path2D());
+/** One smooth path around all tiles for which `has(t)` holds. */
+export const outline = (has, opts) => rims(has).reduce((all, pts) => { all.addPath(smooth(pts, opts)); return all; }, new Path2D());
 export const land = outline(isLand);
 
 // x, y and half the width. The first springs from the jaws of the Mouth, the second falls from the ring of stones.

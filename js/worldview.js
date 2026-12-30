@@ -1,6 +1,6 @@
 // The whole world: six continents in one sea, seen from far up in the same small tiles as the big map. All but the first lie in shadow until they are made.
 import { MAPS } from './maps.js';
-import { ellipse, fbm, hash, ink, shape } from './paint.js';
+import { ellipse, fbm, hash, ink, shape, smooth } from './paint.js';
 import { banner, seaRock } from './props.js';
 import { hold, steer } from './camera.js';
 import { coastline, lighthouse, reef } from './seasights.js';
@@ -9,7 +9,7 @@ import { kingdom } from './kingdom.js';
 import { BOATS, LIGHT, REEF, SEA, ZARATAN, paintLand } from './land.js';
 import { LANDMARKS } from './landmarks.js';
 import { isOpen } from './progress.js';
-import { R, middle, pieces } from './tiles.js';
+import { R, middle, pieces, rims } from './tiles.js';
 import { EDGE, LAND, isLand, spotAt, way } from './realm.js';
 
 const SCALE = 0.42; // of the Homeland here, beside its own map
@@ -73,7 +73,29 @@ export function chart(reach = EDGE, aside = EDGE) {
   for (const lake of lakes) if (lake.length < 40) shores.find((own) => own.some(([x, y]) => Math.hypot(x - lake[0][0], y - lake[0][1]) < HIGH * 1.1))?.push(...lake);
   return { every, homeland, homes, shores, reach, aside };
 }
-const hexes = (tiles, size) => tiles.reduce((all, [x, y]) => { all.addPath(shape(...[0, 1, 2, 3, 4, 5].map((n) => [x + Math.cos((n * Math.PI) / 3) * R * SCALE * size, y + Math.sin((n * Math.PI) / 3) * R * SCALE * size]))); return all; }, new Path2D());
+const [R_W, W_OPTS] = [R * SCALE, { passes: 3, step: 3.6 * SCALE, crag: 6.5 * SCALE, scale: 22 * SCALE }];
+const CORNERS = [[2, 0], [1, 1], [-1, 1], [-2, 0], [-1, -1], [1, -1]];
+/** Traces closed hex-edge boundary loops around a list of `[x, y, i, j]` tiles. */
+function rimsOf(tiles) {
+  const has = new Set(tiles.map(([, , i, j]) => `${i},${j}`));
+  const next = new Map();
+  for (const [x, y, i, j] of tiles) {
+    const low = i & 1;
+    [[1, low], [0, 1], [-1, low], [-1, low - 1], [0, -1], [1, low - 1]].forEach(([u, v], n) => {
+      if (has.has(`${i + u},${j + v}`)) return;
+      const [[ax, ay], [bx, by]] = [CORNERS[n], CORNERS[(n + 1) % 6]];
+      next.set(`${3 * i + ax},${2 * j + low + ay}`, [[x + (ax * R_W) / 2, y + (ay * HIGH) / 2], `${3 * i + bx},${2 * j + low + by}`]);
+    });
+  }
+  const loops = [];
+  while (next.size) {
+    const loop = [];
+    for (let k = next.keys().next().value; next.has(k);) { const [p, to] = next.get(k); next.delete(k); loop.push(p); k = to; }
+    loops.push(loop);
+  }
+  return loops;
+}
+const contour = (tiles, opts = W_OPTS) => rimsOf(tiles).reduce((all, pts) => { all.addPath(smooth(pts, opts)); return all; }, new Path2D());
 
 // ---------- painting ----------
 
@@ -89,41 +111,57 @@ function water({ every, homes, shores, reach, aside }) {
     waves: Array.from({ length: Math.floor((420 + reach) * (LAND.w + aside * 2) * 0.00031) }, (_, i) => [-aside + hash(i, 1) * (LAND.w + aside * 2), 110 + hash(1, i) * (420 + reach)]).filter(([x, y]) => wide(x, y) && [[COMPASS, 58], [here(LIGHT), 24], [here(ZARATAN), 34]].every(([[u, v], r]) => Math.hypot(x - u, y - v) > r)),
   };
 }
-function sea(g, { every, homes, shores, reach, aside, deep, floes }, seen) {
+function sea(g, { reach, aside, deepPath, floePath, allCoast }) {
   g.fillStyle = SEA[0];
   g.fillRect(-aside, -reach, LAND.w + aside * 2, LAND.h + reach * 2);
   g.fillStyle = 'rgba(30,110,150,.13)';
-  g.fill(hexes(deep.filter(seen), 1.02));
-  const all = [...homes, ...shores.flat()].filter(seen);
-  for (const [size, color] of [[4.6, SEA[1]], [3.5, SEA[2]], [2.4, SEA[3]], [1.5, SEA[4]]]) { g.fillStyle = color; g.fill(hexes(all, size)); }
-  g.lineWidth = 0.5;
-  g.strokeStyle = 'rgba(255,255,255,.16)';
-  g.stroke(hexes(every.filter(seen), 1));
-  ink(g, hexes(floes.filter(seen), 0.96), '#eef6f6', 0.9, '#5b8aa0');
+  g.fill(deepPath);
+  g.lineJoin = 'round';
+  g.save();
+  g.translate(0, 1.5);
+  for (const [width, color] of [[26, SEA[1]], [16, SEA[2]], [9, SEA[3]], [5.5, SEA[2]], [3.6, SEA[4]]]) { g.lineWidth = width; g.strokeStyle = color; g.stroke(allCoast); }
+  g.restore();
+  g.save();
+  g.translate(0, 1.2);
+  ink(g, floePath, '#8eb6c6', 0.8, '#3e6478');
+  g.restore();
+  ink(g, floePath, '#eef6f6', 0.8, '#4f7a90');
 }
 /** The Homeland as its own map shows it, only smaller, so that the two never differ. `k` is in canvas pixels per unit. */
-function homeland(g, progress, { homeland: only, homes }, { k, ox, oy }) {
+function homeland(g, progress, { homeland: only, homePath }, { k, ox, oy }) {
   const at = [ox + AT[0], oy + AT[1]]; // where its corner lies on the canvas
   const out = document.createElement('canvas'); // no larger than what can be seen of it
   [out.width, out.height] = [Math.min(g.canvas.width, Math.ceil((at[0] + (LAND.w + EDGE) * SCALE) * k)), Math.min(g.canvas.height, Math.ceil((at[1] + (LAND.h + 64) * SCALE) * k))];
   if (out.width < 1 || out.height < 1 || at[0] * k > g.canvas.width + 40 * k || at[1] * k > g.canvas.height + 40 * k) return;
   paintLand(out, { k: k * SCALE, ox: at[0] / SCALE, oy: at[1] / SCALE, only, grown: GROWN, battles: MAPS.map(({ id, spot }) => ({ spot, won: progress.stars[id] > 0, open: isOpen(progress, id) })) });
-  ink(g, hexes(homes, 1.2), '#2b1a14', 0); // the same dark coast as the other continents
+  g.lineJoin = 'round';
+  g.lineWidth = 2;
+  g.strokeStyle = '#2b1a14';
+  g.stroke(homePath); // the same dark coast as the other continents
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(out, 0, 0);
   g.restore();
   for (const { id, spot } of MAPS) { const { x, y } = spotAt(spot); const [u, v] = here([x, y]); g.save(); g.translate(u, v - 7); g.scale(0.5, 0.5); g.lineWidth = 0.01; banner(g, progress.stars[id] > 0); g.restore(); }
 }
-/** A locked continent in its own colors: every tile takes the one of the nearest spot, over a ragged border. */
-function land(g, { ground }, tiles) {
-  ink(g, hexes(tiles, 1.24), '#2b1a14', 0);
-  const groups = new Map(ground.map(([color]) => [color, []]));
-  for (const p of tiles) {
-    const [x, y] = [p[0] + (fbm(p[0] + 700, p[1] + 500, 18) - 0.5) * 34, p[1] + (fbm(p[0] + 500, p[1] + 900, 18) - 0.5) * 34];
-    groups.get(ground.reduce((a, b) => (Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a))[0]).push(p);
-  }
-  for (const [color, own] of groups) ink(g, hexes(own, 1.02), color, 0.38, 'rgba(43,26,20,.28)');
+/** A locked continent in its own colors: rugged ground regions inside a cliff-edged coast. */
+function land(g, { coast, regions }) {
+  g.save();
+  g.translate(0, 2);
+  ink(g, coast, '#4a3a2e', 0.75, '#2b1a14');
+  g.restore();
+  g.save();
+  g.clip(coast);
+  g.fillStyle = regions[0][0];
+  g.fill(coast);
+  g.lineJoin = 'round';
+  g.lineWidth = 2.2;
+  for (const [color, path] of regions) { g.fillStyle = g.strokeStyle = color; g.fill(path); g.stroke(path); }
+  g.restore();
+  g.lineJoin = 'round';
+  g.lineWidth = 1.4;
+  g.strokeStyle = '#2b1a14';
+  g.stroke(coast);
 }
 function compass(g, x, y, r) { // the four long points lie over the four short ones; each is light on one side and dark on the other
   ink(g, ellipse(x, y, r * 0.74), 'rgba(244,234,208,.45)', 1);
@@ -138,12 +176,11 @@ function compass(g, x, y, r) { // the four long points lie over the four short o
 function picture(canvas, view, progress, tiles) {
   const { k, ox, oy } = view;
   const g = canvas.getContext('2d');
-  const seen = ([x, y]) => x > -ox - 40 && y > -oy - 40 && x < canvas.width / k - ox + 40 && y < canvas.height / k - oy + 40;
   g.setTransform(k, 0, 0, k, ox * k, oy * k);
-  sea(g, tiles, seen);
-  LOCKED.forEach((c, i) => land(g, c, tiles.shores[i].filter(seen)));
+  sea(g, tiles);
+  tiles.locked.forEach((c) => land(g, c));
   g.fillStyle = SHADE;
-  g.fill(hexes(tiles.shores.flat().filter(seen), 1.24));
+  g.fill(tiles.lockedCoast);
   homeland(g, progress, tiles, view);
   const put = (draw, x, y, size, ...rest) => { g.save(); g.translate(x, y); g.scale(size, size); g.lineWidth = 0.01; draw(g, 0, 0, ...rest); g.restore(); }; // a canvas ignores a width of 0 and would keep the last one
   put(compass, ...COMPASS, 1, 50);
@@ -151,13 +188,31 @@ function picture(canvas, view, progress, tiles) {
   lighthouse(g, ...tiles.light);
   tiles.rocks.forEach(([x, y], i) => put(seaRock, x, y, 1, 2.6 + (i % 2)));
 }
-/** What stands and floats around the continents. */
+/** What stands and floats around the continents, plus smoothed contours built once from the hex base. */
 function dress(tiles) {
   const coast = [...tiles.homes, ...tiles.shores.flat()];
   const [calm, deep] = [clear(coast, 17), clear(coast, 27)];
   const afloat = ([x, y]) => calm(x, y);
-  return Object.assign(tiles, water(tiles), {
-    coast,
+  const wet = water(tiles);
+  const homeSet = new Set(tiles.homeland);
+  const homePath = rims((t) => homeSet.has(t)).reduce((all, pts) => { all.addPath(smooth(pts, { map: here })); return all; }, new Path2D());
+  const locked = LOCKED.map(({ ground }, i) => {
+    const own = tiles.shores[i];
+    const groups = new Map(ground.map(([color]) => [color, []]));
+    for (const p of own) {
+      const [x, y] = [p[0] + (fbm(p[0] + 700, p[1] + 500, 18) - 0.5) * 34, p[1] + (fbm(p[0] + 500, p[1] + 900, 18) - 0.5) * 34];
+      groups.get(ground.reduce((a, b) => (Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a))[0]).push(p);
+    }
+    return { coast: contour(own), regions: [...groups].filter(([, list]) => list.length).map(([color, list]) => [color, contour(list, { passes: 4, step: 5.5 * SCALE, crag: 6 * SCALE, scale: 34 * SCALE })]) };
+  });
+  const lockedCoast = locked.reduce((all, { coast: path }) => { all.addPath(path); return all; }, new Path2D());
+  const allCoast = new Path2D();
+  allCoast.addPath(homePath);
+  allCoast.addPath(lockedCoast);
+  return Object.assign(tiles, wet, {
+    coast, homePath, locked, lockedCoast, allCoast,
+    deepPath: contour(wet.deep, { passes: 5, step: 6 * SCALE, crag: 5.5 * SCALE, scale: 38 * SCALE }),
+    floePath: contour(wet.floes, { passes: 2, step: 6.5 * SCALE, crag: 5 * SCALE, scale: 22 * SCALE }),
     beast: [...here(ZARATAN), 0.46], light: [...here(LIGHT), 0.52], // what floats around the Homeland floats here too, in the same places
     reefs: [reef(REEF.spine.filter((_, i) => i % 2 === 0).map(here), 0.44, -1), reef(coastline(tiles.shores.flat(), [232, 392], 18.5, 142, -1), 0.76, 1)],
     boats: [...BOATS.map(([x, y, ...how]) => [...here([x, y]), ...how, 0.44]).filter(([x, y]) => Math.abs(x - 221) > 72 || Math.abs(y - 316) > 44), // not under its name
@@ -167,14 +222,25 @@ function dress(tiles) {
   });
 }
 /** The surf: a bright line along every coast that comes and goes (index.html), at half the sharpness. */
-function foam(canvas, { k, ox, oy }, { coast }) {
+function foam(canvas, { k, ox, oy }, { allCoast }) {
   const f = canvas.getContext('2d');
   f.setTransform(1, 0, 0, 1, 0, 0);
   f.clearRect(0, 0, canvas.width, canvas.height);
   f.setTransform(k / 2, 0, 0, k / 2, ox * k / 2, oy * k / 2);
   f.globalCompositeOperation = 'source-over';
-  f.fillStyle = '#f4ffff'; f.fill(hexes(coast, 2));
-  f.globalCompositeOperation = 'destination-out'; f.fill(hexes(coast, 1.26));
+  f.lineJoin = 'round';
+  f.save();
+  f.translate(0, 1.5);
+  f.lineWidth = 6.5;
+  f.strokeStyle = '#f4ffff';
+  f.stroke(allCoast);
+  f.globalCompositeOperation = 'destination-out';
+  f.fill(allCoast);
+  f.lineWidth = 2;
+  f.stroke(allCoast);
+  f.restore();
+  f.globalCompositeOperation = 'destination-out';
+  f.fill(allCoast);
   f.lineWidth = 7; f.stroke(shape(...way.map(here), ...way.map(here).reverse())); // not over the bridges, nor over the harbor
   for (const m of LANDMARKS) f.fill(ellipse(...here([m.x, m.y]), m.room[0] * 0.5, m.room[1] * 0.5));
 }

@@ -1,5 +1,5 @@
 // What moves on the big map, on a canvas of its own above the picture: fire and smoke where hell reigns, mills, boats and birds where it is gone.
-import { ellipse, glow, hash, ink, line, shape } from './paint.js';
+import { ellipse, glow, hash, ink, line } from './paint.js';
 import { ROOM, boat } from './boats.js';
 import { sails } from './props.js';
 import { beam } from './seasights.js';
@@ -7,7 +7,7 @@ import { BOATS, LIGHT, MILLS, REEF, SMALLER, ZARATAN, seats } from './land.js';
 import { EYES, cover, giant } from './giants.js';
 import { LANDMARKS } from './landmarks.js';
 import { zaratan } from './zaratan.js';
-import { R, around, corner, middle } from './tiles.js';
+import { R, around, middle } from './tiles.js';
 import { farTiles, inside, isLand, land, rivers, shares, spotAt } from './realm.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -118,20 +118,18 @@ export function life(canvas, size) {
     healing.t += Math.min(passed, 0.05); // the first picture of the new land may take a second to appear: wait for it
     const { t, before, turns, done } = healing;
     const { k, ox, oy } = size();
-    const hex = (tile, wide) => shape(...[0, 1, 2, 3, 4, 5].map((n) => { const [x, y] = corner(tile, n, 1.03); return [middle(tile)[0] + (x - middle(tile)[0]) * wide, y]; }));
+    const bloom = (tile, s) => { const [x, y] = middle(tile); return ellipse(x, y, R * 1.18 * s, R * 1.12 * s); };
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'copy';
     g.drawImage(before, 0, 0);
     g.globalCompositeOperation = 'destination-out';
     g.setTransform(k, 0, 0, k, ox * k, oy * k);
-    g.beginPath();
-    for (const { tile, at } of turns) if (t > at + FLIP) g.fill(hex(tile, 1));
+    for (const { tile, at } of turns) if (t > at + FLIP) g.fill(bloom(tile, 1.15));
     g.globalCompositeOperation = 'source-over';
-    for (const { tile, at, flips } of turns) { // each turns over like a card: burnt side, then green
+    for (const { tile, at, flips } of turns) { // a ring of fire gives way to fresh green
       const u = (t - at) / FLIP;
       if (!flips || u <= 0 || u > 1) continue;
-      ink(g, hex(tile, 1), '#2b1a14', 0);
-      ink(g, hex(tile, Math.abs(1 - 2 * u)), u < 0.5 ? '#ee7a2f' : '#c9dc5a', 0.8, u < 0.5 ? '#ffc83e' : '#f4f7b0');
+      ink(g, bloom(tile, 0.35 + u * 0.8), u < 0.5 ? '#ee7a2f' : '#c9dc5a', 0.8, u < 0.5 ? '#ffc83e' : '#f4f7b0');
     }
     if (t < turns.at(-1).at + FLIP) return;
     healing = null;

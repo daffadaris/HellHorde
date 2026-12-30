@@ -42,6 +42,32 @@ export const shape = (...pts) => { // closed; [x, y] is a corner, [cx, cy, x, y]
   p.closePath();
   return p;
 };
+/** Turns a closed polygon of hex edges into a rugged, hand-drawn coastline: erases the hex grid, then adds crisp coastal crags. */
+export function smooth(pts, { passes = 4, step = 4.5, crag = 4.5, scale = 28, map } = {}) {
+  let p = pts.map((q) => [...q]);
+  const taubin = (arr, k) => arr.map(([x, y], i) => {
+    const [ax, ay] = arr[(i - 1 + arr.length) % arr.length];
+    const [bx, by] = arr[(i + 1) % arr.length];
+    return [x + k * ((ax + bx) / 2 - x), y + k * ((ay + by) / 2 - y)];
+  });
+  for (let i = 0; i < passes; i++) p = taubin(taubin(p, 0.5), -0.56);
+  // Resample to fine spacing so coastal crags and coves stay crisp instead of blobby.
+  const fine = [];
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i];
+    const [bx, by] = p[(i + 1) % p.length];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
+    for (let j = 0; j < n; j++) fine.push([ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n]);
+  }
+  if (crag) {
+    const rough = (x, y) => (noise(x / scale, y / scale) - 0.5) * 0.58 + (noise((x / scale) * 2.3 + 19, (y / scale) * 2.3 + 7) - 0.5) * 0.3 + (noise((x / scale) * 4.8 + 41, (y / scale) * 4.8 + 31) - 0.5) * 0.14;
+    p = fine.map(([x, y]) => [x + rough(x + 137, y + 293) * crag * 2, y + rough(x + 619, y + 431) * crag * 2]);
+  } else {
+    p = fine;
+  }
+  if (map) p = p.map(map);
+  return shape(...p);
+}
 export const rect = (x, y, w, h, r = 0) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
 export const spin = (n, draw) => { for (let i = 0; i < n; i++) draw((i / n) * Math.PI * 2, i); };
 
