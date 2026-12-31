@@ -28,7 +28,7 @@ export function smoke(hidden, list = puffs(hidden)) {
   const shown = (x, y) => homeside(x, y) || !hidden.includes(nearest(x, y));
   const boxes = [
     ...TAKEN.filter(([kind, x, y]) => (kind === 'bridge' ? shown(x - 40, y) || shown(x + 40, y) : shown(x, y))).map(([kind, x, y]) => { const [w, up, down] = ROOM[kind]; return [x - w, y - up, x + w, y + down]; }),
-    ...M.farms.flatMap(([[x, y], f]) => [[x - 10, y - 13, x + 18, y + 4], ...f.map(([a, b, w, h]) => [a, b, a + w, b + h])]).filter(([a, b, c, d]) => shown((a + c) / 2, (b + d) / 2)),
+    ...M.farms.flatMap(([[x, y], f]) => [[x - 20, y - 30, x + 20, y + 7], ...f.map(([a, b, w, h]) => [a, b, a + w, b + h])]).filter(([a, b, c, d]) => shown((a + c) / 2, (b + d) / 2)),
   ];
   const covers = (x, y, k) => boxes.some(([a, b, c, d]) => x + 42 * k > a - 2 && x - 42 * k < c + 2 && y + 24 * k + 9 > b - 2 && y - 31 * k < d + 2);
   const embers = list.filter(([x, y]) => !covers(x, y, 1.9) && [[0, 48], [52, 0], [-52, 0], [0, -48], [-38, 38], [38, 38]].every(([u, v]) => has(x + u, y + v))).map(([x, y, r]) => [x, y, r + 5]);

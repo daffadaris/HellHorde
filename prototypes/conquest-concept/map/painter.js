@@ -64,7 +64,7 @@ const WALL = [...M.town.wall, M.town.wall[0]];
 const WAYS = M.town.streets.map((s) => bendy(s, false, 0.8, 30));
 export const seaAt = (x) => { for (let i = 1; i < SEA.length; i++) if (SEA[i][0] >= x) return SEA[i][1]; return 430; };
 /** The room that things take up in the picture: how far to each side, up and down. */
-export const ROOM = { outpost: [39, 70, 22], gold: [35, 38, 19], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [17, 17, 10], gate: [25, 49, 13], bridge: [36, 24, 25] };
+export const ROOM = { outpost: [39, 70, 22], gold: [39, 43, 21], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [19.5, 18, 11.5], gate: [25, 49, 13], bridge: [36, 24, 25] };
 export const TAKEN = [...M.areas.map((a) => ['outpost', ...a.outpost]), ...M.mines, ...M.spots.map((s) => ['spot', ...s]), ...M.gates.map((s) => ['gate', ...s]), ...M.bridges.map((s) => ['bridge', ...s])];
 // Where burnt land can meet green land. What stands there would be half burnt and half green, so nothing does.
 let sides = null;
@@ -76,7 +76,7 @@ const split = (x, y, r, h) => {
 /** Room to stand for something `r` wide and `h` high: away from water, roads, walls and every place the game uses. */
 const free = (x, y, r, h = r * 2.6) => !split(x, y, r, h) && y < seaAt(x) - 15 - r && !within(x, y, M.town.wall) && gap(x, y, WALL) > r + 24 && RIVERS.every((l) => gap(x, y, l) > r + 22) && TRAILS.every((l) => gap(x, y, l) > r + WIDE + 5 && gap(x, y - h, l) > WIDE + 2)
   && TAKEN.every(([kind, u, v]) => { const [w, up, down] = ROOM[kind]; return Math.abs(u - x) > w + r || y < v - up - 1 || y - h > v + down; })
-  && M.farms.every(([[u, v], f]) => (Math.abs(u - x) > r + 18 || y < v - 28 || y - h > v + 9) && f.every(([a, b, w, d]) => x < a - r - 2 || x > a + w + r + 2 || y < b - 2 || y - h > b + d + 2)) && M.ruins.every(([u, v]) => Math.abs(u - x) > r + 18 || y < v - 26 || y - h > v + 9);
+  && M.farms.every(([[u, v], f]) => (Math.abs(u - x) > r + 22 || y < v - 34 || y - h > v + 11) && f.every(([a, b, w, d]) => x < a - r - 2 || x > a + w + r + 2 || y < b - 2 || y - h > b + d + 2)) && M.ruins.every(([u, v]) => Math.abs(u - x) > r + 23 || y < v - 26 || y - h > v + 9);
 
 // ---------- things that stand on the land ----------
 const LEAVES = ['#558f2c', '#639c30', '#4a812b', '#74a336', '#8b9c35'];
@@ -120,21 +120,22 @@ function town(g) {
   for (const [c, k] of [[LINE, 1.2], ['#857a6c', 0]]) { g.strokeStyle = c; g.lineWidth = 17 + k * 2; for (const w of WAYS) g.stroke(path(w, false)); g.fillStyle = c; g.fill(ellipse(mx, my, 27 + k, 20 + k)); }
   for (let v = 100, j = 0; v < 400; v += 3.3, j++) for (let u = 40 + (j % 2) * 2.2; u < 330; u += 4.4) { const [x, y] = [u + (hash(u, v) - 0.5) * 1.2, v + (hash(v, u) - 0.5) * 0.8]; if (paved(x, y) > 7) continue; const c = [STONE.wall, '#aca08f', STONE.pale, STONE.dark][Math.floor(hash(u, v + 9) * 4)]; g.fillStyle = c; g.fill(ellipse(x, y, 1.9, 1.35)); g.fillStyle = lighter(c, 0.24); g.fill(ellipse(x - 0.4, y - 0.4, 1.1, 0.6)); }
   // Cottages, each with a garden's room around it.
-  const homes = []; const [HW, UP, LOW] = [12.4, 22, 5];
+  const homes = []; const [HW, UP, LOW] = [18.6, 28, 6.4];
   const clearOf = (x, y, r, up, low = 2) => within(x, y, T.wall) && [[-r, 0, 9], [r, 0, 9], [-r * 0.7, low, 16], [r * 0.7, low, 16], [0, low, 17], [-r * 0.7, -up, 8], [r * 0.7, -up, 8]].every(([u, v, far]) => gap(x + u, y + v, WALL) > far && within(x + u, y + v, T.wall)) && [[-r, 0], [r, 0], [-r, low], [r, low], [0, low], [-r, -up * 0.6], [r, -up * 0.6], [0, -up], [-r * 0.6, -up], [r * 0.6, -up]].every(([u, v]) => paved(x + u, y + v) > 8.6)
-    && T.spots.every(([u, v]) => Math.abs(u - x) > 18 + r || y + low < v - 17 || y - up > v + 11) && T.ends.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 28 || y - up > v + 8) && T.wall.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 46 || y - up > v + 7) && (Math.abs(x - mx) > 21 + r || y + low < my - 30 || y - up > my + 12);
+    && T.spots.every(([u, v]) => Math.abs(u - x) > 22 + r || y + low < v - 20 || y - up > v + 13) && T.ends.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 28 || y - up > v + 8) && T.wall.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 53 || y - up > v + 7) && (Math.abs(x - mx) > 21 + r || y + low < my - 30 || y - up > my + 12);
   const apart = (x, y, r, up, low, [u, v, q, high, deep]) => Math.abs(u - x) > r + q + 1.4 || y + low < v - high - 1 || y - up > v + deep + 1;
   let best = []; // the fullest of a few tries
-  for (let n = 0; n < 40; n++) { const list = []; for (let i = 0; i < 2600; i++) { const [x, y] = [40 + hash(i, 31 + n) * 262, 108 + hash(31 + n, i) * 280]; if (list.every((o) => apart(x, y, HW, UP, LOW, o)) && clearOf(x, y, HW, UP, LOW)) list.push([x, y, HW, UP, LOW]); } if (list.length > best.length) best = list; }
+  const places = []; for (let y = 108; y < 392; y += 3) for (let x = 40; x < 302; x += 3) if (clearOf(x, y, HW, UP, LOW)) places.push([x, y, HW, UP, LOW]);
+  for (let n = 0; n < 400; n++) { const list = []; for (const o of places.map((p, i) => [hash(i, n + 31), p]).sort((p, q) => p[0] - q[0]).map(([, p]) => p)) if (list.every((p) => apart(...o, p))) list.push(o); if (list.length > best.length) best = list; }
   homes.push(...best);
   const things = homes.map(([x, y], i) => [y, () => cottage(g, x, y, i, ROOFS[Math.floor(hash(i, 5) * ROOFS.length)], ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3])]);
   T.ends.forEach(([x, y], i) => things.push([y, () => townSight(g, x, y, i)]));
   const small = [];
   for (let i = 0; i < 1500 && small.length < 120; i++) {
-    const [x, y] = [38 + hash(i, 41) * 266, 108 + hash(41, i) * 284]; const kind = i % 5; const [r, up] = kind === 0 ? [7.6, 21] : kind === 1 ? [3.4, 7] : [5, 6.6];
+    const [x, y] = [38 + hash(i, 41) * 266, 108 + hash(41, i) * 284]; const kind = i % 5; const [r, up] = kind === 0 ? [10, 28] : kind === 1 ? [3.2, 6] : [5, 6.6];
     if (!clearOf(x, y, r, up) || ![...homes, ...small].every((o) => apart(x, y, r, up, 2, o))) continue;
     small.push([x, y, r, up, 2]);
-    things.push([y, () => { if (kind === 0) tree(g, x, y, 7, i); else if (kind === 1) barrel(g, x, y); else { shrub(g, x, y, i); } }]);
+    things.push([y, () => { if (kind === 0) tree(g, x, y, 9.6, i); else if (kind === 1) barrel(g, x, y); else { shrub(g, x, y, i); } }]);
   }
   things.push([my + 8, () => { heart(g, mx, my + 2); }]);
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
@@ -242,7 +243,7 @@ export function paintLand(g, burnt) {
   const things = [];
   const offCliff = (x, y, r) => HEIGHTS.every((h) => { const l = [...h, h[0]]; return gap(x, y - 2, l) > r + 5 && (within(x, y, h) ? gap(x, y - r * 2, l) > 3 : gap(x, y - r * 2.6 - 15, l) > r + 3 && gap(x, y - 15, l) > r + 3 && !within(x, y - r * 2.6 - 15, h)); });
   const put = (x, y, draw) => things.push([y, draw]);
-  M.woods.forEach(([x, y, rx, ry, n], w) => { for (let i = 0; i < n * 1.7; i++) { const [a, d, id] = [hash(i, w * 7 + 1) * 6.28, Math.sqrt(hash(i, w * 7 + 2)), w * 100 + i]; const [u, v] = [x + Math.cos(a) * d * rx, y + Math.sin(a) * d * ry]; const r = 7 + hash(id, 6) * 2.2; if (free(u, v, r) && offCliff(u, v, r)) put(u, v, () => (burnt ? (i % 5 < 2 ? 0 : stump(g, u, v, r, id)) : tree(g, u, v, r, id))); } });
+  M.woods.forEach(([x, y, rx, ry, n], w) => { const grown = []; for (let i = 0; i < n * 5 && grown.length < n * 1.1; i++) { const [a, d, id] = [hash(i, w * 7 + 1) * 6.28, Math.sqrt(hash(i, w * 7 + 2)), w * 100 + i]; const [u, v] = [x + Math.cos(a) * d * rx, y + Math.sin(a) * d * ry]; const r = 9.6 + hash(id, 6) * 2.6; if (grown.every(([a, b]) => Math.hypot(a - u, (b - v) * 1.6) > 11) && free(u, v, r) && offCliff(u, v, r) && grown.push([u, v])) put(u, v, () => (burnt ? (i % 5 < 2 ? 0 : stump(g, u, v, r, id)) : tree(g, u, v, r, id))); } });
   let now = -1;
   const placed = []; // groups of things on the open land, none in the way of another
   const room = (x, y, r, h) => torn.every(([u, v]) => Math.abs(u - x) > r + 17 || y < v - 12 || y - h > v + 12) && free(x, y, r, h) && offCliff(x, y, r) && M.woods.every(([u, v, a, b]) => Math.abs(u - x) > a + r + 7 || y < v - b - 20 || y - h > v + b + 3) && placed.every(([u, v, q, k]) => Math.abs(u - x) > r + q || y < v - k || y - h > v);
@@ -252,7 +253,7 @@ export function paintLand(g, burnt) {
     const [x, y] = [x0 + hash(i, 201) * (x1 - x0), y0 + hash(i, 202) * (y1 - y0)]; const n = 3 + Math.floor(hash(i, 9) * 4); now = i;
     if (!free(x, y, 6, 12) || placed.some(([u, v, , , group]) => group !== i && Math.hypot(u - x, (v - y) * 1.3) < 34)) continue; // groups with open grass between them
     for (let k = 0; k < n; k++) { const [u, v, id] = [x + (hash(i, k + 20) - 0.5) * 44, y + (hash(k + 20, i) - 0.5) * 26, i * 7 + k]; const kind = (i + k * 3) % 6;
-      if (kind < 2) { const r = 7 + hash(id, 6) * 1.8; seat(u, v, r, r * 2.9, () => (burnt ? stump : tree)(g, u, v, r, id)); } else if (kind < 4) seat(u, v, 5.4, 7, () => shrub(g, u, v, id, burnt)); else if (kind === 4) seat(u, v, 5, 7, () => { stoneheap(g, u, v, id, burnt); });
+      if (kind < 2) { const r = 9.6 + hash(id, 6) * 2.2; seat(u, v, r, r * 2.9, () => (burnt ? stump : tree)(g, u, v, r, id)); } else if (kind < 4) seat(u, v, 5.4, 7, () => shrub(g, u, v, id, burnt)); else if (kind === 4) seat(u, v, 5, 7, () => { stoneheap(g, u, v, id, burnt); });
       else if (!burnt && free(u, v, 7, 5)) for (let c = 0; c < 7; c++) { const [a, b] = [u + (hash(id, c) - 0.5) * 15, v + (hash(c, id) - 0.5) * 7]; put(a, b, () => { line(g, [[a, b], [a, b - 2.6]], 0.7, C.tuft); ink(g, ellipse(a, b - 3, 1.25, 1.05), ['#fff3e0', '#f2c33c', '#e8694a', '#d98ae0'][id % 4], 0.5, '#5a4420'); fill(ellipse(a, b - 3, 0.4), '#e8a020'); }); } }
   }
   M.farms.forEach(([[x, y]], i) => put(x, y, () => farmhouse(g, x, y, burnt, i)));
@@ -263,8 +264,8 @@ export function paintLand(g, burnt) {
   town(g); wall(g);
   { // the pier below the town
     const [x, y] = M.pier;
-    for (const v of [8, 19, 30]) for (const s of [-1, 1]) line(g, [[x + s * 5, y + v], [x + s * 5, y + v + 5]], 2.2, '#4a2f1b');
-    for (let v = 0; v < 32; v += 3.4) ink(g, rect(x - 6, y + v, 12, 3, 0.4), hash(v, 3) > 0.5 ? '#c08a50' : '#ab7540', 0.5, '#33261b');
-    boat(g, x + 17, y + 20, 1); boat(g, x - 19, y + 27, 0.86); boat(g, x + 48, y + 34, 0.8);
+    for (const v of [8, 19, 30]) for (const s of [-1, 1]) line(g, [[x + s * 6.4, y + v], [x + s * 6.4, y + v + 5]], 2.2, '#4a2f1b');
+    for (let v = 0; v < 32; v += 3.4) ink(g, rect(x - 7.6, y + v, 15.2, 3, 0.4), hash(v, 3) > 0.5 ? '#c08a50' : '#ab7540', 0.5, '#33261b');
+    boat(g, x + 22, y + 20, 1.35); boat(g, x - 23, y + 27, 1.25); boat(g, x + 56, y + 34, 1.25);
   }
 }

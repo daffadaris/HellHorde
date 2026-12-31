@@ -6,11 +6,12 @@ const { HEIGHTS, RIVERS, ROOM, TAKEN, TRAILS, gap, seaAt, within } = await impor
 const box = ([kind, x, y]) => { const [w, up, down] = ROOM[kind]; return [x - w, y - up, x + w, y + down]; };
 const hit = (a, b) => Math.min(a[2] - b[0], b[2] - a[0], a[3] - b[1], b[3] - a[1]);
 const { x0, x1, y0, y1 } = M.view;
-const FARMS = M.farms.flatMap(([[x, y], f]) => [[x - 14, y - 21, x + 14, y + 6], ...f.map(([a, b, w, h]) => [a, b, a + w, b + h])]);
+const FARMS = M.farms.flatMap(([[x, y], f]) => [[x - 19, y - 30, x + 19, y + 7], ...f.map(([a, b, w, h]) => [a, b, a + w, b + h])]);
 const edge = (b) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [(b[0] + b[2]) / 2, b[3]], [b[0], (b[1] + b[3]) / 2], [b[2], (b[1] + b[3]) / 2]];
 const HILL = HEIGHTS.map((h) => [...h, h[0]]);
 function faults(thing, others) {
   const [kind, x, y] = thing; const b = box(thing); const out = [];
+  if (kind === 'spot') for (const o of others) if (o !== thing && o[0] !== 'bridge' && o[2] < y && hit([x - 20, y - 40, x + 20, y], box(o)) > 9) out.push(`its tower hides ${o[0]} ${Math.round((o[1] - 28) / 0.5675)},${Math.round((o[2] - 14) / 0.5675)}`);
   if (b[0] < x0 || b[1] < y0 || b[2] > x1 || b[3] > y1) out.push('leaves the picture');
   for (const o of others) if (o !== thing && hit(b, box(o)) > 0) out.push(`overlaps ${o[0]} ${Math.round(o[1])},${Math.round(o[2])} by ${hit(b, box(o)).toFixed(1)}`);
   if (FARMS.some((f) => hit(b, f) > 0)) out.push('overlaps a farm');
@@ -39,6 +40,15 @@ if (process.argv[2] === 'spots') {
     if (best) found.push(best[1]); else console.log('no place left in', a.name);
   }
   console.log(JSON.stringify(found.map(([, x, y]) => [Math.round((x - 28) / 0.5675), Math.round((y - 14) / 0.5675)])));
+} else if (process.argv[2] === 'nudge') { // the nearest place without a fault for every spot
+  const all = TAKEN.map((t) => [...t]); const spots = all.filter(([k]) => k === 'spot');
+  for (let round = 0; round < 4; round++) for (const t of spots) {
+    if (!faults(t, all).length) continue;
+    const [, x, y] = t; const tries = []; for (let u = -30; u <= 30; u += 1.5) for (let v = -30; v <= 30; v += 1.5) tries.push([Math.hypot(u, v), x + u, y + v]);
+    const best = tries.sort((a, b) => a[0] - b[0]).find(([, u, v]) => !faults(Object.assign(t, [t[0], u, v]), all).length); if (!best) { t[1] = x; t[2] = y; }
+  }
+  for (const t of spots) for (const f of faults(t, all)) console.log(Math.round((t[1] - 28) / 0.5675), Math.round((t[2] - 14) / 0.5675), f);
+  console.log(JSON.stringify(spots.map(([, x, y]) => [Math.round((x - 28) / 0.5675), Math.round((y - 14) / 0.5675)])));
 } else {
   FARMS.forEach((f, i) => FARMS.forEach((o, j) => { if (j > i && hit(f, o) > 0) console.log('farms overlap', i, j); }));
   let n = 0; for (const t of TAKEN) for (const f of faults(t, TAKEN)) { n++; console.log(t[0], Math.round((t[1] - 28) / 0.5675), Math.round((t[2] - 14) / 0.5675), f); }

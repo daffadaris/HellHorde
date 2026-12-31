@@ -43,7 +43,7 @@ const flag = (g, V, x, h, z, long, color, k = 1) => {
 const fire = (g, x, y, k) => { for (const [s, c, o] of [[1, '#d3331a', 1.8], [0.68, '#ff8b2b', 0], [0.36, '#ffe27a', 0]]) ink(g, shape([x - 11 * k * s, y], [x - 17 * k * s, y - 12 * k * s, x - 8 * k * s, y - 24 * k * s], [x - 6 * k * s, y - 16 * k * s], [x - 3 * k * s, y - 28 * k * s, x + 2 * k * s, y - 40 * k * s], [x + 3 * k * s, y - 24 * k * s, x + 7 * k * s, y - 18 * k * s], [x + 9 * k * s, y - 24 * k * s], [x + 17 * k * s, y - 10 * k * s, x + 11 * k * s, y]), c, o, '#5c1410'); };
 const ground = (g, rx, ry, ...earth) => { g.save(); g.translate(0, 2); soil(g, rx, ry, earth, 1.9); g.restore(); };
 const rubble = (g, V, n, rx, rz, color, seed) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + seed; const r = 2.4 + hash(i, seed) * 3.4; solid(g, V, lump(Math.cos(a) * rx, Math.sin(a) * rz, r, r * 1.2, i + seed), color, 1.1); } };
-const model = (draw) => (g, x, y, ...rest) => { g.save(); g.translate(x, y); g.scale(SIZE, SIZE); draw(g, view(0, 0, 0), ...rest); g.restore(); };
+const model = (draw, size = SIZE) => (g, x, y, ...rest) => { g.save(); g.translate(x, y); g.scale(size, size); draw(g, view(0, 0, 0), ...rest); g.restore(); };
 
 const STONE = S.wall;
 const WOOD = '#b0763c';
@@ -142,7 +142,7 @@ export const mill = model((g, V) => {
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832 + 0.1; const c = [-31 + Math.cos(a) * 31, 26 + Math.sin(a) * 31]; const [tx, th] = [Math.cos(a), Math.sin(a)]; solid(g, V, loft([12, 28].map((z) => [[-3.6, -1.8], [4.6, -1.8], [4.6, 1.8], [-3.6, 1.8]].map(([p, q]) => [c[0] + tx * p - th * q, c[1] + th * p + tx * q, z]))), '#d39c60', 1.3); }
   solid(g, V, tube([[-31, 26, 27], [-31, 26, 34]], () => 5.6, 10), '#aeb7c6', 1.6);
   heap(g, V, 38, 31, 'gold', 1.15);
-});
+}, 0.6);
 
 /** Iron: a furnace of brick. Ore and charcoal go in above, the iron runs out at the foot. */
 export const furnace = model((g, V) => {
@@ -203,20 +203,20 @@ export function wallPiece(g, a, b, out) {
   const d = Math.hypot(q[0] - p[0], q[1] - p[1]); const [u, v] = [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; const [m, n] = [-v * out, u * out]; // away from the town
   const at = (t, s, h) => [p[0] + u * t + m * s, h, p[1] + v * t + n * s];
   const bar = (t0, t1, s0, s1, h0, h1) => loft([t0, t1].map((t) => [at(t, s0, h0), at(t, s1, h0), at(t, s1, h1), at(t, s0, h1)]));
-  const body = bar(0, d, -6.5, 6.5, 0, 14);
+  const body = bar(0, d, -6.5, 6.5, 0, 21);
   shade(g, [[PLAN, body]]);
   solid(g, PLAN, body, S.wall, 1.3);
   const face = n > 0.15 ? 6.6 : n < -0.15 ? -6.6 : 0; // the long side that looks at us
-  if (face) for (let t = 5, i = 0; t < d - 6; t += 8, i++) { const h = [2.4, 7.2][i % 2]; const c = [[t, h], [t + 5, h], [t + 5, h + 3.4], [t, h + 3.4]].map(([k, l]) => PLAN.at(at(k, face, l))); g.fillStyle = i % 3 ? '#a99e8d' : '#8a7f70'; g.fill(poly(c)); line(g, [c[3], c[2]], 0.6, '#d6ccbb'); }
-  for (let t = 6; t < d - 4; t += 9) line(g, [PLAN.at(at(t, -5, 14)), PLAN.at(at(t, 3, 14))], 0.5, '#978c7c');
+  if (face) for (let t = 5, i = 0; t < d - 6; t += 8, i++) { const h = [2.6, 13, 7.8][i % 3]; const c = [[t, h], [t + 5, h], [t + 5, h + 3.4], [t, h + 3.4]].map(([k, l]) => PLAN.at(at(k, face, l))); g.fillStyle = i % 3 ? '#a99e8d' : '#8a7f70'; g.fill(poly(c)); line(g, [c[3], c[2]], 0.6, '#d6ccbb'); }
+  for (let t = 6; t < d - 4; t += 9) line(g, [PLAN.at(at(t, -5, 21)), PLAN.at(at(t, 3, 21))], 0.5, '#978c7c');
   const count = Math.max(1, Math.round((d - 8) / 11)); const gap = (d - 4) / count;
   const teeth = Array.from({ length: count }, (_, i) => 2 + gap * (i + 0.5)); if (v < 0) teeth.reverse();
-  for (const t of teeth) solid(g, PLAN, bar(t - 3, t + 3, 2.6, 6.6, 14, 19), '#d2c8b7', 1);
+  for (const t of teeth) solid(g, PLAN, bar(t - 3, t + 3, 2.6, 6.6, 21, 26.5), '#d2c8b7', 1);
 }
 /** A tower of the town wall: low, broad and open on top, of the same stone as the wall. The two at the gate are taller and carry a banner and a flag. */
 export function wallTower(g, x, y, big) {
   const V = PLAN; const T = S.pale;
-  const [r, h] = big ? [13.5, 34] : [12, 21];
+  const [r, h] = big ? [14, 41] : [12.5, 28];
   const lip = r + 2.2;
   g.save(); g.translate(x, y);
   const parts = [turned(0, 0, [[r + 1.6, 0], [r + 0.4, 4]], 18), turned(0, 0, [[r, 4], [r - 0.8, h]], 18), turned(0, 0, [[r - 0.4, h - 1], [lip, h + 3], [lip, h + 6]], 18)];
@@ -238,13 +238,13 @@ export function wallTower(g, x, y, big) {
 /** A cottage, turned a little so that its front and one side show. */
 export function cottage(g, x, y, i, roofColor, wall) {
   const V = view(0, 0, i % 2 ? 0.42 : -0.42); if (i % 2) roofColor = darker(roofColor, 0.14); // the lit side
-  g.save(); g.translate(x, y); g.scale(0.66, 0.66); // so that its door is as high as those of the towers
-  const [w, d, h] = [28 + (i % 3) * 2, 21, 13];
+  g.save(); g.translate(x, y); g.scale(0.84, 0.84);
+  const [w, d, h] = [26 + (i % 3) * 2, 19, 17.5];
   const body = box(0, 0, w, d, 0, h); const top = roof(0, 0, w + 7, d + 7, h, h + 15, w + 3);
   shade(g, [[V, body], [V, top]]);
   solid(g, V, body, wall, 1.8);
   const F = (u, k) => V.at([u, k, d / 2 + 0.1]);
-  ink(g, poly([F(-9, 0), F(-9, 9.6), F(-3, 9.6), F(-3, 0)]), '#7a4526', 1.4, LINE); ink(g, poly([F(3, 3.6), F(3, 9.4), F(9.4, 9.4), F(9.4, 3.6)]), i % 4 === 0 ? '#ffd35a' : '#5d7f9c', 1.4, LINE); line(g, [F(6.2, 3.6), F(6.2, 9.4)], 1, LINE);
+  ink(g, poly([F(-9.4, 0), F(-9.4, 13.4), F(-2, 13.4), F(-2, 0)]), '#7a4526', 1.4, LINE); ink(g, poly([F(2.6, 5.6), F(2.6, 12), F(9, 12), F(9, 5.6)]), i % 4 === 0 ? '#ffd35a' : '#5d7f9c', 1.4, LINE); line(g, [F(5.8, 5.6), F(5.8, 12)], 1, LINE);
   const chimney = box(8, -3, 5.4, 5.4, h + 3, h + 21); solid(g, V, chimney, '#a5938a', 1.6);
   solid(g, V, top, roofColor, 1.8);
   for (const t of [0.3, 0.62]) { const k = (d + 7) / 2; const e = (w + 7) / 2 - 2 * t; line(g, [V.at([-e, h + 15 * t, k * (1 - t)]), V.at([e, h + 15 * t, k * (1 - t)])], 1.1, darker(roofColor, 0.34)); for (let u = -e + 5 + t * 6; u < e - 2; u += 7) line(g, [V.at([u, h + 15 * t, k * (1 - t)]), V.at([u, h + 15 * (t - 0.28), k * (1.28 - t)])], 0.9, darker(roofColor, 0.34)); }
@@ -301,7 +301,7 @@ export const portal = model((g, V) => {
 });
 /** Where a tower can be built: trodden earth in a loose ring of field stones, with a sign. */
 export function plot(g, x, y, burnt) {
-  g.save(); g.translate(x, y); g.scale(0.5, 0.5); const V = PLAN;
+  g.save(); g.translate(x, y); g.scale(0.56, 0.56); const V = PLAN;
   ground(g, 27, 14.4, ...(burnt ? ['#625553', '#2a2024'] : EARTH));
   for (const [u, v, w] of [[-9, -2, 5], [6, 3, 6], [3, -6, 4]]) line(g, [[u, v], [u + w, v + 1]], 1.1, burnt ? '#4a3f3e' : '#a57f48');
   const list = Array.from({ length: 13 }, (_, i) => ((i + hash(i, 4) * 0.4) / 13) * 6.2832).filter((_, i) => i !== 3).sort((a, b) => Math.sin(a) - Math.sin(b));
@@ -368,7 +368,7 @@ export function shrub(g, x, y, i, dead) {
 }
 /** A barrel. */
 export function barrel(g, x, y) {
-  g.save(); g.translate(x, y); g.scale(0.5, 0.5); const V = PLAN; const f = turned(0, 0, [[6, 0], [7.4, 7], [6, 14]], 14); shade(g, [[V, f]]); solid(g, V, f, WOOD, 2.1);
+  g.save(); g.translate(x, y); g.scale(0.42, 0.42); const V = PLAN; const f = turned(0, 0, [[6, 0], [7.4, 7], [6, 14]], 14); shade(g, [[V, f]]); solid(g, V, f, WOOD, 2.1);
   for (const [h, r] of [[3, 6.7], [11, 6.7]]) { const p = []; for (let a = -1.5; a <= 1.51; a += 0.3) p.push(V.at([Math.sin(a) * r, h, Math.cos(a) * r])); line(g, p, 1.9, '#6d7486'); }
   const [u, v] = V.at([0, 14, 0]); g.fillStyle = '#8a5a32'; g.fill(ellipse(u, v, 4.4, 2)); g.restore();
 }

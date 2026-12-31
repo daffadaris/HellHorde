@@ -21,6 +21,10 @@
 - Two of six powers, picked before the battle. Mana fills by itself.
 - Shut all three hell gates to win. The town falls when its heart is empty. No boss on this map.
 
+## Scale
+
+A soldier, about 14 map units high, is the measure of everything: doors are 10 to 11 high, the men on towers as large as those on the road, the town wall about 19, and trees and houses more than twice a man. `evidence/scale-sheet.webp` shows each thing beside a soldier.
+
 ## Files
 
 `config.js` has every number, `sim.js` the rules, `main.js` the picture, `bot.mjs` plays battles without a picture (`node bot.mjs 3 push`).
@@ -36,5 +40,7 @@ In `map/`: `layout.js` says where everything is, `painter.js` paints the land, `
 | Only Barracks | wins 2 of 3 with 10 and 22 of 100 heart left, loses 1 |
 | No Barracks | never finished in 25 minutes (1 battle, before the last tuning) |
 | Does nothing | loses after 6 minutes |
+
+After the buildings grew and some spots moved a little, a shorter run gave the same picture: 11.0 and 11.4 minutes for the first row, 9.0 and 11.1 for the second, the third lost after 17 minutes, and only Barracks won 1 of 2.
 
 Bots can't tell whether it is fun. That needs a person.

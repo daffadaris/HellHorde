@@ -9,7 +9,8 @@ import { LINE } from '../../../js/solids.js';
 export const STONE = { wall: '#b8ad9c', pale: '#d2c8b7', dark: '#9d9282' };
 /** Trodden earth under everything that is built, and its rim; then the same in hell. */
 export const EARTH = ['#c9a468', '#7d5a30']; export const SCORCHED = ['#4b3d45', '#1a1015'];
-export const TALL = 1.25; // the towers of the game, so that their doors are as high as those of the town
+/** The measure of everything: a soldier is about 14 map units high, a door 10 to 12, a wall that keeps devils out at least 18, and a tree is higher than a house. */
+export const TALL = 1.5; // the towers of the game, so that the men on them are as large as those on the road
 
 const [WIDTH, STROKE] = ['lineWidth', 'strokeStyle'].map((n) => Object.getOwnPropertyDescriptor(globalThis.CanvasRenderingContext2D?.prototype ?? {}, n)); // none outside a browser
 /** Everything `draw` paints on `g` gets lines `k` times as thick, in the one dark color. */
@@ -36,8 +37,8 @@ export function tower(g, kind, level, bare = false, left = false) {
   const c = copy(g.canvas); const h = c.getContext('2d'); const m = g.getTransform(); h.setTransform(m); h.scale(left ? -TALL : TALL, TALL);
   bold(h, 1.12, () => newTower(h, kind, level, true));
   if (!bare) {
-    g.save(); g.translate(0, 3.4); ground(g, 19, 9.4); g.restore();
-    g.save(); const foot = m.f + 4.5 * m.d; g.setTransform(1, 0, -0.6, -0.3, 0.6 * foot, foot * 1.3); g.globalAlpha = 0.34; g.drawImage(flat(c, '#1c0c14'), 0, 0); g.restore(); // its shadow, thrown to the right like all others
+    g.save(); g.translate(0, 4.2); ground(g, 21, 10.4); g.restore();
+    g.save(); const foot = m.f + 5.5 * m.d; g.setTransform(1, 0, -0.6, -0.3, 0.6 * foot, foot * 1.3); g.globalAlpha = 0.34; g.drawImage(flat(c, '#1c0c14'), 0, 0); g.restore(); // its shadow, thrown to the right like all others
   }
   h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'soft-light'; h.fillStyle = 'rgba(255,244,214,.42)'; h.fillRect(0, 0, c.width, c.height); // as bright as the buildings beside it
   const solid = flat(c, LINE); h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'destination-in'; h.drawImage(solid, 0, 0); // no glow around it
