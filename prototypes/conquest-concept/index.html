@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>HellHorde: Conquest</title>
-<meta name="claude:search" content="A playable tower defense prototype in a storybook comic look. Troops march out and turn burnt land green, the player builds towers and barracks behind them, and three gates of hell have to be shut. Real-time strategy, conquest, tug of war.">
+<meta name="claude:search" content="A playable tower defense prototype in a storybook comic look. Squads march into the smoke and take the land area by area, the player builds towers and mines on it, and three gates of hell have to be shut. Real-time strategy, conquest, tug of war.">
 <style>
   @font-face { font-family: Bangers; src: url(../../assets/bangers.woff2) format("woff2"); font-display: block; }
   :root { --ink: #1f1613; --line: #7c7c82; --text: #fff; --dim: #d9ccbd; --gold: #ffd23a; --title: Bangers, "Arial Narrow", Impact, sans-serif;
@@ -41,15 +41,30 @@
   #menu p { margin: 0 6px 3px; color: var(--dim); font-size: 13px; }
   .option { display: grid; grid-template-columns: 40px 1fr auto; gap: 0 9px; text-align: left; }
   .option small { display: block; color: var(--dim); font: 400 13px/1.2 system-ui, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
-  .price { color: var(--gold); font-size: 19px; }
+  .price { color: var(--gold); font-size: 19px; display: flex; gap: 7px; }
+  .price > span { display: flex; align-items: center; gap: 2px; }
+  .option .price .short { color: #ff9c86; }
+  .good { display: flex; align-items: center; gap: 3px; margin-left: 4px; }
+  .good b, #gates { font: 400 20px/1 var(--title); white-space: nowrap; text-shadow: var(--rim); }
+  #powers { position: fixed; right: var(--right); bottom: var(--bottom); display: flex; gap: 6px; }
+  #powers button { position: relative; flex-direction: column; gap: 0; width: 74px; height: 74px; padding: 0; overflow: hidden; }
+  #powers small { font: 400 13px/1 var(--title); letter-spacing: .4px; margin-top: -3px; }
+  #powers i { position: absolute; inset: 0 0 auto 0; background: #120b0bb8; pointer-events: none; }
+  #intro { display: flex; gap: 22px; align-items: center; }
+  h2 { margin: 0 0 6px; font: 400 20px/1 var(--title); color: var(--gold); letter-spacing: 1px; text-shadow: var(--rim); }
+  #choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #choice button { flex-direction: column; gap: 2px; font-size: 15px; padding: 0; min-width: 92px; white-space: nowrap; }
+  #choice button[aria-pressed=false] { filter: brightness(.72); }
+  @media (max-height: 460px) and (min-aspect-ratio: 1/1) { #powers { flex-direction: column; } #powers button { width: 64px; height: 64px; } #cover h1 { font-size: 40px; } #cover { gap: 8px; } #cover ul { gap: 3px; } #cover li { font-size: 13.5px; } }
+  @media (max-aspect-ratio: 1/1) { #intro { flex-direction: column; gap: 12px; } #menu, #menu.left, #menu.right { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; z-index: 1; } body #hint { bottom: calc(var(--bottom) + 84px); } }
+  @media (max-width: 720px) and (min-aspect-ratio: 1/1) { #intro { gap: 14px; } #choice button { min-width: 74px; font-size: 13px; } #cover li { font-size: 12.5px; gap: 8px; } #menu { width: min(50vw, 330px); } }
   .option[aria-disabled=true] { color: #b5a59c; border-image-source: var(--off); cursor: default; }
-  .option[aria-disabled=true] .price { color: #ff9c86; }
   @media (max-height: 420px) { .option { min-height: 40px; border-width: 5px 9px; } #menu header { min-height: 36px; } }
   #hint { position: fixed; left: 50%; translate: -50% 0; bottom: var(--bottom); max-width: min(560px, 92vw); padding: 8px 16px; font-size: 15px; text-align: center; pointer-events: none; }
   #toast { position: fixed; z-index: 2; left: 50%; translate: -50% 0; text-align: center; font: 400 30px/1.05 var(--title); color: var(--gold); text-shadow: var(--rim); letter-spacing: 1px; pointer-events: none; white-space: nowrap; animation: drop .25s; }
   #toast small { display: block; margin-top: 3px; color: var(--text); font: 600 14px/1.2 system-ui, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
   @keyframes drop { from { opacity: 0; transform: translateY(-14px); } }
-  #cover { position: fixed; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; text-align: center; background: radial-gradient(#1f161399, #1f1613e6); overflow: auto; }
+  #cover { position: fixed; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 12px 16px; text-align: center; background: radial-gradient(#1f1613d9, #1f1613f0); overflow: auto; }
   #cover h1 { margin: 0; font: 400 clamp(34px, 13vh, 88px)/1 var(--title); letter-spacing: .03em; color: #ffc42e; -webkit-text-stroke: .13em #2b1a14; paint-order: stroke fill; text-shadow: 0 .06em 0 #b8321c, 0 .11em 0 #2b1a14; }
   #cover p { margin: 0; max-width: 60ch; font-size: 16px; text-shadow: var(--rim); }
   #cover ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 620px; text-align: left; }
@@ -63,14 +78,15 @@
 <body>
 <canvas id="view" aria-label="The battlefield"></canvas>
 <div id="hud">
-  <div id="purse" class="plaque"><span id="coin"></span><div><b id="gold">0</b><span id="income"></span></div></div>
+  <div id="purse" class="plaque"><span id="coin"></span><div><b id="gold">0</b><span id="income"></span></div>
+    <span id="ironbox" class="good" title="Iron" hidden><span id="ironicon"></span><b id="iron">0</b></span><span id="crystalbox" class="good" title="Crystal" hidden><span id="crystalicon"></span><b id="crystal">0</b></span></div>
   <div id="state" class="plaque">
-    <div title="Land you hold"><span id="landicon"></span><div class="bar" style="--fill:#5cb52a"><i id="landbar"></i><b id="land"></b></div></div>
-    <div title="How angry hell is"><span id="angericon"></span><div class="bar" style="--fill:#e0402a"><i id="angerbar"></i><b id="anger"></b></div></div>
-    <div title="The heart of your town"><span id="hearticon"></span><div class="bar" style="--fill:#a04ee8"><i id="heartbar"></i><b id="heart"></b></div></div>
+    <div title="Hell gates"><span id="gateicon"></span><b id="gates"></b></div>
+    <div title="The heart of your town"><span id="hearticon"></span><div class="bar" style="--fill:#e0402a"><i id="heartbar"></i><b id="heart"></b></div></div>
   </div>
   <div id="time"><button id="pause" aria-label="Pause">II</button><button id="fast" aria-label="Double speed" aria-pressed="false">2×</button><button id="mute" aria-label="Sound"></button></div>
 </div>
+<div id="powers" hidden></div>
 <div id="menu" hidden></div>
 <div id="hint" class="plaque" hidden></div>
 <div id="toast" role="status" hidden></div>
