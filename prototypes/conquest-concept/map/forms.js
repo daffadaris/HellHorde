@@ -2,6 +2,7 @@
 // Outposts and mines as solid things: every part is a form in space (js/solids.js), painted in four flat tones with a thick line.
 // They are modelled about 100 wide and drawn at SIZE. Points are [x, h, z]: to the right, up, and towards us.
 import { darker, ellipse, hash, ink, lighter, line, shape } from '../../../js/paint.js';
+import { EARTH, SCORCHED, STONE as S, ground as soil } from './look.js';
 import { LINE, hollow, loft, poly, shade, solid, tube, view } from '../../../js/solids.js';
 
 const SIZE = 0.53;
@@ -40,25 +41,26 @@ const flag = (g, V, x, h, z, long, color, k = 1) => {
   ink(g, ellipse(c, d, 2.6), '#ffd35a', 1.2, LINE);
 };
 const fire = (g, x, y, k) => { for (const [s, c, o] of [[1, '#d3331a', 1.8], [0.68, '#ff8b2b', 0], [0.36, '#ffe27a', 0]]) ink(g, shape([x - 11 * k * s, y], [x - 17 * k * s, y - 12 * k * s, x - 8 * k * s, y - 24 * k * s], [x - 6 * k * s, y - 16 * k * s], [x - 3 * k * s, y - 28 * k * s, x + 2 * k * s, y - 40 * k * s], [x + 3 * k * s, y - 24 * k * s, x + 7 * k * s, y - 18 * k * s], [x + 9 * k * s, y - 24 * k * s], [x + 17 * k * s, y - 10 * k * s, x + 11 * k * s, y]), c, o, '#5c1410'); };
-const ground = (g, rx, ry, color, edge) => { ink(g, ellipse(0, 2, rx, ry), color, 1.6, edge); g.fillStyle = lighter(color, 0.16); g.fill(ellipse(-3, 0, rx * 0.86, ry * 0.8)); };
+const ground = (g, rx, ry, ...earth) => { g.save(); g.translate(0, 2); soil(g, rx, ry, earth, 1.9); g.restore(); };
 const rubble = (g, V, n, rx, rz, color, seed) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + seed; const r = 2.4 + hash(i, seed) * 3.4; solid(g, V, lump(Math.cos(a) * rx, Math.sin(a) * rz, r, r * 1.2, i + seed), color, 1.1); } };
 const model = (draw) => (g, x, y, ...rest) => { g.save(); g.translate(x, y); g.scale(SIZE, SIZE); draw(g, view(0, 0, 0), ...rest); g.restore(); };
 
-const STONE = '#c9b795';
+const STONE = S.wall;
 const WOOD = '#b0763c';
 /** An outpost of ours: four stout corners around a yard, and a round tower with a blue roof standing in it. */
 export const fort = model((g, V) => {
-  ground(g, 66, 34, '#c4a269', '#7d6238');
+  ground(g, 66, 34, ...EARTH);
   const corner = (x, z) => [box(x, z, 24, 20, 0, 34, 0.76), box(x, z, 23, 19, 34, 42)];
   const [bl, br, fl, fr] = [corner(-36, -24), corner(36, -24), corner(-38, 26), corner(38, 26)];
   const tower = [turned(0, -8, [[24, 0], [19, 16], [18, 60]]), turned(0, -8, [[23, 58], [23, 70]]), turned(0, -8, [[28, 68], [15, 86], [2, 112]])];
-  shade(g, [box(0, 1, 100, 72, 0, 34), tower[0], tower[2]].map((f) => [V, f]));
+  const round = loft([[1, 0], [0.9, 32]].map(([k, h]) => Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 6.2832; return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * 50 * k, h, 1 + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * 34 * k]; })));
+  shade(g, [round, tower[0], tower[2]].map((f) => [V, f]));
   for (const p of [bl, br]) { solid(g, V, p[0], STONE, 2); solid(g, V, p[1], lighter(STONE, 0.24), 2); }
   solid(g, V, box(0, -28, 54, 9, 0, 27), STONE, 2);
   for (const s of [-1, 1]) solid(g, V, box(s * 38, 0, 9, 40, 0, 25), STONE, 2);
-  g.fillStyle = darker('#c4a269', 0.24); g.fill(poly([[-33, 0, -22], [33, 0, -22], [33, 0, 22], [-33, 0, 22]].map(V.at)));
-  solid(g, V, tower[0], '#d8c8a6', 2);
-  for (const [a, h, w] of [[-0.9, 22, 8], [0.4, 30, 9], [-0.2, 42, 9], [0.95, 46, 7], [-1, 52, 6], [0.5, 18, 8]]) { const [u, v] = V.at([Math.sin(a) * 18, h, -8 + Math.cos(a) * 18]); ink(g, shape([u - w / 2, v], [u + w / 2, v], [u + w / 2, v + 4.6], [u - w / 2, v + 4.6]), hash(h, w) > 0.5 ? '#efe3c6' : '#b9a684', 0.8, '#8a785a'); }
+  g.fillStyle = darker(EARTH[0], 0.24); g.fill(poly([[-33, 0, -22], [33, 0, -22], [33, 0, 22], [-33, 0, 22]].map(V.at)));
+  solid(g, V, tower[0], S.pale, 2);
+  for (const [a, h, w] of [[-0.9, 22, 8], [0.4, 30, 9], [-0.2, 42, 9], [0.95, 46, 7], [-1, 52, 6], [0.5, 18, 8]]) { const [u, v] = V.at([Math.sin(a) * 18, h, -8 + Math.cos(a) * 18]); ink(g, shape([u - w / 2, v], [u + w / 2, v], [u + w / 2, v + 4.6], [u - w / 2, v + 4.6]), hash(h, w) > 0.5 ? '#e6ddcd' : S.dark, 0.8, '#877b6b'); }
   { const [u, v] = V.at([0, 41, 10]); ink(g, shape([u - 4.4, v + 7], [u - 4.4, v - 4, u, v - 8], [u + 4.4, v - 4, u + 4.4, v + 7]), '#ffd35a', 2, LINE); line(g, [[u, v - 6], [u, v + 6.4]], 1.6, LINE); }
   solid(g, V, tower[1], WOOD, 2);
   for (let a = -1.4; a <= 1.4; a += 0.28) line(g, [V.at([Math.sin(a) * 23, 58.6, -8 + Math.cos(a) * 23]), V.at([Math.sin(a) * 23, 69, -8 + Math.cos(a) * 23])], 1.1, '#6d4627');
@@ -76,7 +78,7 @@ export const fort = model((g, V) => {
 const BLACK = '#5a4a57';
 /** The outpost while hell holds it: a twisted spire with a fire on it, horns around it, and a maw for a gate. */
 export const lair = model((g, V) => {
-  ground(g, 66, 34, '#4b3d45', '#1a1015');
+  ground(g, 66, 34, ...SCORCHED);
   const twist = (x, z, list, lean) => loft(list.map(([r, h], j) => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.2832 + j * 0.34; return [x + Math.cos(a) * r + lean * j, h, z + Math.sin(a) * r]; })));
   const spire = twist(0, -8, [[27, 0], [20, 18], [17, 38], [13, 58], [16, 72], [13, 78]], 0);
   const horn = (s, z, k) => tube([[s * 30, 0, z], [s * 47, 16 * k, z], [s * 50, 38 * k, z], [s * 39, 60 * k, z], [s * 24, 72 * k, z]], (t) => 10.4 * (1 - t) ** 0.8 + 0.4, 10);
@@ -108,7 +110,7 @@ const heap = (g, V, x, z, kind, k = 1) => { // what lies ready to be carried off
 };
 /** Rock with ore in it, where nobody digs yet. */
 export const deposit = model((g, V, kind, burnt) => {
-  ground(g, 46, 24, burnt ? '#4b3d42' : '#a98458', burnt ? '#1a1015' : '#6d5232');
+  ground(g, 46, 24, ...(burnt ? SCORCHED : EARTH));
   const rocks = [[-20, -10, 17, 25], [18, -12, 18, 30], [-1, -16, 17, 36], [26, 8, 12, 15], [-27, 10, 12, 14]];
   shade(g, rocks.map(([x, z, r, h], i) => [V, lump(x, z, r, h, i + 1)]));
   const rock = burnt ? '#7a6d78' : '#9c948f';
@@ -120,13 +122,13 @@ export const deposit = model((g, V, kind, burnt) => {
 
 /** Gold: a stamp mill. The river turns the wheel, the wheel lifts the stamps that crush the ore. */
 export const mill = model((g, V) => {
-  ground(g, 58, 29, '#bf9a62', '#7d6238');
+  ground(g, 58, 29, ...EARTH);
   const base = box(16, -4, 58, 40, 0, 15, 0.94);
   const upper = box(16, -4, 51, 35, 15, 37);
   const top = roof(16, -4, 64, 48, 37, 66, 56);
   const wheel = ring(-31, 26, 20, 24, 6, 13);
   shade(g, [base, upper, top, wheel].map((f) => [V, f]));
-  solid(g, V, base, '#a99e94', 2); stones(g, V, [[-9, 3, 8, 5], [4, 8, 7, 4], [31, 3, 8, 5], [22, 9, 7, 4]], '#a99e94', 16);
+  solid(g, V, base, S.dark, 2); stones(g, V, [[-9, 3, 8, 5], [4, 8, 7, 4], [31, 3, 8, 5], [22, 9, 7, 4]], S.dark, 16);
   solid(g, V, upper, '#c99556', 2);
   for (let x = -7; x < 42; x += 5.4) line(g, [V.at([x, 16, 13.6]), V.at([x, 36, 13.6])], 1.1, '#7d5630');
   hollow(g, V, [[-1, 6, 14.4], [-1, 31, 14.4], [31, 31, 14.4], [31, 6, 14.4]], 9, '#7d5630', '#2b1a14', (h) => { [[5, 0], [15, 5], [25, 1]].forEach(([x, up]) => { const p = (u, v) => V.at([u, v, 9]); ink(h, poly([p(x - 2.4, 14 + up), p(x + 2.4, 14 + up), p(x + 2.4, 34), p(x - 2.4, 34)]), '#d3a468', 1.2, LINE); ink(h, poly([p(x - 4.4, 7 + up), p(x + 4.4, 7 + up), p(x + 4.4, 14 + up), p(x - 4.4, 14 + up)]), '#aeb7c6', 1.4, LINE); }); }, 2.2);
@@ -144,7 +146,7 @@ export const mill = model((g, V) => {
 
 /** Iron: a furnace of brick. Ore and charcoal go in above, the iron runs out at the foot. */
 export const furnace = model((g, V) => {
-  ground(g, 58, 29, '#b58f5e', '#6d5232');
+  ground(g, 58, 29, ...EARTH);
   const B = '#b9603f';
   const shed = roof(33, -8, 42, 40, 33, 48, 34);
   const stack = [turned(-12, -4, [[31, 0], [29, 9]]), turned(-12, -4, [[27, 9], [19, 58]]), turned(-12, -4, [[23, 57], [23, 65]])];
@@ -154,11 +156,11 @@ export const furnace = model((g, V) => {
   for (const [x, z] of [[16, 9], [50, 9]]) solid(g, V, box(x, z, 5, 5, 0, 34), WOOD, 1.6);
   solid(g, V, shed, '#8f6a45', 2);
   for (const t of [0.34, 0.68]) line(g, [V.at([33 - 20, 33 + 15 * t, -8 + 20 * (1 - t)]), V.at([33 + 20, 33 + 15 * t, -8 + 20 * (1 - t)])], 1.4, '#5c3f26');
-  solid(g, V, stack[0], '#a99e94', 2);
+  solid(g, V, stack[0], S.dark, 2);
   solid(g, V, stack[1], B, 2.2);
   for (let h = 14, j = 0; h < 56; h += 7, j++) { const r = 27 - (8 * (h - 9)) / 49; const p = []; for (let a = -1.45; a <= 1.46; a += 0.29) p.push(V.at([-12 + Math.sin(a) * r, h, -4 + Math.cos(a) * r])); line(g, p, 1.2, '#7a3524'); for (let a = -1.2 + (j % 2) * 0.24; a < 1.3; a += 0.48) line(g, [V.at([-12 + Math.sin(a) * r, h, -4 + Math.cos(a) * r]), V.at([-12 + Math.sin(a) * (r - 1), h + 7, -4 + Math.cos(a) * (r - 1)])], 1.1, '#7a3524'); if (h < 52) for (const a of [-0.95 + j * 0.37, 0.2 + j * 0.21].filter((v) => v < 0.9)) { const q = [[a, h + 1], [a + 0.4, h + 1], [a + 0.4, h + 6], [a, h + 6]].map(([e, f]) => V.at([-12 + Math.sin(e) * (r - 0.4), f, -4 + Math.cos(e) * (r - 0.4)])); g.fillStyle = j % 2 ? '#db8258' : '#9c4a30'; g.fill(poly(q)); } }
   for (const h of [24, 44]) { const r = 27.4 - (8 * (h - 9)) / 49; const p = []; for (let a = -1.5; a <= 1.51; a += 0.25) p.push(V.at([-12 + Math.sin(a) * r, h, -4 + Math.cos(a) * r])); line(g, p, 5.4, LINE); line(g, p, 3, '#6d7486'); }
-  solid(g, V, stack[2], '#a99e94', 2);
+  solid(g, V, stack[2], S.dark, 2);
   { const [u, v] = V.at([-12, 65, -4]); ink(g, ellipse(u, v, 18, 8), '#8a1c10', 1.8, LINE); g.fillStyle = '#ff8b2b'; g.fill(ellipse(u, v + 1, 14, 5.6)); fire(g, u, v + 4, 1.12); g.save(); g.beginPath(); g.rect(u - 40, v, 80, 20); g.clip(); g.lineWidth = 2; g.strokeStyle = LINE; g.stroke(ellipse(u, v, 18, 8)); g.restore(); }
   hollow(g, V, [[-23, 0, 25], [-23, 13, 25], [-19, 21, 24], [-12, 24, 24], [-5, 21, 24], [-1, 13, 25], [-1, 0, 25]], 8, '#7a3524', '#ff8b2b', (h) => { const [u, v] = V.at([-12, 3, 20]); h.fillStyle = '#ffe27a'; h.fill(ellipse(u, v, 8, 7)); }, 2.6);
   { const a = [V.at([-15, 0, 26]), V.at([-9, 0, 26]), V.at([-3, 0, 44]), V.at([-16, 0, 48])]; ink(g, poly(a), '#ff8b2b', 1.8, '#5c1410'); g.fillStyle = '#ffe27a'; g.fill(poly([V.at([-13.4, 0, 26]), V.at([-10.6, 0, 26]), V.at([-7, 0, 42]), V.at([-12, 0, 44])])); }
@@ -167,7 +169,7 @@ export const furnace = model((g, V) => {
 
 /** Crystal: an open pit, and a crane that a man in a wheel can work alone. */
 export const crane = model((g, V) => {
-  ground(g, 60, 30, '#b99663', '#6d5232');
+  ground(g, 60, 30, ...EARTH);
   const mast = box(-26, -4, 10, 10, 0, 84, 0.86);
   const wheel = ring(-26, 25, 12, 14, 5, 12, 22);
   const arm = loft([[-42, 74], [40, 90]].map(([x, h]) => [[x, h, -9], [x, h + 8, -9], [x, h + 8, 0], [x, h, 0]]));
@@ -203,7 +205,7 @@ export function wallPiece(g, a, b, out) {
   const bar = (t0, t1, s0, s1, h0, h1) => loft([t0, t1].map((t) => [at(t, s0, h0), at(t, s1, h0), at(t, s1, h1), at(t, s0, h1)]));
   const body = bar(0, d, -6.5, 6.5, 0, 14);
   shade(g, [[PLAN, body]]);
-  solid(g, PLAN, body, '#b8ad9c', 1.3);
+  solid(g, PLAN, body, S.wall, 1.3);
   const face = n > 0.15 ? 6.6 : n < -0.15 ? -6.6 : 0; // the long side that looks at us
   if (face) for (let t = 5, i = 0; t < d - 6; t += 8, i++) { const h = [2.4, 7.2][i % 2]; const c = [[t, h], [t + 5, h], [t + 5, h + 3.4], [t, h + 3.4]].map(([k, l]) => PLAN.at(at(k, face, l))); g.fillStyle = i % 3 ? '#a99e8d' : '#8a7f70'; g.fill(poly(c)); line(g, [c[3], c[2]], 0.6, '#d6ccbb'); }
   for (let t = 6; t < d - 4; t += 9) line(g, [PLAN.at(at(t, -5, 14)), PLAN.at(at(t, 3, 14))], 0.5, '#978c7c');
@@ -213,13 +215,13 @@ export function wallPiece(g, a, b, out) {
 }
 /** A tower of the town wall: low, broad and open on top, of the same stone as the wall. The two at the gate are taller and carry a banner and a flag. */
 export function wallTower(g, x, y, big) {
-  const V = PLAN; const S = '#b8ad9c'; const T = '#d2c8b7';
+  const V = PLAN; const T = S.pale;
   const [r, h] = big ? [13.5, 34] : [12, 21];
   const lip = r + 2.2;
   g.save(); g.translate(x, y);
   const parts = [turned(0, 0, [[r + 1.6, 0], [r + 0.4, 4]], 18), turned(0, 0, [[r, 4], [r - 0.8, h]], 18), turned(0, 0, [[r - 0.4, h - 1], [lip, h + 3], [lip, h + 6]], 18)];
   shade(g, [parts[0], parts[1], parts[2]].map((f) => [V, f]));
-  solid(g, V, parts[0], '#9d9282', 1.3); solid(g, V, parts[1], S, 1.3);
+  solid(g, V, parts[0], S.dark, 1.3); solid(g, V, parts[1], S.wall, 1.3);
   const list = [[-0.95, 0.24], [0.2, 0.2], [1.02, 0.34], [-0.4, 0.44], [0.62, 0.58], [-1.05, 0.66], [-0.1, 0.78], [1.1, 0.82]];
   for (const [a, k] of list) { if (Math.abs(a) < 0.3 && k < 0.6) continue; const [u, v] = V.at([Math.sin(a) * r, 3 + (h - 5) * k, Math.cos(a) * r]); const w = 5 * Math.cos(a * 0.9); ink(g, shape([u - w / 2, v], [u + w / 2, v], [u + w / 2, v + 2.6], [u - w / 2, v + 2.6]), k * 10 % 2 > 1 ? '#d0c6b5' : '#978c7c', 0); }
   if (big) cloth(g, V, 0, h - 3, r + 0.6, 9, 17, '#3f86e0', '#ffd35a');
@@ -283,7 +285,7 @@ export function remains(g, x, y, kind, k = 0.5) {
 }
 /** A gate of hell: two horned pillars on a step, and fire standing between them. */
 export const portal = model((g, V) => {
-  ground(g, 46, 24, '#4b3d45', '#1a1015');
+  ground(g, 46, 24, ...SCORCHED);
   const step = box(0, 2, 72, 34, 0, 6, 0.94);
   const pillar = (s) => tube([[s * 26, 5, 0], [s * 31, 30, 0], [s * 28, 54, 0], [s * 15, 76, 0], [s * 2, 88, 0]], (t) => 12 * (1 - t) ** 0.7 + 0.5, 9, false);
   const [l, r] = [pillar(-1), pillar(1)];
@@ -300,12 +302,12 @@ export const portal = model((g, V) => {
 /** Where a tower can be built: trodden earth in a loose ring of field stones, with a sign. */
 export function plot(g, x, y, burnt) {
   g.save(); g.translate(x, y); g.scale(0.5, 0.5); const V = PLAN;
-  ink(g, ellipse(0, 0, 27, 14.4), burnt ? '#625553' : '#c39a5f', 1, burnt ? '#2a2024' : '#8d6a3a'); g.fillStyle = burnt ? '#73645f' : '#d3ad72'; g.fill(ellipse(-1.6, -1, 22, 11));
+  ground(g, 27, 14.4, ...(burnt ? ['#625553', '#2a2024'] : EARTH));
   for (const [u, v, w] of [[-9, -2, 5], [6, 3, 6], [3, -6, 4]]) line(g, [[u, v], [u + w, v + 1]], 1.1, burnt ? '#4a3f3e' : '#a57f48');
   const list = Array.from({ length: 13 }, (_, i) => ((i + hash(i, 4) * 0.4) / 13) * 6.2832).filter((_, i) => i !== 3).sort((a, b) => Math.sin(a) - Math.sin(b));
-  const stone = (a, i) => { const r = 4 + hash(i, 7) * 1.8; solid(g, V, lump(Math.cos(a) * 29, Math.sin(a) * 33, r, r * 1.15, i + 2), burnt ? '#8a7d86' : ['#c2b7a5', '#a99e8d', '#d2c8b7'][i % 3], 1.5); };
+  const stone = (a, i) => { const r = 4 + hash(i, 7) * 1.8; solid(g, V, lump(Math.cos(a) * 29, Math.sin(a) * 33, r, r * 1.15, i + 2), burnt ? '#8a7d86' : [S.wall, S.dark, S.pale][i % 3], 2); };
   list.filter((a) => Math.sin(a) < 0).forEach(stone);
-  solid(g, V, box(0, 0, 3.6, 3.6, 0, 17), WOOD, 1.6); solid(g, V, box(0, 2, 20, 2.6, 13, 27), '#e2c08a', 1.7);
+  solid(g, V, box(0, 0, 3.6, 3.6, 0, 17), WOOD, 2); solid(g, V, box(0, 2, 20, 2.6, 13, 27), '#e2c08a', 2);
   { const [u, v] = V.at([0, 20, 3.6]); ink(g, shape([u - 5, v + 4.4], [u - 5, v - 4.4], [u - 2.4, v - 4.4], [u - 2.4, v - 1.6], [u - 1.2, v - 1.6], [u - 1.2, v - 4.4], [u + 1.2, v - 4.4], [u + 1.2, v - 1.6], [u + 2.4, v - 1.6], [u + 2.4, v - 4.4], [u + 5, v - 4.4], [u + 5, v + 4.4]), '#6d4124', 0); }
   list.filter((a) => Math.sin(a) >= 0).forEach((a, i) => stone(a, i + 7));
   g.restore();
@@ -317,15 +319,15 @@ export function bridge(g, x, y, lean = 0, foul = false) {
   const run = Array.from({ length: 13 }, (_, i) => -L + (i * L * 2) / 12);
   const long = (z0, z1, h0, h1) => loft(run.map((u) => [[u, top(u) + h0, z0], [u, top(u) + h0, z1], [u, top(u) + h1, z1], [u, top(u) + h1, z0]]));
   g.fillStyle = 'rgba(16,30,40,.36)'; g.fill(poly([[-15, -9, Z], [15, -9, Z], [18, -9, Z + 18], [-11, -9, Z + 18]].map(V.at)));
-  const S = '#b9ae9d';
+  const { wall: B, pale } = S;
   const face = [...run.map((u) => [u, top(u) - 1, Z]), [L - 2, -6, Z], [20, -10, Z], [-20, -10, Z], [-L + 2, -6, Z]].map(V.at);
-  ink(g, poly(face), darker(S, 0.2), 1.4, LINE);
-  for (const s of [-1, 1]) { const arch = [[3.6, -11], [3.6, -3], [6.4, 1.2], [11, 2.6], [15.6, 0.6], [18.6, -4], [18.6, -11]].map(([u, h]) => V.at([s * u, h, Z])); ink(g, poly(arch), foul ? '#26271a' : '#1f4a59', 1.2, LINE); line(g, [[2.4, -2.6], [5.6, 2.8], [11, 4.4], [16.8, 2], [19.8, -3]].map(([u, h]) => V.at([s * u, h, Z])), 1.2, lighter(S, 0.3)); }
-  const pier = loft([-11, 1].map((h) => [[-4, h, Z - 4], [4, h, Z - 4], [4, h, Z + 3], [0, h, Z + 10], [-4, h, Z + 3]])); { const [u, v] = V.at([0, -11, Z + 6]); ink(g, ellipse(u, v + 0.6, 8, 3), foul ? '#a3a552' : '#e6f5ea', 0); } solid(g, V, pier, S, 1.2);
+  ink(g, poly(face), darker(B, 0.2), 1.4, LINE);
+  for (const s of [-1, 1]) { const arch = [[3.6, -11], [3.6, -3], [6.4, 1.2], [11, 2.6], [15.6, 0.6], [18.6, -4], [18.6, -11]].map(([u, h]) => V.at([s * u, h, Z])); ink(g, poly(arch), foul ? '#26271a' : '#1f4a59', 1.2, LINE); line(g, [[2.4, -2.6], [5.6, 2.8], [11, 4.4], [16.8, 2], [19.8, -3]].map(([u, h]) => V.at([s * u, h, Z])), 1.2, lighter(B, 0.3)); }
+  const pier = loft([-11, 1].map((h) => [[-4, h, Z - 4], [4, h, Z - 4], [4, h, Z + 3], [0, h, Z + 10], [-4, h, Z + 3]])); { const [u, v] = V.at([0, -11, Z + 6]); ink(g, ellipse(u, v + 0.6, 8, 3), foul ? '#a3a552' : '#e6f5ea', 0); } solid(g, V, pier, B, 1.2);
   const deck = long(-Z, Z, -2, 0); solid(g, V, deck, '#a89c8a', 1.3);
   for (let i = 0, u = -L + 0.6; u < L - 2; u += 5, i++) for (let z = -Z + 3 + (i % 2) * 3; z < Z - 6; z += 9) { const [a, b] = [u + 0.4, Math.min(L, u + 4.4)]; g.fillStyle = ['#cbc0ae', '#b8ac9a', '#d6ccbb', '#aea290'][Math.floor(hash(i, z * 7) * 4)]; g.fill(poly([[a, top(a), z], [b, top(b), z], [b, top(b), Math.min(Z - 3, z + 8)], [a, top(a), Math.min(Z - 3, z + 8)]].map(V.at))); }
-  const post = (u, z) => { solid(g, V, turned(u, z, [[5, -3], [4.4, 11]], 12), S, 1.2); solid(g, V, turned(u, z, [[5.4, 11], [5.4, 13.4], [3, 15.6]], 12), '#d6ccbb', 1.2); };
-  const side = (z) => { solid(g, V, long(z - 2.4, z + 2.4, 0, 6), '#cfc4b2', 1.2); for (let i = 1; i < 12; i++) { const u = run[i]; line(g, [V.at([u, top(u) + 1, z + 2.5]), V.at([u, top(u) + 5.4, z + 2.5])], 0.5, '#8d816f'); } };
+  const post = (u, z) => { solid(g, V, turned(u, z, [[5, -3], [4.4, 11]], 12), B, 1.2); solid(g, V, turned(u, z, [[5.4, 11], [5.4, 13.4], [3, 15.6]], 12), pale, 1.2); };
+  const side = (z) => { solid(g, V, long(z - 2.4, z + 2.4, 0, 6), pale, 1.2); for (let i = 1; i < 12; i++) { const u = run[i]; line(g, [V.at([u, top(u) + 1, z + 2.5]), V.at([u, top(u) + 5.4, z + 2.5])], 0.5, '#8d816f'); } };
   side(-Z); post(-L, -Z); post(L, -Z); side(Z); post(-L, Z); post(L, Z);
   g.restore();
 }
@@ -342,4 +344,40 @@ export function townSight(g, x, y, kind) {
     solid(g, V, cloth, '#f1e4c6', 1.9); for (const u of [-14, -2, 10]) { g.fillStyle = '#d9533c'; g.fill(poly([[u, 32, -7], [u + 6, 32, -7], [u + 6, 22, 14], [u, 22, 14]].map(V.at))); }
   } else { const tub = box(0, 0, 30, 16, 6, 14, 1.1); shade(g, [[V, tub]]); solid(g, V, lump(0, -1, 15, 17, 3, 11), '#e8c04a', 1.8); solid(g, V, tub, '#b0763c', 1.9); solid(g, V, tube([[14, 8, 0], [30, 3, 3]], () => 1.6, 6), WOOD, 1.5); for (const s of [-1, 1]) { solid(g, V, ring(s * 8, 6, 10, 4, 2.4, 2.4, 14), '#8a5a32', 1.5); } }
   g.restore();
+}
+
+/** The heart of the town: a great crystal on round steps, between two fires, with the cloth of the kingdom before it. */
+export const heart = model((g, V) => {
+  const steps = [turned(0, 0, [[42, 0], [42, 7]], 24), turned(0, 0, [[31, 7], [31, 14]], 24), turned(0, 0, [[20, 14], [18, 22]], 20)];
+  const posts = [-1, 1].map((s) => turned(s * 34, 10, [[6.4, 5], [5.2, 9], [5, 26], [7, 28], [7, 32]], 12));
+  const shards = [prism(-11, -3, 5.4, 30, -0.34, 0, 20), prism(11, -3, 5.4, 30, 0.34, 0, 20), prism(0, 0, 11, 60, 0, 0, 20)];
+  shade(g, [...steps, ...posts, ...shards].map((f) => [V, f]));
+  solid(g, V, steps[0], S.wall, 2.1); solid(g, V, steps[1], S.pale, 2); solid(g, V, steps[2], '#6e5f88', 2);
+  for (const [r, h, n, o] of [[42.2, 1, 11, 0], [31.2, 8, 8, 0.2]]) for (let i = 0; i < n; i++) { const a = -1.3 + (2.6 * (i + 0.5)) / n + o; line(g, [V.at([Math.sin(a) * r, h, Math.cos(a) * r]), V.at([Math.sin(a) * r, h + 5, Math.cos(a) * r])], 1.1, S.dark); }
+  for (const f of shards) solid(g, V, f, ORE.crystal, 2.1);
+  posts.forEach((f, i) => { solid(g, V, f, S.wall, 1.9); const [u, v] = V.at([(i * 2 - 1) * 34, 32, 10]); fire(g, u, v + 1, 0.52); });
+  cloth(g, V, 0, 15, 32, 14, 24, '#3f86e0', '#ffd35a');
+});
+/** A round bush, some with flowers or berries. */
+export function shrub(g, x, y, i, dead) {
+  g.save(); g.translate(x, y); g.scale(0.56, 0.56); const V = PLAN;
+  const at = [[-5, 0, 5, 5.6], [5, 0, 4.6, 5.4], [0, 1, 7, 6.8]].map(([u, w, h, s], n) => ball(u + (hash(i, n) - 0.5) * 2, w, h, s * (0.94 + hash(i + 5, n) * 0.14))); const color = dead ? '#54474c' : ['#5f9430', '#6ba336', '#558f2c'][i % 3];
+  shade(g, at.map((f) => [V, f])); for (const f of at) solid(g, V, f, color, 2.1); for (const f of at) solid(g, V, f, color, 0.01);
+  if (!dead && i % 3 === 0) for (const [u, v] of [[-6, -4], [0, -9], [5, -4], [-1, -3]]) ink(g, ellipse(u, v, 1.5), ['#f0787a', '#ffd35a'][i % 2], 0.6, LINE);
+  g.restore();
+}
+/** A barrel. */
+export function barrel(g, x, y) {
+  g.save(); g.translate(x, y); g.scale(0.5, 0.5); const V = PLAN; const f = turned(0, 0, [[6, 0], [7.4, 7], [6, 14]], 14); shade(g, [[V, f]]); solid(g, V, f, WOOD, 2.1);
+  for (const [h, r] of [[3, 6.7], [11, 6.7]]) { const p = []; for (let a = -1.5; a <= 1.51; a += 0.3) p.push(V.at([Math.sin(a) * r, h, Math.cos(a) * r])); line(g, p, 1.9, '#6d7486'); }
+  const [u, v] = V.at([0, 14, 0]); g.fillStyle = '#8a5a32'; g.fill(ellipse(u, v, 4.4, 2)); g.restore();
+}
+/** Field stones, two or three together. */
+export function stoneheap(g, x, y, i, burnt, k = 1) {
+  g.save(); g.translate(x, y); g.scale(0.55 * k, 0.55 * k); const V = PLAN; const list = [[0, 0, 8, 10], [10, 5, 5, 6], [-8, 7, 4, 4.6]].slice(0, 1 + (i % 3)).map(([u, w, r, h], n) => lump(u, w, r, h, i + n + 1)); shade(g, list.map((f) => [V, f])); for (const f of list) solid(g, V, f, burnt ? '#6a6068' : S.dark, 2.1); g.restore();
+}
+/** What is left of a temple older than the town. */
+export function pillars(g, x, y, i) {
+  g.save(); g.translate(x, y); g.scale(0.55, 0.55); const V = PLAN; const list = [[-24, -12, 22], [-9, -26, 31], [9, -26, 17], [24, -8, 27], [15, 20, 9], [-15, 20, 13]].map(([u, w, h]) => [w, turned(u, w, [[6, 0], [6, 3], [4.8, 4], [4.4, h + (hash(u, i) - 0.5) * 5]], 12)]);
+  shade(g, list.map(([, f]) => [V, f])); list.sort((a, b) => a[0] - b[0]).forEach(([, f]) => solid(g, V, f, S.wall, 2.1)); solid(g, V, lump(2, 14, 6, 7, i + 3), S.dark, 2); g.restore();
 }

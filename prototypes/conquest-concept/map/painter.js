@@ -1,8 +1,10 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Paints the map of layout.js: the land, its water and everything on it that never moves. Twice: as hell keeps it, and healed.
 import { block, cel, cone, darker, door, drum, ellipse, fbm, hash, hole, house, ink, lighter, line, noise, rect, rock, shadow, shape } from '../../../js/paint.js';
-import { core } from '../../../js/works.js';
-import { charred, cottage, leafy, remains, townSight, wallPiece, wallTower } from './forms.js';
+import { barrel, charred, cottage, heart, leafy, pillars, remains, shrub, stoneheap, townSight, wallPiece, wallTower } from './forms.js';
+import { STONE } from './look.js';
+import { nearest, puffs } from './scene.js';
+import { LINE } from '../../../js/solids.js';
 import { MAP1 as M } from './layout.js';
 
 const GREEN = { grass: '#96b437', dark: '#86a42f', pale: '#a6c246', speck: '#728f28', tuft: '#5d7d20', bank: '#6a8a22', lip: '#b9d45a', sand: '#dfca94', sandDark: '#d0b87d', sandPale: '#ead9ab', rim: '#b39a62', rock: '#93806a', rockDark: '#6f5d4c', rockPale: '#b8a58c', top: '#a0be42', topDark: '#90ae38', line: '#33261b', trail: '#e2c78c', trailDark: '#c5a264', trailRim: '#7d5a30', trailPale: '#eed9a8', sea: '#4fb0b8', seaDeep: '#3a93a6', seaFar: '#2d7a92', shallow: '#86cfc8', foam: '#e6f5ea', wet: '#c2a970' };
@@ -64,8 +66,15 @@ export const seaAt = (x) => { for (let i = 1; i < SEA.length; i++) if (SEA[i][0]
 /** The room that things take up in the picture: how far to each side, up and down. */
 export const ROOM = { outpost: [39, 70, 22], gold: [35, 38, 19], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [17, 17, 10], gate: [25, 49, 13], bridge: [36, 24, 25] };
 export const TAKEN = [...M.areas.map((a) => ['outpost', ...a.outpost]), ...M.mines, ...M.spots.map((s) => ['spot', ...s]), ...M.gates.map((s) => ['gate', ...s]), ...M.bridges.map((s) => ['bridge', ...s])];
+// Where burnt land can meet green land. What stands there would be half burnt and half green, so nothing does.
+let sides = null;
+const split = (x, y, r, h) => {
+  sides ??= [...M.areas.map((_, a) => { const p = puffs([a]); return (u, v) => p.some(([c, d, w]) => ((u - c) / (w + 12)) ** 2 + ((v - d) / (w + 10)) ** 2 < 1); }), (u, v) => nearest(u, v) !== 0 && gap(u, v, RIVERS[0]) < 65];
+  const box = [-1, 0, 1].flatMap((s) => [2, -h / 2, -h].map((o) => [x + s * (r + 1), y + o]));
+  return M.gates.some(([u, v]) => box.some(([a, b]) => ((a - u) / 74) ** 2 + ((b - v + 6) / 57) ** 2 < 1)) || sides.some((is) => { const n = box.filter((q) => is(...q)).length; return n > 0 && n < box.length; });
+};
 /** Room to stand for something `r` wide and `h` high: away from water, roads, walls and every place the game uses. */
-const free = (x, y, r, h = r * 2.6) => y < seaAt(x) - 15 - r && !within(x, y, M.town.wall) && gap(x, y, WALL) > r + 24 && RIVERS.every((l) => gap(x, y, l) > r + 22) && TRAILS.every((l) => gap(x, y, l) > r + WIDE + 5 && gap(x, y - h, l) > WIDE + 2)
+const free = (x, y, r, h = r * 2.6) => !split(x, y, r, h) && y < seaAt(x) - 15 - r && !within(x, y, M.town.wall) && gap(x, y, WALL) > r + 24 && RIVERS.every((l) => gap(x, y, l) > r + 22) && TRAILS.every((l) => gap(x, y, l) > r + WIDE + 5 && gap(x, y - h, l) > WIDE + 2)
   && TAKEN.every(([kind, u, v]) => { const [w, up, down] = ROOM[kind]; return Math.abs(u - x) > w + r || y < v - up - 1 || y - h > v + down; })
   && M.farms.every(([[u, v], f]) => (Math.abs(u - x) > r + 18 || y < v - 28 || y - h > v + 9) && f.every(([a, b, w, d]) => x < a - r - 2 || x > a + w + r + 2 || y < b - 2 || y - h > b + d + 2)) && M.ruins.every(([u, v]) => Math.abs(u - x) > r + 18 || y < v - 26 || y - h > v + 9);
 
@@ -82,21 +91,10 @@ function farmhouse(g, x, y, burnt, i) {
   }
   cottage(g, x, y, i * 3 + 1, ['#c9573a', '#a86a3a', '#b0483a'][i % 3], '#efdfbb');
 }
-function bush(g, x, y, i, dead) {
-  g.save(); g.translate(x, y); g.scale(1.45, 1.45); shadow(g, 1, 0, 3.8, 1.5);
-  ink(g, shape([-3.4, 0], [-4, -2.6, -1.8, -2.8], [-0.6, -4.6, 1.4, -3], [3.8, -2.8, 3.4, 0]), dead ? '#54474c' : '#5f9430', 0.9, dead ? '#1a1216' : '#24301a'); g.fillStyle = dead ? '#6b5c62' : '#86b83e'; g.fill(ellipse(-0.9, -2.4, 1.7, 0.9)); if (!dead && i % 3 === 0) for (const [u, v] of [[-2, -1.4], [0.6, -2.6], [2.2, -1.2]]) ink(g, ellipse(u, v, 0.6), '#f0787a', 0.2);
-  g.restore();
-}
-function ruin(g, x, y, i) {
-  shadow(g, x + 4, y + 3, 17, 7);
-  for (const [u, v, h] of [[-13, -3, 12], [-5, -7, 17], [5, -7, 9], [13, -2, 15], [8, 5, 5], [-8, 5, 7]]) drum(g, x + u, y + v, 2.5, h + (hash(u, i) - 0.5) * 3, '#b9ad9c', { stones: 2 });
-  block(g, x - 9, y - 21, 13, 2.8, 2, '#c9bdab');
-  rock(g, x + 1, y + 6, 3, '#a89c8c'); rock(g, x - 2, y + 1, 2.2, '#a89c8c');
-}
 function boat(g, x, y, s) {
   g.fillStyle = 'rgba(20,50,60,.3)'; g.fill(ellipse(x + 1.6, y + 2.4, 9 * s, 3.4 * s));
-  cel(g, shape([x - 9 * s, y - 1.4 * s], [x, y - 5 * s, x + 9 * s, y - 1.4 * s], [x + 5 * s, y + 4 * s, x, y + 4 * s], [x - 5 * s, y + 4 * s, x - 9 * s, y - 1.4 * s]), '#a5703c', 1, 0.7);
-  ink(g, shape([x - 6.6 * s, y - 1 * s], [x, y - 3.4 * s, x + 6.6 * s, y - 1 * s], [x + 3 * s, y + 1.6 * s, x, y + 1.6 * s], [x - 3 * s, y + 1.6 * s, x - 6.6 * s, y - 1 * s]), '#6d4627', 0.4);
+  cel(g, shape([x - 9 * s, y - 1.4 * s], [x, y - 5 * s, x + 9 * s, y - 1.4 * s], [x + 5 * s, y + 4 * s, x, y + 4 * s], [x - 5 * s, y + 4 * s, x - 9 * s, y - 1.4 * s]), '#b0763c', 1, 1.1, LINE);
+  ink(g, shape([x - 6.6 * s, y - 1 * s], [x, y - 3.4 * s, x + 6.6 * s, y - 1 * s], [x + 3 * s, y + 1.6 * s, x, y + 1.6 * s], [x - 3 * s, y + 1.6 * s, x - 6.6 * s, y - 1 * s]), '#6d4627', 0.7, LINE);
   line(g, [[x - 1.6 * s, y - 2 * s], [x - 1.6 * s, y + 1.4 * s]], 1.2, '#d3a468');
 }
 
@@ -107,20 +105,20 @@ function town(g) {
   const [mx, my] = T.middle;
   const [[ax, ay], [bx, by]] = [T.wall[T.gate], T.wall[T.gate + 1]];
   const yard = path(bendy([...T.wall.slice(0, T.gate + 1), [ax + 13, ay - 20], [bx + 13, by + 20], ...T.wall.slice(T.gate + 1)], true, 1, 30)); // trodden bare in front of the gate too
-  g.lineWidth = 3; g.strokeStyle = '#5a6f1e'; g.stroke(yard); g.fillStyle = '#93ad3c'; g.fill(yard);
+  g.lineWidth = 3; g.strokeStyle = '#5a6f1e'; g.stroke(yard); g.fillStyle = GREEN.grass; g.fill(yard);
   g.save(); g.clip(yard);
   const blob = (x, y, r, k) => bendy([[x - r, y], [x - r * 0.4, y - r * 0.62], [x + r * 0.6, y - r * 0.5], [x + r, y + r * 0.1], [x + r * 0.3, y + r * 0.6], [x - r * 0.6, y + r * 0.5]], true, k, 10);
   const spread = (n, seed, draw) => { for (let i = 0; i < n; i++) draw(36 + hash(i, seed) * 270, 104 + hash(seed, i) * 290, i); };
-  spread(90, 5, (x, y, i) => { g.fillStyle = i % 2 ? '#86a033' : '#a2bd49'; g.fill(path(blob(x, y, 8 + hash(i, 6) * 12, 3))); });
+  spread(90, 5, (x, y, i) => { g.fillStyle = i % 2 ? GREEN.dark : GREEN.pale; g.fill(path(blob(x, y, 8 + hash(i, 6) * 12, 3))); });
   g.lineJoin = g.lineCap = 'round'; // trodden earth along the streets and inside the wall
-  for (const [c, w] of [['#5a6f1e', 1.6], ['#b28d58', 0]]) { g.strokeStyle = g.fillStyle = c; for (const s of WAYS) { g.lineWidth = 31 + w * 2; g.stroke(path(s, false)); } g.fill(path(blob(mx, my + 3, 47 + w, 3))); for (const [x, y] of T.ends) g.fill(path(blob(x, y, 27 + w, 2))); for (const [x, y] of T.spots) g.fill(path(blob(x, y, 27 + w, 2))); }
-  spread(260, 1, (x, y, i) => { if (WAYS.some((w) => gap(x, y, w) < 13)) { g.fillStyle = i % 2 ? '#c29c66' : '#a5804d'; g.fill(ellipse(x, y, 2 + hash(i, 3) * 3, 1.4)); } });
+  for (const [c, w] of [[GREEN.bank, 4.6], [GREEN.lip, 3], [GREEN.bank, 1.7], [GREEN.trailRim, 0.9], [GREEN.trail, 0]]) { g.strokeStyle = g.fillStyle = c; for (const s of WAYS) { g.lineWidth = 31 + w * 2; g.stroke(path(s, false)); } g.fill(path(blob(mx, my + 3, 47 + w, 3))); for (const [x, y] of T.ends) g.fill(path(blob(x, y, 27 + w, 2))); for (const [x, y] of T.spots) g.fill(path(blob(x, y, 27 + w, 2))); }
+  spread(260, 1, (x, y, i) => { if (WAYS.some((w) => gap(x, y, w) < 13)) { g.fillStyle = i % 2 ? GREEN.trailPale : GREEN.trailDark; g.fill(ellipse(x, y, 2 + hash(i, 3) * 3, 1.4)); } });
   g.restore();
   // Cobbled streets from the gate to the square in the middle.
   const paved = (x, y) => Math.min(...WAYS.map((w) => gap(x, y, w)), Math.hypot(x - mx, (y - my) / 0.72) - 17);
   g.lineJoin = g.lineCap = 'round';
-  for (const [c, k] of [['#33261b', 1.4], ['#7d7064', 0]]) { g.strokeStyle = c; g.lineWidth = 17 + k * 2; for (const w of WAYS) g.stroke(path(w, false)); g.fillStyle = c; g.fill(ellipse(mx, my, 27 + k, 20 + k)); }
-  for (let v = 100, j = 0; v < 400; v += 3.3, j++) for (let u = 40 + (j % 2) * 2.2; u < 330; u += 4.4) { const [x, y] = [u + (hash(u, v) - 0.5) * 1.2, v + (hash(v, u) - 0.5) * 0.8]; if (paved(x, y) > 7) continue; const c = ['#b5a898', '#a89b8b', '#c2b6a5', '#9c8f80'][Math.floor(hash(u, v + 9) * 4)]; g.fillStyle = c; g.fill(ellipse(x, y, 1.9, 1.35)); g.fillStyle = lighter(c, 0.24); g.fill(ellipse(x - 0.4, y - 0.4, 1.1, 0.6)); }
+  for (const [c, k] of [[LINE, 1.2], ['#857a6c', 0]]) { g.strokeStyle = c; g.lineWidth = 17 + k * 2; for (const w of WAYS) g.stroke(path(w, false)); g.fillStyle = c; g.fill(ellipse(mx, my, 27 + k, 20 + k)); }
+  for (let v = 100, j = 0; v < 400; v += 3.3, j++) for (let u = 40 + (j % 2) * 2.2; u < 330; u += 4.4) { const [x, y] = [u + (hash(u, v) - 0.5) * 1.2, v + (hash(v, u) - 0.5) * 0.8]; if (paved(x, y) > 7) continue; const c = [STONE.wall, '#aca08f', STONE.pale, STONE.dark][Math.floor(hash(u, v + 9) * 4)]; g.fillStyle = c; g.fill(ellipse(x, y, 1.9, 1.35)); g.fillStyle = lighter(c, 0.24); g.fill(ellipse(x - 0.4, y - 0.4, 1.1, 0.6)); }
   // Cottages, each with a garden's room around it.
   const homes = []; const [HW, UP, LOW] = [12.4, 22, 5];
   const clearOf = (x, y, r, up, low = 2) => within(x, y, T.wall) && [[-r, 0, 9], [r, 0, 9], [-r * 0.7, low, 16], [r * 0.7, low, 16], [0, low, 17], [-r * 0.7, -up, 8], [r * 0.7, -up, 8]].every(([u, v, far]) => gap(x + u, y + v, WALL) > far && within(x + u, y + v, T.wall)) && [[-r, 0], [r, 0], [-r, low], [r, low], [0, low], [-r, -up * 0.6], [r, -up * 0.6], [0, -up], [-r * 0.6, -up], [r * 0.6, -up]].every(([u, v]) => paved(x + u, y + v) > 8.6)
@@ -136,9 +134,9 @@ function town(g) {
     const [x, y] = [38 + hash(i, 41) * 266, 108 + hash(41, i) * 284]; const kind = i % 5; const [r, up] = kind === 0 ? [7.6, 21] : kind === 1 ? [3.4, 7] : [5, 6.6];
     if (!clearOf(x, y, r, up) || ![...homes, ...small].every((o) => apart(x, y, r, up, 2, o))) continue;
     small.push([x, y, r, up, 2]);
-    things.push([y, () => { if (kind === 0) tree(g, x, y, 7, i); else if (kind === 1) { shadow(g, x + 1, y, 2.6, 1.1); drum(g, x, y, 3, 5.6, '#a8713d', { stones: 0 }); } else { bush(g, x, y, i); } }]);
+    things.push([y, () => { if (kind === 0) tree(g, x, y, 7, i); else if (kind === 1) barrel(g, x, y); else { shrub(g, x, y, i); } }]);
   }
-  things.push([my + 8, () => { g.save(); g.translate(mx, my); g.scale(1.25, 1.25); core(g); g.restore(); }]);
+  things.push([my + 8, () => { heart(g, mx, my + 2); }]);
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
 }
 /** The wall of the town with its broad open towers, open to the bridge. Every piece ends at its towers, which stand in front of it. */
@@ -254,12 +252,12 @@ export function paintLand(g, burnt) {
     const [x, y] = [x0 + hash(i, 201) * (x1 - x0), y0 + hash(i, 202) * (y1 - y0)]; const n = 3 + Math.floor(hash(i, 9) * 4); now = i;
     if (!free(x, y, 6, 12) || placed.some(([u, v, , , group]) => group !== i && Math.hypot(u - x, (v - y) * 1.3) < 34)) continue; // groups with open grass between them
     for (let k = 0; k < n; k++) { const [u, v, id] = [x + (hash(i, k + 20) - 0.5) * 44, y + (hash(k + 20, i) - 0.5) * 26, i * 7 + k]; const kind = (i + k * 3) % 6;
-      if (kind < 2) { const r = 7 + hash(id, 6) * 1.8; seat(u, v, r, r * 2.9, () => (burnt ? stump : tree)(g, u, v, r, id)); } else if (kind < 4) seat(u, v, 5.4, 7, () => bush(g, u, v, id, burnt)); else if (kind === 4) seat(u, v, 5, 7, () => { rock(g, u, v, 3.6, burnt ? '#6a6068' : '#a3988a'); if (k % 2) rock(g, u + 4, v + 1.4, 2, burnt ? '#5d545b' : '#94897c'); });
+      if (kind < 2) { const r = 7 + hash(id, 6) * 1.8; seat(u, v, r, r * 2.9, () => (burnt ? stump : tree)(g, u, v, r, id)); } else if (kind < 4) seat(u, v, 5.4, 7, () => shrub(g, u, v, id, burnt)); else if (kind === 4) seat(u, v, 5, 7, () => { stoneheap(g, u, v, id, burnt); });
       else if (!burnt && free(u, v, 7, 5)) for (let c = 0; c < 7; c++) { const [a, b] = [u + (hash(id, c) - 0.5) * 15, v + (hash(c, id) - 0.5) * 7]; put(a, b, () => { line(g, [[a, b], [a, b - 2.6]], 0.7, C.tuft); ink(g, ellipse(a, b - 3, 1.25, 1.05), ['#fff3e0', '#f2c33c', '#e8694a', '#d98ae0'][id % 4], 0.5, '#5a4420'); fill(ellipse(a, b - 3, 0.4), '#e8a020'); }); } }
   }
   M.farms.forEach(([[x, y]], i) => put(x, y, () => farmhouse(g, x, y, burnt, i)));
-  M.ruins.forEach(([x, y], i) => put(x, y, () => ruin(g, x, y, i)));
-  M.rocks.filter(([x, y]) => free(x, y, 9, 8) && offCliff(x, y, 9)).forEach(([x, y]) => put(x, y, () => { shadow(g, x + 3, y + 1, 9, 4); rock(g, x, y, 5.4, burnt ? '#6a6068' : '#a3988a'); rock(g, x + 6, y + 2, 3, burnt ? '#5d545b' : '#94897c'); }));
+  M.ruins.forEach(([x, y], i) => put(x, y, () => pillars(g, x, y, i)));
+  M.rocks.filter(([x, y]) => free(x, y, 9, 8) && offCliff(x, y, 9)).forEach(([x, y]) => put(x, y, () => stoneheap(g, x, y, 1, burnt, 1.3)));
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
 
   town(g); wall(g);
