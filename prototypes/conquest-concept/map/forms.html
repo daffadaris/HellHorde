@@ -1,0 +1,9 @@
+<!DOCTYPE html><!-- PROTOTYPE - NOT FOR PRODUCTION: every form of forms.js, large and at the size of the game --><meta charset="utf-8"><title>Forms</title><body style="margin:0"><canvas id="c"></canvas><script type="module">
+import * as F from './forms.js';
+const c = document.getElementById('c'); Object.assign(c, { width: 1680, height: 1080 }); const g = c.getContext('2d'); g.fillStyle = '#95a84a'; g.fillRect(0, 0, 1680, 1080); g.fillStyle = '#5e565b'; g.fillRect(420, 0, 420, 540);
+const all = [[F.fort], [F.lair], [F.mill], [F.furnace], [F.crane], [F.deposit, 'gold'], [F.deposit, 'iron'], [F.deposit, 'crystal']];
+const more = [[(g) => F.portal(g, 0, 0), 4], [(g) => F.bridge(g, 0, -10, 0), 4.6], [(g) => F.wallTower(g, 0, 0, true), 5], [(g) => { F.wallPiece(g, [-34, -16], [-8, -30], -1); F.wallPiece(g, [-34, 2], [34, 2], 1); F.wallPiece(g, [36, -30], [40, -8], -1); }, 4.6], [(g) => { F.cottage(g, -14, 0, 1, '#c9573a', '#efdfbb'); F.cottage(g, 14, 0, 4, '#4a78b8', '#e6cfa2'); F.cottage(g, 0, -24, 5, '#a86a3a', '#f3e8d0'); }, 6], [(g) => { F.leafy(g, -20, 0, 8, 1, '#5a972c'); F.leafy(g, 0, 0, 7, 3, '#5a972c'); F.leafy(g, 18, 0, 6, 2, '#77a834'); F.charred(g, -18, -26, 8, 1); F.charred(g, 14, -26, 7, 2); }, 6], [(g) => { F.remains(g, -18, 0, 0, 0.6); F.remains(g, 8, 0, 1, 0.6); F.remains(g, 26, 0, 2, 0.6); }, 6], [(g) => { F.plot(g, -14, 0); F.plot(g, 18, 0, true); }, 7]];
+if (location.search) more.forEach(([draw, k], i) => { g.save(); g.translate((i % 4) * 420 + 200, Math.floor(i / 4) * 540 + 400); g.scale(k, k); draw(g); g.restore(); });
+else all.forEach(([draw, ...rest], i) => { const [x, y] = [(i % 4) * 420, Math.floor(i / 4) * 540]; g.save(); g.translate(x + 200, y + 400); g.scale(5.2, 5.2); draw(g, 0, 0, ...rest); g.restore(); g.save(); g.translate(x + 370, y + 510); g.scale(1.65, 1.65); draw(g, 0, 0, ...rest); g.restore(); });
+document.title = 'done';
+</script>
