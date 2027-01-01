@@ -4,7 +4,8 @@ import '../../js/skin.js';
 import { ENEMIES, KINDS, POWERS } from '../../js/data.js';
 import { INK, ellipse, hash, ink, line, shape } from '../../js/paint.js';
 import { FOOTMEN, FRAMES, paintCreatures } from '../../js/creatures.js';
-import { newTower, mouth } from '../../js/forts.js';
+import { mouth } from '../../js/forts.js';
+import { TALL, firm, tower } from './map/look.js';
 import { BOOM_FRAMES, LOW, bolt, boom, flame, iceField, icePicture, meteor, pictureAt } from '../../js/vfx.js';
 import { flier } from '../../js/relics.js';
 import { powerIcon, sign } from '../../js/icons.js';
@@ -50,7 +51,7 @@ function resize() {
   $('toast').style.top = `${top + 12}px`;
   for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
-  sprites.clear(); horde = paintCreatures(k); paintLand(); paintSmoke(0, true);
+  sprites.clear(); horde = firm(paintCreatures(k), k); paintLand(); paintSmoke(0, true);
 }
 /** A picture painted once at the sharpness of the screen, `r` around its middle. */
 function sprite(key, r, paint) {
@@ -209,10 +210,10 @@ function standing() {
   const list = [];
   SPOTS.forEach((s, i) => {
     const b = game.built[i]; const ours = holds(game, s.area);
-    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(s.good, 64, (g) => DIG[s.good](g, 0, 0)), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
-    if (!b) { list.push({ y: s.y - 9, draw: () => put(sprite(`plot${ours}`, 26, (g) => F.plot(g, 0, 0, !ours)), s.x, s.y) }); return; }
+    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(s.good, 70, (g) => DIG[s.good](g, 0, 0)), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
+    if (!b) { list.push({ y: s.y - 9, draw: () => put(sprite(`plot${ours}`, 30, (g) => F.plot(g, 0, 0, !ours)), s.x, s.y) }); return; }
     const left = Math.cos(b.aim) < 0 && b.kind !== 'barracks';
-    list.push({ y: s.y + 6, draw: () => put(sprite(`${b.kind}${b.level}`, 40, (g) => { g.translate(0, 3); g.scale(TALL, TALL); newTower(g, b.kind, b.level); }), s.x, s.y, pop(b.born ??= game.time), left) });
+    list.push({ y: s.y + 6, draw: () => put(sprite(`${b.kind}${b.level}${left}`, 50, (g) => { g.translate(0, 3); tower(g, b.kind, b.level, false, left); }), s.x, s.y, pop(b.born ??= game.time)) });
   });
   SITES.forEach((s, i) => {
     const o = game.sites[i];
@@ -221,7 +222,6 @@ function standing() {
   });
   return list;
 }
-const TALL = 1.25; // the towers of the game, so that their doors are as high as those of the town
 const plus = (g) => { ink(g, ellipse(0, 0, 7.4), '#5cb52a', 0.9); line(g, [[-3.6, 0], [3.6, 0]], 3.2, INK); line(g, [[0, -3.6], [0, 3.6]], 3.2, INK); line(g, [[-3.2, 0], [3.2, 0]], 1.8, '#fff'); line(g, [[0, -3.2], [0, 3.2]], 1.8, '#fff'); };
 const warn = (g) => { ink(g, shape([0, -8], [8, 6.5], [-8, 6.5]), '#ffb62e', 1); line(g, [[0, -3.2], [0, 1.8]], 2, INK); line(g, [[0, 4.2], [0, 4.4]], 2, INK); };
 function outline(x, y, rx, ry, color) { for (const [w, c] of [[2.8, INK], [1.4, color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(ellipse(x, y, rx, ry)); } }
@@ -248,7 +248,7 @@ function draw(part) {
   drawBooms(true);
   if (selected !== null) {
     const s = SPOTS[selected]; const b = game.built[selected];
-    outline(s.x, s.y, s.place === 'mine' ? 30 : 20, s.place === 'mine' ? 16 : 11, '#fff3e0');
+    outline(s.x, s.y, s.place === 'mine' ? 34 : 24, s.place === 'mine' ? 18 : 13, '#fff3e0');
     const range = b && KINDS[b.kind]?.steps[b.level - 1].rate ? KINDS[b.kind].steps[b.level - 1].range : 0;
     if (range) { ctx.fillStyle = 'rgba(255,240,215,.1)'; ctx.fill(ellipse(s.x, s.y, range)); outline(s.x, s.y, range, range, '#fff3e0'); }
   }
@@ -290,7 +290,7 @@ function draw(part) {
     ctx.globalAlpha = 1;
   });
   if (free && game.phase === 'play') { // how many squads wait at the front
-    const r = rally(game); const [x, y] = r === null ? [M.bridges[0][0] - 42, M.bridges[0][1] - 26] : [SITES[r].x - 34, SITES[r].y - 38];
+    const r = rally(game); const [x, y] = r === null ? [M.bridges[0][0] - 42, M.bridges[0][1] - 26] : [SITES[r].x - 26, SITES[r].y - 53];
     put(sprite('ready', 12, (g) => { ink(g, ellipse(0, 0, 9.4), '#3f86e0', 1.5); }), x, y); word(`${free}`, x, y + 4.4, 13, '#fff');
   }
   for (const m of meteors) { const p = 1 - m.t / m.life; ctx.fillStyle = `rgba(30,14,20,${0.42 - p * 0.3})`; ctx.fill(ellipse(m.x, m.y, 34 - p * 20, (34 - p * 20) * 0.62)); const beat = Math.floor(clock * 14) % 3; put(sprite(`meteor${beat}`, 74, (g) => { g.translate(-17, 30); meteor(g, beat); }), m.x + 90 * p + 17, m.y - 150 * p - 30); }
@@ -324,7 +324,7 @@ const GOODS = {
   iron: (g) => { ink(g, shape([-8, 5], [-5, -5], [3, -5], [5, 5]), '#a9b0bd', 1.3); ink(g, shape([5, 5], [3, -5], [6, -7], [9, 2]), '#727a88', 1.3); ink(g, shape([-5, -5], [-2, -7], [6, -7], [3, -5]), '#dfe5ee', 1.3); },
   crystal: (g) => { ink(g, shape([0, -9], [5, -4], [3.6, 8], [-3.6, 8], [-5, -4]), '#a04ee8', 1.4); ink(g, shape([0, -9], [1, -2], [0, 8], [-3.6, 8], [-5, -4]), '#d19bff', 0.6); },
 };
-const kindIcon = (kind, level = 1) => (DIG[kind] ? icon(40, 37, (g) => DIG[kind](g, 0, 0), 13) : icon(40, 21, (g) => newTower(g, kind, level, true), 9));
+const kindIcon = (kind, level = 1) => (DIG[kind] ? icon(40, 37, (g) => DIG[kind](g, 0, 0), 13) : icon(40, 31, (g) => tower(g, kind, level, true), 13));
 const text = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
 $('coin').append(icon(26, 10.4, GOODS.gold)); $('ironicon').append(icon(24, 10.4, GOODS.iron)); $('crystalicon').append(icon(24, 10.4, GOODS.crystal));
 $('gateicon').append(icon(26, 27, (g) => F.portal(g, 0, 0), 17)); $('hearticon').append(icon(24, 10.4, (g) => { ink(g, shape([0, 8.4], [-13, -1, -7.4, -7], [-3, -10, 0, -4.4], [3, -10, 7.4, -7], [13, -1, 0, 8.4]), '#e8452e', 1.5); ink(g, ellipse(-4.2, -3.6, 1.9, 1.5), '#ffb09c', 0); }));
