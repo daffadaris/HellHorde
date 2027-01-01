@@ -1,7 +1,7 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Paints the map of layout.js: the land, its water and everything on it that never moves. Twice: as hell keeps it, and healed.
 import { cel, ellipse, fbm, hash, ink, lighter, line, noise, rect, rock, shadow, shape } from '../../../js/paint.js';
-import { barrel, charred, cottage, heart, leafy, pillars, remains, shrub, stoneheap, townSight, wallPiece, wallTower } from './forms.js';
+import { barrel, charred, cottage, gateLeaf, heart, leafy, pillars, raiseWall, remains, shrub, stoneheap, TOWER, townSight, wallPiece, wallTower } from './forms.js';
 import { STONE } from './look.js';
 import { nearest, puffs } from './scene.js';
 import { LINE } from '../../../js/solids.js';
@@ -59,12 +59,13 @@ const CLEARINGS = M.spots.flatMap(([x, y]) => {
   return [wound(bendy([[x - 22, y], [x - 13, y - 12], [x + 1, y - 15], [x + 15, y - 11], [x + 22, y + 1], [x + 13, y + 12], [x, y + 15], [x - 14, y + 11]], true, 1.8, 11)),
     wound(bendy([[x - tx * 11, y - ty * 11], [mx - tx * 21, my - ty * 21], [u - tx * 27, v - ty * 27], [u + tx * 27, v + ty * 27], [mx + tx * 21, my + ty * 21], [x + tx * 11, y + ty * 11]], true, 0.8, 14))];
 });
-const YARDS = [...SQUARES, ...ENDS, ...CLEARINGS]; // where a road widens; wound like the ribbons, so that they add up
+const DIGS = M.mines.map(([, x, y]) => wound(bendy([[x - 38, y + 1], [x - 24, y - 14], [x + 2, y - 18], [x + 27, y - 13], [x + 38, y + 2], [x + 25, y + 16], [x, y + 20], [x - 25, y + 15]], true, 1.8, 12))); // the river, which is painted later, cuts off what would lie in it
+const YARDS = [...SQUARES, ...ENDS, ...CLEARINGS, ...DIGS]; // where a road widens; wound like the ribbons, so that they add up
 const WALL = [...M.town.wall, M.town.wall[0]];
 const WAYS = M.town.streets.map((s) => bendy(s, false, 0.8, 30));
 export const seaAt = (x) => { for (let i = 1; i < SEA.length; i++) if (SEA[i][0] >= x) return SEA[i][1]; return 430; };
 /** The room that things take up in the picture: how far to each side, up and down. */
-export const ROOM = { outpost: [37, 74, 20], gold: [39, 43, 21], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [19.5, 18, 11.5], gate: [25, 49, 13], bridge: [36, 24, 25] };
+export const ROOM = { outpost: [37, 74, 20], gold: [39, 43, 21], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [19.5, 18, 11.5], gate: [25, 49, 13], bridge: [41, 27, 25] };
 export const TAKEN = [...M.areas.map((a) => ['outpost', ...a.outpost]), ...M.mines, ...M.spots.map((s) => ['spot', ...s]), ...M.gates.map((s) => ['gate', ...s]), ...M.bridges.map((s) => ['bridge', ...s])];
 // Where burnt land can meet green land. What stands there would be half burnt and half green, so nothing does.
 let sides = null;
@@ -74,7 +75,7 @@ const split = (x, y, r, h) => {
   return M.gates.some(([u, v]) => box.some(([a, b]) => ((a - u) / 74) ** 2 + ((b - v + 6) / 57) ** 2 < 1)) || sides.some((is) => { const n = box.filter((q) => is(...q)).length; return n > 0 && n < box.length; });
 };
 /** Room to stand for something `r` wide and `h` high: away from water, roads, walls and every place the game uses. */
-const free = (x, y, r, h = r * 2.6) => !split(x, y, r, h) && y < seaAt(x) - 15 - r && !within(x, y, M.town.wall) && gap(x, y, WALL) > r + 24 && RIVERS.every((l) => gap(x, y, l) > r + 22) && TRAILS.every((l) => gap(x, y, l) > r + WIDE + 5 && gap(x, y - h, l) > WIDE + 2)
+const free = (x, y, r, h = r * 2.6) => !split(x, y, r, h) && y < seaAt(x) - 15 - r && !within(x, y, M.town.wall) && gap(x, y, WALL) > r + 24 && M.town.wall.every(([u, v]) => Math.abs(u - x) > r + 17 || y < v - 64 || y - h > v + 8) && RIVERS.every((l) => gap(x, y, l) > r + 22) && TRAILS.every((l) => gap(x, y, l) > r + WIDE + 5 && gap(x, y - h, l) > WIDE + 2)
   && TAKEN.every(([kind, u, v]) => { const [w, up, down] = ROOM[kind]; return Math.abs(u - x) > w + r || y < v - up - 1 || y - h > v + down; })
   && M.farms.every(([[u, v], f]) => (Math.abs(u - x) > r + 22 || y < v - 34 || y - h > v + 11) && f.every(([a, b, w, d]) => x < a - r - 2 || x > a + w + r + 2 || y < b - 2 || y - h > b + d + 2)) && M.ruins.every(([u, v]) => Math.abs(u - x) > r + 23 || y < v - 26 || y - h > v + 9);
 
@@ -122,30 +123,36 @@ function town(g) {
   // Cottages, each with a garden's room around it.
   const homes = []; const [HW, UP, LOW] = [18.6, 28, 6.4];
   const clearOf = (x, y, r, up, low = 2) => within(x, y, T.wall) && [[-r, 0, 9], [r, 0, 9], [-r * 0.7, low, 16], [r * 0.7, low, 16], [0, low, 17], [-r * 0.7, -up, 8], [r * 0.7, -up, 8]].every(([u, v, far]) => gap(x + u, y + v, WALL) > far && within(x + u, y + v, T.wall)) && [[-r, 0], [r, 0], [-r, low], [r, low], [0, low], [-r, -up * 0.6], [r, -up * 0.6], [0, -up], [-r * 0.6, -up], [r * 0.6, -up]].every(([u, v]) => paved(x + u, y + v) > 8.6)
-    && T.spots.every(([u, v]) => Math.abs(u - x) > 22 + r || y + low < v - 20 || y - up > v + 13) && T.ends.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 28 || y - up > v + 8) && T.wall.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 53 || y - up > v + 7) && (Math.abs(x - mx) > 21 + r || y + low < my - 30 || y - up > my + 12);
+    && T.spots.every(([u, v]) => Math.abs(u - x) > 25 + r || y + low < v - 20 || y - up > v + 13) && T.ends.every(([u, v]) => Math.abs(u - x) > 14 + r || y + low < v - 28 || y - up > v + 8) && T.wall.every(([u, v]) => Math.abs(u - x) > 19 + r || y + low < v - 62 || y - up > v + 7) && (Math.abs(x - mx) > 21 + r || y + low < my - 30 || y - up > my + 12);
   const apart = (x, y, r, up, low, [u, v, q, high, deep]) => Math.abs(u - x) > r + q + 1.4 || y + low < v - high - 1 || y - up > v + deep + 1;
   let best = []; // the fullest of a few tries
   const places = []; for (let y = 108; y < 392; y += 3) for (let x = 40; x < 302; x += 3) if (clearOf(x, y, HW, UP, LOW)) places.push([x, y, HW, UP, LOW]);
   for (let n = 0; n < 400; n++) { const list = []; for (const o of places.map((p, i) => [hash(i, n + 31), p]).sort((p, q) => p[0] - q[0]).map(([, p]) => p)) if (list.every((p) => apart(...o, p))) list.push(o); if (list.length > best.length) best = list; }
-  homes.push(...best);
-  const things = homes.map(([x, y], i) => [y, () => cottage(g, x, y, i, ROOFS[Math.floor(hash(i, 5) * ROOFS.length)], ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3])]);
+  homes.push(...best.sort((a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx))); // round the heart, so that no two neighbors are alike
+  const things = homes.map(([x, y], i) => [y, () => cottage(g, x, y, i, ROOFS[i % ROOFS.length], ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3])]);
   T.ends.forEach(([x, y], i) => things.push([y, () => townSight(g, x, y, i)]));
   const small = [];
   for (let i = 0; i < 1500 && small.length < 120; i++) {
     const [x, y] = [38 + hash(i, 41) * 266, 108 + hash(41, i) * 284]; const kind = i % 5; const [r, up] = kind === 0 ? [10, 28] : kind === 1 ? [3.2, 6] : [5, 6.6];
-    if (!clearOf(x, y, r, up) || ![...homes, ...small].every((o) => apart(x, y, r, up, 2, o))) continue;
+    if (!clearOf(x, y, r, up) || (y > my && (gap(x, y + 16, WALL) < 15 || !within(x, y + 16, T.wall))) || T.spots.some(([u, v]) => Math.abs(u - x) < 22 + r && y > v - 48 && y - up < v + 13) || ![...homes, ...small].every((o) => apart(x, y, r, up, 2, o))) continue;
     small.push([x, y, r, up, 2]);
     things.push([y, () => { if (kind === 0) tree(g, x, y, 9.6, i); else if (kind === 1) barrel(g, x, y); else { shrub(g, x, y, i); } }]);
   }
   things.push([my + 8, () => { heart(g, mx, my + 2); }]);
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
 }
-/** The wall of the town with its broad open towers, open to the bridge. Every piece ends at its towers, which stand in front of it. */
+/** The wall of the town with its broad open towers, with a gate to the bridge that stands open. */
 export function wall(g) {
-  const { wall: C, gate } = M.town;
-  const parts = C.map((a, i) => [a, C[(i + 1) % C.length], i]).filter(([, , i]) => i !== gate).sort((p, q) => (p[0][1] + p[1][1]) - (q[0][1] + q[1][1]));
-  for (const [a, b] of parts) { const d = Math.hypot(b[0] - a[0], (b[1] - a[1]) / 0.46); const cut = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; wallPiece(g, cut(8 / d), cut(1 - 8 / d), 1); }
-  C.map((p, i) => [...p, i === gate || i === (gate + 1) % C.length]).sort((p, q) => p[1] - q[1]).forEach(([x, y, big]) => wallTower(g, x, y, big));
+  const { wall: C, gate, middle: [, my] } = M.town; const big = (i) => i === gate || i === (gate + 1) % C.length; const thick = (i) => TOWER[big(i) ? 1 : 0] - 0.4;
+  const parts = C.flatMap((a, i) => { const k = (i + 1) % C.length; return i === gate ? [] : [wallPiece(a, C[k], 1, thick(i), thick(k))]; });
+  C.forEach(([x, y], i) => {
+    const north = y < my; // those behind the town show their door, the others their arrow slits
+    const into = [1, C.length - 1].map((k) => C[(i + k) % C.length]).map(([u, v]) => { const d = Math.hypot(u - x, (v - y) / 0.46); return [(u - x) / d, (v - y) / 0.46 / d]; }).reduce((p, q) => p.map((v, k) => (v + q[k]) * (north ? 1 : -1))); // to the middle of the corner between its two walls, or away from it
+    const facing = big(i) ? 0.5 : Math.atan2(into[0], into[1]);
+    parts.push(wallTower(x, y, big(i), north, Math.max(-1.1, Math.min(1.1, facing))));
+    if (big(i)) parts.push(gateLeaf(x + 8, y + (north ? 7 : -7), north ? -0.12 : 0.12)); // hung on the side of the tower where the road goes through
+  });
+  raiseWall(g, parts);
 }
 
 // ---------- the land ----------

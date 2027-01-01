@@ -51,7 +51,7 @@ function resize() {
   $('toast').style.top = `${top + 12}px`;
   for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
-  sprites.clear(); horde = firm(paintCreatures(k), k); paintLand(); paintSmoke(0, true);
+  sprites.clear(); horde = firm(paintCreatures(k), k, FOOTMEN); paintLand(); paintSmoke(0, true);
 }
 /** A picture painted once at the sharpness of the screen, `r` around its middle. */
 function sprite(key, r, paint) {
@@ -210,15 +210,15 @@ function standing() {
   const list = [];
   SPOTS.forEach((s, i) => {
     const b = game.built[i]; const ours = holds(game, s.area);
-    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(s.good, 70, (g) => DIG[s.good](g, 0, 0)), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
+    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(`${s.good}${s.y}`, 70, (g) => DIG[s.good](g, 0, 0, M.turns.mines[M.mines.findIndex(([, , y]) => y === s.y)])), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
     if (!b) { list.push({ y: s.y - 9, draw: () => put(sprite(`plot${ours}`, 30, (g) => F.plot(g, 0, 0, !ours)), s.x, s.y) }); return; }
     const left = Math.cos(b.aim) < 0 && b.kind !== 'barracks';
     list.push({ y: s.y + 6, draw: () => put(sprite(`${b.kind}${b.level}${left}`, 50, (g) => { g.translate(0, 3); tower(g, b.kind, b.level, false, left); }), s.x, s.y, pop(b.born ??= game.time)) });
   });
   SITES.forEach((s, i) => {
     const o = game.sites[i];
-    if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite('portal', 62, (g) => F.portal(g, 0, 0)), s.x, s.y) }); return; }
-    list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours)), s.x, s.y, o.ours ? pop(o.taken) : 1) });
+    if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite(`portal${i}`, 62, (g) => F.portal(g, 0, 0, M.turns.gates[i - AREAS.length])), s.x, s.y) }); return; }
+    list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${i}${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours, M.turns.outposts[i])), s.x, s.y, o.ours ? pop(o.taken) : 1) });
   });
   return list;
 }
@@ -237,7 +237,7 @@ function draw(part) {
   if (j) { ctx.fillStyle = '#231a20'; ctx.fillRect(0, 0, view.width, view.height); }
   ctx.drawImage(landC, sx, sy);
   ctx.setTransform(k, 0, 0, k, -ox * k + sx, -oy * k + sy);
-  M.bridges.forEach(([x, y], i) => { const foul = ![[0], [1, 3], [2, 3]][i].some((a) => holds(game, a)); put(sprite(`bridge${i}${foul}`, 62, (g) => F.bridge(g, 0, 0, [0, -0.08, 0.1][i], foul)), x, y); });
+  M.bridges.forEach(([x, y], i) => { const foul = ![[0], [1, 3], [2, 3]][i].some((a) => holds(game, a)); put(sprite(`bridge${i}${foul}`, 62, (g) => F.bridge(g, 0, 0, M.turns.bridges[i], foul)), x, y); });
   for (const d of dead) {
     const { sheet, cell, foot } = horde[d.of];
     ctx.globalAlpha = Math.min(1, (2.4 - d.t) * 1.2);

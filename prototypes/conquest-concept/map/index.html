@@ -29,7 +29,7 @@
     q.globalCompositeOperation = 'source-in'; q.drawImage(green, ...A); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
   }
   const seen = (x, y) => plan || homeside(x, y) || mine.includes(nearest(x, y));
-  M.bridges.forEach(([x, y], i) => F.bridge(g, x, y, [0, -0.08, 0.1][i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i]))));
+  M.bridges.forEach(([x, y], i) => F.bridge(g, x, y, M.turns.bridges[i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i]))));
   const things = [];
   for (const [x, y] of [...M.spots, ...M.town.spots]) if (seen(x, y)) things.push([y - 8, () => F.plot(g, x, y, !homeside(x, y) && !mine.includes(nearest(x, y)))]);
   M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i))]); });

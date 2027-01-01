@@ -30,6 +30,8 @@ A soldier, about 14 map units high, is the measure of everything: doors are 10 t
 `config.js` has every number, `sim.js` the rules, `main.js` the picture, `bot.mjs` plays battles without a picture (`node bot.mjs 3 push`).
 In `map/`: `layout.js` says where everything is, `painter.js` paints the land, `forms.js` the buildings, `scene.js` the smoke, and `look.js` gives the towers and creatures of the game the same line, stone, ground and shadow as the rest. `node bake.mjs` paints `hell.webp` and `green.webp` again, `node check.mjs` lists what overlaps or is cut off.
 
+The town wall is built from parts by `raiseWall`: one shadow, one foot without a seam, then every part from the back to the front. The trodden earth under a building is part of the land, not of the building, so that rivers and walls end it. Bridges are open under their arch, and the river of the map runs through. Towers and soldiers of the game get clearer colors here (`tune` in `look.js`), since those of the game are greyer than this map.
+
 ## What the bots found (2026-12-31)
 
 | How it plays | Result |

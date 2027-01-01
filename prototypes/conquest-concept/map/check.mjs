@@ -51,6 +51,13 @@ if (process.argv[2] === 'spots') {
   console.log(JSON.stringify(spots.map(([, x, y]) => [Math.round((x - 28) / 0.5675), Math.round((y - 14) / 0.5675)])));
 } else {
   FARMS.forEach((f, i) => FARMS.forEach((o, j) => { if (j > i && hit(f, o) > 0) console.log('farms overlap', i, j); }));
-  let n = 0; for (const t of TAKEN) for (const f of faults(t, TAKEN)) { n++; console.log(t[0], Math.round((t[1] - 28) / 0.5675), Math.round((t[2] - 14) / 0.5675), f); }
+  const wall = [...M.town.wall, M.town.wall[0]]; let n = 0;
+  for (const [x, y] of M.town.spots) { // the foot of a tower in the town, and the wall with all its height
+    const foot = [[-21, 2], [-15, 9], [0, 12], [15, 9], [21, 2], [-15, -6], [15, -6]].map(([u, v]) => [x + u, y + v]);
+    const near = Math.min(...foot.flatMap(([u, v]) => [0, 9, 18, 26].map((h) => gap(u, v + (v > M.town.middle[1] ? h : 0), wall)))) - 8;
+    const tower = Math.min(...M.town.wall.flatMap(([a, b]) => foot.map(([u, v]) => Math.max(Math.abs(u - a) - 16, v - b - 7, b - 50 - v))));
+    if (near < 0 || tower < 0) { n++; console.log('a tower in the town stands on the wall', Math.round((x - 28) / 0.5675), Math.round((y - 14) / 0.5675), near.toFixed(1), tower.toFixed(1)); }
+  }
+  for (const t of TAKEN) for (const f of faults(t, TAKEN)) { n++; console.log(t[0], Math.round((t[1] - 28) / 0.5675), Math.round((t[2] - 14) / 0.5675), f); }
   console.log(n ? `${n} faults` : `${TAKEN.length} things, nothing overlaps`);
 }
