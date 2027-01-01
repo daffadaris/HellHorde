@@ -48,7 +48,7 @@ function resize() {
   ox = hold((x0 + x1 - w / css) / 2, w / css, P.x0, P.x1);
   oy = hold(y0 - top / css - ((h - top) / css - (y1 - y0)) / 2, h / css, P.y0, P.y1);
   k = Math.min(css * Math.min(devicePixelRatio || 1, 2), 4);
-  $('toast').style.top = `${top + 12}px`;
+  $('toast').style.top = `${top + (h < 371 ? 2 : 12)}px`;
   for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
   sprites.clear(); horde = firm(paintCreatures(k), k); paintLand(); paintSmoke(0, true);
