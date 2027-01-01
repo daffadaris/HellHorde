@@ -1,28 +1,14 @@
 // The great sights of the big map, one per country. `paint(g, burnt)` draws around 0,0; `room` is how far to the sides and up or down nothing else may stand; `full` tells that its place has no room for a larger picture.
-import { hash, darker, ellipse, shape, ink, cel, line, shadow, drum, block, cone, house, door, hole, flag, rock } from './paint.js';
+import { hash, darker, lighter, ellipse, shape, ink, cel, line, shadow, flag } from './paint.js';
 import { cypress, flame, spire } from './scenery.js';
 import { crater } from './props.js';
 import { giant, mouth } from './giants.js';
 import { WORLD } from './world.js';
+import { GOLD, raise } from './joinery.js';
+import { loft } from './solids.js';
+import { cottage, rampart, slimTower, turret } from './village.js';
 
 const ROOFS = ['#c9573a', '#4a78b8', '#b0483a'];
-export const cottage = (g, x, y, roof, burnt, k = 1) => {
-  shadow(g, x + 2, y + 0.5, 11 * k, 4 * k);
-  house(g, x, y, 15 * k, 7 * k, 7 * k, burnt ? '#6d6065' : '#efdfbb', burnt ? '#3d3239' : ROOFS[roof] ?? roof, false);
-  door(g, x - 3 * k, y, 3.2 * k, 4.6 * k, '#7a4526', null);
-  hole(g, x + 3.6 * k, y - 2 * k, 2.6 * k, 2.8 * k, burnt ? '#ff8b2b' : '#ffd35a');
-};
-const turret = (g, x, y, h, burnt, roof = '#4a78b8', r = 7.4) => {
-  drum(g, x, y, r, h, burnt ? '#6f6370' : '#d8bd90', { top: r * 0.92, stones: 7 });
-  cone(g, x, y - h, r * 1.19, r * 1.75, burnt ? '#3d3239' : roof);
-};
-const slit = (g, x, y, burnt) => hole(g, x, y, 2, 3.4, burnt ? '#ff8b2b' : '#5a3d30');
-const wall = (g, [ax, ay], [bx, by], h, stone) => { // from a to b, with battlements
-  cel(g, shape([ax, ay], [bx, by], [bx, by - h], [ax, ay - h]), stone, 1.4, 0.7);
-  const n = Math.round(Math.hypot(bx - ax, by - ay) / 6.4);
-  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; block(g, ax + (bx - ax) * t, ay + (by - ay) * t - h, 3.6, 3, 1, stone); }
-  for (let i = 0; i < n; i++) { const [t, v] = [hash(i, ax), 0.2 + hash(bx, i) * 0.5]; line(g, [[ax + (bx - ax) * t, ay + (by - ay) * t - h * v], [ax + (bx - ax) * t + 2.6, ay + (by - ay) * t - h * v + ((by - ay) / (bx - ax)) * 2.6]], 0.6, darker(stone, 0.4)); }
-};
 const ripple = (g, x, y, w, c) => { // where something stands in the water: broken lines of foam before it, no disc
   g.save();
   g.lineCap = 'round'; g.strokeStyle = c;
@@ -44,7 +30,7 @@ export function wreck(g, x, y, burnt, foam) {
 
 // A bay town after the flood: the ridge of a house still looks out of the water, the rest shows through it.
 function sunken(g, x, y, k, roof, burnt, sea) {
-  const whole = () => { g.translate(x, y + 5 * k); g.rotate((hash(x, 5) - 0.5) * 0.24); house(g, 0, 0, 17 * k, 8 * k, 9 * k, burnt ? '#6d6065' : '#efdfbb', burnt ? '#3d3239' : ROOFS[roof], roof === 2); };
+  const whole = () => { g.translate(x, y + 5 * k); g.rotate((hash(x, 5) - 0.5) * 0.24); cottage(g, 0, 0, roof, burnt, k * 1.1); };
   g.save(); g.globalAlpha = 0.3; whole(); g.restore();
   g.save();
   g.beginPath(); g.rect(x - 20 * k, y - 40, 40 * k, 40); g.clip();
@@ -73,16 +59,13 @@ function planks(g, a, b, burnt) { // a foot bridge on piles
 }
 // Tall slim houses of old families, crowded on a rock of white stone.
 function hillTown(g, burnt, roof, salt, towers, houses) {
-  const stone = burnt ? '#5b5360' : '#e6d5ae';
-  shadow(g, 4, 9, 52, 17);
-  cel(g, shape([-48, 0], [-47, 12], [-36, 18], [-18, 21], [2, 20], [20, 22], [38, 17], [48, 10], [49, -1], [0, -12]), burnt ? '#4a414e' : '#d3ba86', 4, 0.9);
-  for (const u of [-38, -27, -15, -4, 9, 22, 33, 42]) line(g, [[u, 3 + hash(u, 1) * 4], [u + 1, 15 - Math.abs(u) * 0.06]], 1, darker(burnt ? '#4a414e' : '#d3ba86', 0.4));
-  ink(g, ellipse(0, -1, 47, 12), burnt ? '#5c5566' : '#c4d08e', 0.8, burnt ? '#2f262e' : '#5b6a35');
-  for (const [x, y, h, w, spired] of towers) {
-    block(g, x, y, w, h, 2, stone);
-    for (let v = 9; v < h - 5; v += 8) slit(g, x + (hash(v, salt) - 0.5) * 3, y - v, burnt);
-    if (spired && !burnt) cone(g, x, y - h, w * 0.72, 9, roof); else { block(g, x, y - h, w + 2.4, 2.6, 2.4, stone); for (const u of [-0.4, 0, 0.4]) block(g, x + u * (w + 1), y - h - 2.4, 2, 2.4, 1, stone); }
-  }
+  const [stone, cliff] = [burnt ? '#5b5360' : '#e6d5ae', burnt ? '#4a414e' : '#d8c08e'];
+  raise(g, (S) => { // the rock: broken faces below, a meadow on top
+    const edge = (q, h) => Array.from({ length: 19 }, (_, i) => { const a = (i / 19) * Math.PI * 2; const d = q * (0.95 + hash(i, salt + 3) * 0.08); return [Math.cos(a) * 48 * d, h, Math.sin(a) * 25 * d]; });
+    S.put(loft([edge(1, 0), edge(1.03, 5), edge(0.95, 13)]), cliff, 1);
+    S.face(edge(0.9, 13.1), burnt ? '#5c5566' : '#b9cc74', 0.7, burnt ? '#2f262e' : '#5b6a35');
+  }, { ground: null, yaw: 0, y: 10.5 });
+  for (const [i, [x, y, h, w, spired]] of towers.entries()) slimTower(g, x, y, w, h, stone, { burnt, roof: spired ? roof : null, k: 1.5, seed: i + salt });
   for (const [x, y, k] of houses) cottage(g, x, y, roof, burnt, k);
   if (burnt) { flame(g, -30, 2, 1.7); flame(g, 32, 4, 1.5); } else { const [x, y, h, w] = towers.find((t) => t[4]); flag(g, x, y - h - w * 0.9, 9, salt ? '#3f86e0' : '#e8452e', 7); for (const [x, y] of [[-44, 5], [46, 4]]) cypress(g, x, y, 20); }
 }
@@ -93,30 +76,30 @@ const stands = (i, dx = 0, dy = 0) => ({ spot: WORLD.spots[i], x: WORLD.marks[i]
 export const LANDMARKS = [
   { ...stands(0), room: [45, 31], paint(g, burnt) { // a walled city: three gates, a keep above the roofs
     const stone = burnt ? '#6f6370' : '#d6bf94';
+    const dim = darker(stone, 0.1);
     shadow(g, 5, 12, 86, 30);
     ink(g, shape([-74, 0], [-56, -22], [0, -32], [56, -22], [74, 0], [44, 26], [-44, 26]), burnt ? '#4d454d' : '#d9bd86', 0.8);
-    wall(g, [-74, 0], [-52, -22], 9, darker(stone, 0.12)); wall(g, [-52, -22], [0, -31], 9, darker(stone, 0.12)); wall(g, [0, -31], [52, -22], 9, darker(stone, 0.12)); wall(g, [52, -22], [74, 0], 9, darker(stone, 0.12));
-    for (const [x, y] of [[-52, -21], [52, -21]]) turret(g, x, y, 15, burnt, ROOFS[1], 6);
+    rampart(g, [0, -31], [-52, -22], 9, dim); rampart(g, [52, -22], [0, -31], 9, dim); rampart(g, [-52, -22], [-74, 0], 9, dim); rampart(g, [74, 0], [52, -22], 9, dim);
+    for (const x of [-52, 52]) turret(g, x, -21, 15, burnt, ROOFS[1], 6);
     for (const [x, y, i] of [[-34, -15, 0], [33, -16, 2], [-50, -5, 1], [51, -6, 0]]) cottage(g, x, y, i, burnt, 0.95);
-    // the keep
-    for (const x of [-15, 15]) turret(g, x, -14, 33, burnt, ROOFS[1], 5.4);
-    block(g, 0, -8, 27, 27, 5, stone, 3);
-    for (const x of [-8, 0, 8]) slit(g, x, -23, burnt);
-    door(g, 0, -8, 8, 12);
-    block(g, 0, -40, 15, 13, 3, stone, 2);
-    for (const x of [-5.6, 0, 5.6]) block(g, x, -53, 3.4, 3.2, 1.4, stone);
-    slit(g, 0, -44, burnt);
-    if (!burnt) flag(g, 0, -56, 15, '#e8452e', 11);
+    for (const x of [-15, 15]) turret(g, x, -17, 33, burnt, ROOFS[1], 5.4);
+    raise(g, (S) => { // the keep: one block on another, its tower over all roofs
+      S.box(0, 0, 0, 16, 15, 12, stone); S.stones(S.front(0, 0, 6.05), 15, 14, stone, 6, 3); S.stones(S.right(8.05, 0, 0), 11, 14, darker(stone, 0.4), 4, 5);
+      S.parapet(0, 15, 0, 17, 13, stone, { size: 2.2, gap: 1.6 });
+      const F = S.front(0, 0, 6.05);
+      S.door(F, 0, 4.6, 6.6, { color: burnt ? '#c5361a' : undefined }); for (const a of [-5.4, 5.4]) S.slit(F, a, 8.4, 3);
+      S.box(0, 15, -1, 8.6, 9, 7.4, lighter(stone, 0.1)); S.slit(S.front(0, 15, 2.75), 0, 3.4, 3); S.slit(S.right(4.35, 15, -1), 0, 3.4, 3);
+      S.parapet(0, 24, -1, 9.6, 8.4, stone, { size: 2, gap: 1.4 });
+      if (!burnt) S.flag(0, 24, -1, 9, '#e8452e', { long: 7 });
+    }, { ground: null, y: -12, k: 1.45 });
     for (const [x, y, i] of [[-31, 0, 2], [30, -1, 1], [-13, 6, 1], [12, 7, 0], [-46, 8, 0], [47, 8, 2], [-27, 13, 1], [28, 13, 0]]) cottage(g, x, y, i, burnt, 0.95);
     if (burnt) for (const [x, y, k] of [[-34, -20, 2.2], [20, 2, 1.8], [44, -8, 2]]) flame(g, x, y, k);
     // the front wall and its gates
-    wall(g, [-74, 2], [-44, 28], 13, stone); wall(g, [44, 28], [74, 2], 13, stone); wall(g, [-44, 28], [44, 28], 14, stone);
-    for (const [x, y] of [[-59, 17], [0, 31], [59, 17]]) { // gatehouses
-      block(g, x, y, 17, 19, 3, stone, 2);
-      door(g, x, y, 9, 12, burnt ? '#c5361a' : '#7a4526', burnt ? '#4d424e' : '#a58d63');
-      for (const u of [-6, 0, 6]) block(g, x + u, y - 19, 3.6, 3, 1.4, stone);
-      if (!burnt) cel(g, shape([x - 2.6, y - 17.6], [x + 2.6, y - 17.6], [x + 2.6, y - 13], [x, y - 11], [x - 2.6, y - 13]), '#3f86e0', 0.6, 0.5);
-    }
+    rampart(g, [-74, 2], [-44, 28], 13, stone); rampart(g, [44, 28], [74, 2], 13, stone); rampart(g, [-44, 28], [44, 28], 14, stone);
+    for (const [x, y] of [[-59, 16], [59, 16], [0, 29]]) raise(g, (S) => { // gatehouses: two round towers and the arch between them
+      for (const s of [-1, 1]) { S.round(s * 4.2, 0, 0, [[0, 3], [1, 2.8], [1.6, 2.5], [12, 2.3], [12.8, 2.9], [14.6, 2.9]], stone, { n: 16 }); S.slit(S.front(s * 4.2, 0, 2.6), 0, 6, 2.4); if (s < 0) { S.box(0, 0, 0, 7, 11.4, 4, stone); S.parapet(0, 11.4, 0, 7, 4, lighter(stone, 0.14), { size: 1.6, gap: 1.2, high: 1.5 }); S.door(S.front(0, 0, 2.05), 0, 4, 7, { color: burnt ? '#c5361a' : '#7a4526' }); } }
+      if (!burnt) S.banner(S.front(0, 0, 2.2), 0, 11, 2.6, 3.6, '#3f86e0');
+    }, { ground: null, x, y, k: 1.55, yaw: -0.16 });
     for (const [x, y] of [[-75, 4], [-42, 31], [42, 31], [75, 4]]) turret(g, x, y, 21, burnt);
   } },
   { ...stands(1), room: [43, 26], paint(g, burnt) { // a town in a ring of standing stones; in hell's hands they burn
@@ -131,17 +114,19 @@ export const LANDMARKS = [
     const stone = (a) => { // tall slabs, each with a rune
       const [x, y, h] = [Math.cos(a) * 50, Math.sin(a) * 25 + 2, 16 + hash(Math.round(a * 9), 4) * 6];
       if (burnt) { spire(g, x, y, h + 2); flame(g, x + 4, y + 2, 1.5); return; }
-      shadow(g, x + 1.6, y + 0.4, 6, 2.2);
-      const lean = (hash(4, Math.round(a * 9)) - 0.5) * 3;
-      cel(g, shape([x - 4, y], [x - 3.6 + lean, y - h * 0.86], [x - 0.6 + lean, y - h], [x + 3.4 + lean, y - h * 0.9], [x + 4.4, y], [x, y + 1.4]), '#b9b3a6', 1.4, 0.7);
-      line(g, [[x - 1 + lean * 0.5, y - h * 0.66], [x + 1.4 + lean * 0.5, y - h * 0.54], [x - 0.6 + lean * 0.5, y - h * 0.4]], 0.9, '#5bbdd2');
+      const lean = (hash(4, Math.round(a * 9)) - 0.5) * 2;
+      raise(g, (S) => {
+        const tall = h / 1.3 / 0.89;
+        S.put(loft([[0, 1], [tall * 0.6, 0.94], [tall, 0.5]].map(([t, q], i) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([p, r], j) => [p * 2.8 * q + lean * (t / tall), t + (i === 2 ? (hash(j, Math.round(a * 7)) - 0.5) * 2 : 0), r * 1.7 * q]))), '#bdb6ab');
+        const F = S.front(lean * 0.5, tall * 0.5, 1.75);
+        for (const [w, c] of [[1.5, '#2a5f74'], [0.8, '#8fe6f4']]) S.stroke([F(-0.6, 2.4), F(0.9, 1), F(-0.5, -1)], w, c);
+      }, { ground: null, x, y, k: 1.3 });
     };
     for (const a of ring) if (Math.sin(a) < 0) stone(a);
     cottage(g, -19, -1, 0, burnt, 0.9);
     cottage(g, 19, 0, 2, burnt, 0.9);
     turret(g, 0, 3, 27, burnt, '#c9573a');
-    slit(g, 0, -12, burnt);
-    if (!burnt) flag(g, 0, -36, 8, '#ffc42e', 7);
+    if (!burnt) flag(g, 0, -42, 8, '#ffc42e', 7);
     cottage(g, -11, 12, 1, burnt, 0.9);
     cottage(g, 12, 12, 0, burnt, 0.9);
     for (const a of ring) if (Math.sin(a) >= 0) stone(a);
@@ -157,13 +142,19 @@ export const LANDMARKS = [
     g.save();
     g.beginPath(); g.rect(-60, -90, 120, 91); g.clip();
     g.rotate(0.09);
-    block(g, 0, 8, 18, 40, 3.4, burnt ? '#6f6370' : '#e3cda0', 2.4);
-    block(g, 0, -29, 21, 3.4, 3.6, burnt ? '#5d535e' : '#c9ad78', 1.4);
-    ink(g, ellipse(0, -20, 5.2), burnt ? '#ff8b2b' : '#fff6df', 1);
-    line(g, [[0, -20], [0, -23.4]], 1); line(g, [[0, -20], [2.6, -18.8]], 1);
-    door(g, 0, 0, 7, 10, '#4a3a34');
-    cel(g, shape([-12.4, -32], [0, -60], [12.4, -32], [0, -28, -12.4, -32]), burnt ? '#3d3239' : '#4a78b8', 2.6, 0.9);
-    ink(g, ellipse(0, -61, 2.2), '#ffc93c', 0.8);
+    raise(g, (S) => { // as the bell tower that stands in a lake in the Tyrol: arches under a steep pyramid
+      const [stone, roof] = [burnt ? '#6f6370' : '#e6d2a8', burnt ? '#3d3239' : '#4a78b8'];
+      S.box(0, 0, 0, 9, 24, 9, stone);
+      const walls = [S.front(0, 0, 4.55), S.right(4.55, 0, 0)];
+      for (const [i, P] of walls.entries()) { S.stones(P, 8.6, 9, i ? darker(stone, 0.4) : stone, 3, i + 2); S.door((s, t, o) => P(s, t + 16.6, o), 0, 3.6, 5.6, { dark: true, frame: lighter(stone, 0.3) }); }
+      S.door(S.front(0, 4, 4.55), 0, 3.6, 5, { color: '#4a3a34' });
+      const [x, y] = S.at(S.front(0, 0, 4.7)(0, 13.2)); ink(g, ellipse(x, y, 4, 4.2), burnt ? '#ff8b2b' : '#fff6df', 0.9); line(g, [[x, y], [x, y - 2.8]], 0.9); line(g, [[x, y], [x + 2, y + 0.8]], 0.9);
+      S.box(0, 24, 0, 10.6, 1.4, 10.6, lighter(stone, 0.2));
+      const e = 5.8;
+      S.put(loft([[[-e, 25.4, -e], [-e, 25.4, e], [e, 25.4, e], [e, 25.4, -e]], [[-0.1, 39, -0.1], [-0.1, 39, 0.1], [0.1, 39, 0.1], [0.1, 39, -0.1]]]), roof);
+      S.shingles((a, b) => [(a * 2 - 1) * e * (1 - b), 25.4 + b * 13.6, e * (1 - b)], [0, e, 13.6], roof, 4, 4, 2); S.shingles((a, b) => [e * (1 - b), 25.4 + b * 13.6, (1 - a * 2) * e * (1 - b)], [13.6, e, 0], roof, 4, 4, 5);
+      if (!burnt) S.ball(0, 39.6, 0, 1.2, GOLD);
+    }, { ground: null, y: 7, k: 1.35, shadow: null });
     g.restore();
     ripple(g, 0, 0, 14, sea.foam);
     g.restore();

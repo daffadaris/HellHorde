@@ -7,7 +7,8 @@ import { TILES, around, middle, tileAt } from './tiles.js';
 import { WORLD } from './world.js';
 import { FLEET } from './boats.js';
 import { coastline, lighthouse, reef } from './seasights.js';
-import { LANDMARKS, cottage } from './landmarks.js';
+import { LANDMARKS } from './landmarks.js';
+import { cottage } from './village.js';
 
 const band = (pts, grow = 0) => shape(...beside(pts, (i) => pts[i][2] + grow), ...beside(pts, (i) => -pts[i][2] - grow).reverse()); // a line with a width at every point
 

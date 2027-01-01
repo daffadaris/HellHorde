@@ -1,7 +1,8 @@
 // The small things that stand about on the big map: what lives there, and what hell left behind.
-import { hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, door, rock } from './paint.js';
+import { hash, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, rock } from './paint.js';
 import { worn } from './kingdom.js';
-import { flame, spire } from './scenery.js';
+import { spire } from './scenery.js';
+import { farmRuin, millHouse, turret } from './village.js';
 
 // ---------- the living land ----------
 
@@ -16,10 +17,7 @@ export function pine(g, x, y, r, snow) {
   }
 }
 export function mill(g, x, y, turn) { // without `turn` it has no sails: on the big map js/life.js turns them
-  shadow(g, x + 3, y + 1, 9, 3.6);
-  drum(g, x, y, 5.6, 15, '#f3e4c2', { top: 4, deck: null, stones: 5 });
-  door(g, x, y + 2, 3, 5, '#7a4526', null);
-  cone(g, x, y - 15, 5.4, 6.6, '#c9573a');
+  millHouse(g, x, y);
   if (turn !== undefined) sails(g, x, y, turn);
 }
 export function sails(g, x, y, turn) {
@@ -144,13 +142,7 @@ export function stake(g, x, y) { // hell's colors on a crooked pole
   line(g, [[x, y], [x + 1, y - 9], [x - 0.6, y - 19]], 1, '#8a6a58');
   cel(g, shape([x, y - 18], [x + 9, y - 17], [x + 7, y - 13], [x + 9.4, y - 8.6], [x + 5, y - 10], [x + 0.8, y - 8.4]), '#c5361a', 1, 0.7, '#1a1219');
 }
-export function ruin(g, x, y) { // what is left of a farm
-  shadow(g, x + 1, y + 0.6, 10, 3.4);
-  cel(g, shape([x - 8, y], [x - 8, y - 8], [x - 5.6, y - 6.4], [x - 4, y - 9.6], [x - 1.4, y - 5], [x + 1.4, y - 5.6], [x + 3.4, y - 3], [x + 7.6, y - 4.4], [x + 7.6, y]), '#6d6065', 1.1, 0.7, '#1a1219');
-  ink(g, rect(x - 5.6, y - 4.6, 2.6, 2.8, 0.4), '#ff8b2b', 0.4, '#1a1219');
-  for (const [a, b] of [[[-1, -5], [6, -12]], [[3, -3], [8, -9]]]) line(g, [[x + a[0], y + a[1]], [x + b[0], y + b[1]]], 1.5, '#1d151b');
-  flame(g, x + 3.6, y - 3, 1.1);
-}
+export const ruin = farmRuin;
 export function chasm(g, pts) { // a split in the ground with fire below
   const side = (s) => pts.map(([x, y, w]) => [x, y + s * w]);
   const body = shape(...side(-1), ...side(1).reverse());
@@ -189,10 +181,7 @@ export function crater(g, x, y, w, h, burnt) { // the fire mountain; asleep it h
 }
 export function tower(g, x, y, burnt) { // a watchtower on the hills
   if (burnt) return spire(g, x, y, 24);
-  shadow(g, x + 2, y + 0.8, 6, 2.4);
-  drum(g, x, y, 4, 15, '#d8bd90', { top: 3.6, stones: 5 });
-  block(g, x, y - 14, 10, 3, 1.6, '#c9a878');
-  cone(g, x, y - 18, 5.6, 7, '#4a78b8');
+  turret(g, x, y, 17, false, '#4a78b8', 4.6, 1);
 }
 
 /** The flag at a battle, 18 wide and 32 high. */

@@ -23,6 +23,12 @@ export function view(x, y, yaw, roll = 0, k = 1, { flip = false, lift = 0, hinge
   return { turn, k, at: (v) => flat(put(v)), cast: (v) => { const [u, h, z] = put(v); const [a, b] = flat([u, 0, z]); return [a + Math.max(0, h) * CAST[0] * k, b + Math.max(0, h) * CAST[1] * k]; }, near: (v) => turn(v)[2] };
 }
 
+/** How much light falls on a face that looks along `n`, and whether we see it. */
+export const lit = (V, n) => dot(V.turn(unit(n)), LIGHT);
+export const seen = (V, n) => { const m = V.turn(n); return m[1] * SIN + m[2] * COS > 0; };
+/** The tone of `color` in that light: one of the four of `solid`. */
+export const toned = (color, l) => (l < 0.12 ? darker(color, 0.42) : l < 0.46 ? darker(color, 0.17) : l < 0.84 ? color : lighter(color, 0.42));
+
 export const poly = (pts, path = new Path2D()) => { pts.forEach((p, i) => (i ? path.lineTo(...p) : path.moveTo(...p))); path.closePath(); return path; };
 
 /** Faces between rings of points, closed at both ends. A `round` one is shaded smoothly over its faces, others show each face. */

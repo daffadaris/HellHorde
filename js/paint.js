@@ -69,7 +69,6 @@ export function smooth(pts, { passes = 4, step = 4.5, crag = 4.5, scale = 28, ma
   return shape(...p);
 }
 export const rect = (x, y, w, h, r = 0) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
-export const spin = (n, draw) => { for (let i = 0; i < n; i++) draw((i / n) * Math.PI * 2, i); };
 
 /** Points on a curve from the first to the last, pulled towards the two between. */
 export const bend = ([ax, ay], [bx, by], [cx, cy], [dx, dy], n = 12) => Array.from({ length: n + 1 }, (_, i) => { const [t, u] = [i / n, 1 - i / n]; return [[ax, bx, cx, dx], [ay, by, cy, dy]].map((p) => u ** 3 * p[0] + 3 * u * u * t * p[1] + 3 * u * t * t * p[2] + t ** 3 * p[3]); });
@@ -151,42 +150,6 @@ export function block(g, x, y, w, h, depth, color, d = Math.min(w, h) * 0.22) {
   ink(g, shape([x - w / 2, y - h], [x - w / 2 + back, y - h - depth], [x + w / 2 - back, y - h - depth], [x + w / 2, y - h]), lighter(color, 0.38), 0.4);
 }
 
-export function cone(g, x, y, r, h, color) {
-  cel(g, shape([x - r, y], [x, y - h], [x + r, y], [x, y + r * FLAT * 2, x - r, y]), color, r * 0.32);
-  for (const u of [-0.42, 0.1, 0.55]) line(g, [[x + u * r * 0.25, y - h * 0.72], [x + u * r, y + r * 0.2]], 0.28, darker(color, 0.55));
-}
-
-/** A house with its long side to us (`end` false) or its gable. `w` wide, walls `h` high, the roof `rise` above them. */
-export function house(g, x, y, w, h, rise, wall, roof, end = false, deep = h) {
-  const [l, r, eave] = [x - w / 2, x + w / 2, y - h];
-  const tiles = (from, to, rows) => { // rows of shingles between two sloping edges
-    for (let i = 1; i < rows; i++) {
-      const at = ([[ax, ay], [bx, by]]) => [ax + ((bx - ax) * i) / rows, ay + ((by - ay) * i) / rows];
-      line(g, [at(from), at(to)], 0.26, darker(roof, 0.5));
-    }
-  };
-  if (end) {
-    const back = [[l - 1, eave + 1], [x, eave - rise], [x, eave - rise - deep], [l - 1, eave + 1 - deep]];
-    cel(g, shape([l, y], [l, eave], [x, eave - rise + 0.8], [r, eave], [r, y]), wall, w * 0.12);
-    ink(g, shape(...back), lighter(roof, 0.18), 0.45);
-    ink(g, shape(...back.map(([a, b]) => [2 * x - a, b])), darker(roof, 0.12), 0.45);
-    for (const s of [-1, 1]) for (let i = 1; i < 4; i++) { const v = (deep * i) / 4; line(g, [[x + s * (w / 2 + 0.8), eave + 1 - v], [x + s * 0.3, eave - rise - v]], 0.26, darker(roof, 0.5)); }
-    line(g, [[l - 1.1, eave + 1.2], [x, eave - rise + 0.3], [r + 1.1, eave + 1.2]], 1.3, INK);
-    line(g, [[l - 1, eave + 1.1], [x, eave - rise + 0.2], [r + 1, eave + 1.1]], 0.6, lighter(roof, 0.5));
-  } else {
-    cel(g, rect(l, eave, w, h), wall, w * 0.08);
-    const slope = [[l - 1, eave + 1.2], [l + 0.8, eave - rise], [r - 0.8, eave - rise], [r + 1, eave + 1.2]];
-    cel(g, shape(...slope), roof, 0.9);
-    tiles([slope[0], slope[1]], [slope[3], slope[2]], Math.max(3, Math.round(rise / 1.5)));
-  }
-}
-
-export function door(g, x, y, w, h, color = '#7a4526', frame = '#c9b18a') {
-  const arch = (k) => shape([x - w / 2 - k, y], [x - w / 2 - k, y - h * 0.5], [x - w / 2 - k, y - h - k, x, y - h - k], [x + w / 2 + k, y - h - k, x + w / 2 + k, y - h * 0.5], [x + w / 2 + k, y]);
-  if (frame) ink(g, arch(0.75), frame, 0.35);
-  ink(g, arch(0), color, 0.3);
-  for (const u of [-0.17, 0.17]) line(g, [[x + u * w, y], [x + u * w, y - h * 0.85]], 0.24, darker(color, 0.6));
-}
 export const hole = (g, x, y, w, h, light = '#ffd35a') => ink(g, rect(x - w / 2, y - h, w, h, w * 0.4), light, 0.3);
 
 /** A cut crystal standing on its point, tilted by `a`. */
@@ -207,15 +170,6 @@ export function flag(g, x, y, h, color, w = 5) {
   line(g, [[x, y], [x, y - h]], 1.1);
   line(g, [[x, y], [x, y - h]], 0.45, '#c08a50');
   cel(g, shape([x + 0.3, y - h], [x + w * 0.5, y - h - 0.7, x + w, y - h + 0.6], [x + w * 0.72, y - h + 1.9], [x + w, y - h + 3.4], [x + w * 0.5, y - h + 2.4, x + 0.3, y - h + 3.2]), color, 0.5, 0.35);
-}
-
-/** A heap of coins, `r` wide to each side. */
-export function pile(g, x, y, r, color = '#ffc02e') {
-  cel(g, shape([x - r, y], [x - r * 0.7, y - r * 0.95, x, y - r], [x + r * 0.7, y - r * 0.95, x + r, y], [x, y + r * 0.55, x - r, y]), color, r * 0.3, 0.4);
-  for (let i = 0; i < r * 3; i++) {
-    const [u, v] = [(hash(i, r * 9) - 0.5) * 1.3, hash(r * 9, i) * 0.8];
-    ink(g, ellipse(x + u * r * (1 - v * 0.5), y - v * r * 0.9 + r * 0.1, 0.75, 0.45), i % 2 ? '#fff0a0' : color, 0.16, '#8a5208');
-  }
 }
 
 /** A gray rock, `r` wide to each side. */

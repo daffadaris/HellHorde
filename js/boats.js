@@ -5,7 +5,7 @@ import { LINE, loft, poly, solid, tube, view } from './solids.js';
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** Draws on one boat: u runs to the bow, h up, z towards us. `dir` 1 sails to the right, -1 to the left; the light stays where it is. */
-function yard(g, dir, turn = 0.3) {
+export function yard(g, dir, turn = 0.3) {
   const V = view(0, 0, -turn * dir);
   const P = ([u, h, z]) => [u * dir, h, z];
   const at = (p) => V.at(P(p));
@@ -39,7 +39,7 @@ function yard(g, dir, turn = 0.3) {
   return { V, P, at, pole, rope, hull, sail, flag };
 }
 /** The side of a hull: `mid` high in the middle, `bow` and `stern` at its ends, `wide` across. */
-const sheer = (long, mid, bow, stern, wide, blunt = 0) => (t) => { const e = t * 2 - 1; const end = e > 0 ? bow : stern; return [e * long, mid + (end - mid) * Math.abs(e) ** 2.4, Math.max(0.25, wide * (1 - Math.abs(e) ** (e < 0 && blunt ? 5 : 2.3) * (e < 0 ? 1 - blunt : 1)))]; };
+export const sheer = (long, mid, bow, stern, wide, blunt = 0) => (t) => { const e = t * 2 - 1; const end = e > 0 ? bow : stern; return [e * long, mid + (end - mid) * Math.abs(e) ** 2.4, Math.max(0.25, wide * (1 - Math.abs(e) ** (e < 0 && blunt ? 5 : 2.3) * (e < 0 ? 1 - blunt : 1)))]; };
 
 const KINDS = {
   dhow(g, d) { // Arabia: one tall blade of a sail on a mast that leans forward

@@ -20,7 +20,9 @@ import { paintCreatures, silhouette, FOOTMEN, FRAMES, COLORS, PLAIN, STANCE } fr
 import { MOUTH, net, tongue, webbed } from './bosses.js';
 import { newTower, mouth } from './forts.js';
 import { defender, firepot } from './garrison.js';
-import { WALL_TOP, wallSection, garrison, banner, bannerAt, cornerRoof, cornerWall, spot, BUILDINGS, TRAPS, core, thorns } from './works.js';
+import { TRAPS, spot } from './works.js';
+import { BUILDINGS, stirs } from './town.js';
+import { WALL_TOP, wallSection, garrison, banner, bannerAt, cornerRoof, cornerWall, core, thorns } from './walls.js';
 import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from './magic.js';
 import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
@@ -343,9 +345,11 @@ function drawDawn() {
 // The towers at the ends of the town wall are in the painted map; their roofs and flags wear the color of the kingdom.
 const TWINS = CORES.length > 1; // the second of the Twin Towns keeps its red tiles
 const ROOFTOPS = RING ? [] : LINES.flatMap((l) => [l[0], l.at(-1)]);
+const tiled = (x, y) => TWINS && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y);
+const FOREMOST = RING ? [] : LINES.flatMap((l) => [[l[0], l[1]], [l.at(-1), l.at(-2)]]).filter(([c, next]) => c.y > next.y).map(([c]) => c); // their wall comes from behind and ends at them
 function drawRoofs() {
   for (const { x, y } of ROOFTOPS) {
-    const tiles = TWINS && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y);
+    const tiles = tiled(x, y);
     put(sprite(`roof${tiles}`, 34, (g) => cornerRoof(g, 0, 20, tiles ? '#c9573a' : undefined)), x, y - 20);
   }
 }
@@ -817,12 +821,12 @@ const smoke = (x, y) => puff('smoke', x, y, between(1.4, 2.2), 1.5, { grow: 1.6,
 const spark = (color, dx, dy, w = 8, h = 8) => (x, y) => mote('spark', color, x + dx + between(-w, w), y + dy + between(-h, h), between(1.4, 2.4));
 const chimneys = (...at) => (x, y) => { const [dx, dy] = at[Math.floor(Math.random() * at.length)]; if (Math.random() < 0.6) smoke(x + dx, y + dy); else mote('chip', '#ffb43a', x + dx, y + dy, 1, { vy: -22 }); };
 const AT_WORK = {
-  forge: [1.8, chimneys([-7, -16], [-2, -16])], guild: [2, chimneys([-7, -17], [0, -17], [7, -17])], war: [2.4, (x, y) => mote('chip', '#ffb43a', x + between(-6, 6), y - 4, 1.2, { vy: -24 })], runes: [1.4, spark('#8fe0ff', 0, -10)],
+  forge: [1.8, chimneys([-3.4, -16])], guild: [2, chimneys([-5, -17], [9, -14])], war: [2.4, (x, y) => mote('chip', '#ffb43a', x + between(-6, 6), y - 8, 1.2, { vy: -24 })], runes: [1.4, spark('#8fe0ff', 0, -10)],
   mine: [0.5, spark('#ffe27a', 0, -4)], vein: [0.9, spark('#ffe27a', 0, 0, 9, 5)],
   mason: [0.8, (x, y) => { puff('dust', x + between(-6, 4), y + 2, between(1.2, 2), 0.7, { vy: -5, alpha: 0.6 }); mote('chip', '#c8b8ac', x + between(-6, 4), y, 1.2); }],
-  school: [1.1, spark('#a8c8ff', 0, -16, 8, 8)], frugal: [1, spark('#ffe27a', 0, -16, 6, 5)], echo: [1.6, spark('#dca6ff', 0, -18, 8, 6)],
-  tavern: [1.1, (x, y) => smoke(x + 3.4, y - 22)], feast: [1, (x, y) => mote('chip', '#fffaf0', x + between(-4, 4), y - 22, 1.4, { vy: -8 })], heroes: [0.9, spark('#fff3c4', 0, -10, 4, 8)], fallen: [1.2, (x, y) => puff('ghost', x + between(-2, 2), y + 1, between(1.2, 2), 1, { vx: 0, vy: -12, alpha: 0.7 })],
-  camp: [0.4, spark('#ffe27a', 0, 0)], keep: [0.6, spark('#ffe27a', 0, -10, 4, 3)], reaper: [0.8, spark('#ff8a6a', 0, 0)],
+  school: [1.1, spark('#a8c8ff', 0, -13, 9, 7)], frugal: [1, spark('#ffe27a', 0, -6, 6, 5)], echo: [1.6, spark('#dca6ff', 1, -19, 7, 4)],
+  tavern: [1.1, (x, y) => smoke(x + 3.6, y - 19)], feast: [1, (x, y) => mote('chip', '#fffaf0', x + between(-4, 4), y - 18, 1.4, { vy: -8 })], heroes: [0.9, spark('#fff3c4', 0, -10, 4, 8)], fallen: [1.2, (x, y) => puff('ghost', x - 3 + between(-2, 2), y + 1, between(1.2, 2), 1, { vx: 0, vy: -12, alpha: 0.7 })],
+  camp: [0.4, spark('#ffe27a', 0, 0)], keep: [0.6, spark('#ffe27a', -1, -7, 4, 3)], reaper: [0.8, spark('#ff8a6a', 0, 0)],
   frost: [0.8, spark('#d8f5ff', 0, -4, 5, 4)], shatter: [1, spark('#dca6ff', 0, -4, 5, 4)], hellfire: [1.6, (x, y) => mote('chip', '#ff8a2e', x + between(-4, 4), y - 2, 1.2, { vy: -20 })], beam: [0.8, spark('#ff9ae0', 0, -4, 5, 4)],
 };
 
@@ -1161,6 +1165,11 @@ function drawTower(b, i) {
   ctx.restore();
 }
 
+function drawBuilding(b, i) { // the same slow rhythm for what moves on it: a banner, a crane, a bell
+  const moved = calm.matches || !stirs(b.form ?? b.kind) ? 0 : SWAY[Math.floor(clock * 3 + i * 2.7) % SWAY.length];
+  put(sprite(`${b.kind}${b.level}${b.form}${moved || ''}`, TALL, (g) => BUILDINGS[b.form ?? b.kind](g, b.level, moved)), SLOTS[i].x, SLOTS[i].y);
+}
+
 // The web of a Cinder Widow, once it has flown there, and what to do about it.
 function drawWeb({ web, level }, x, y) {
   if (ENEMIES.widow.trick.lasts - web.left < THROW) return;
@@ -1198,7 +1207,7 @@ function drawTongues() {
 function drawRelic({ place, x, y }, b) {
   const turned = (place === 'nest' || place === 'mangonel' || place === 'griffin') && b && Math.cos(b.aim) < 0;
   const thrown = Boolean(b) && (place === 'mangonel' ? b.cooldown * gear(b).rate > 0.7 : place === 'sluice' ? pouring > 0 : place === 'griffin' && (away > 0 || game.shots.some((o) => o.kind === 'griffin')));
-  put(sprite(`${place}${Boolean(b)}${turned}${thrown}`, 34, (g) => { g.scale(turned ? -1.3 : 1.3, 1.3); RELICS[place](g, Boolean(b), thrown); }), x, y);
+  put(sprite(`${place}${Boolean(b)}${turned}${thrown}`, 42, (g) => { g.scale(turned ? -1.3 : 1.3, 1.3); RELICS[place](g, Boolean(b), thrown); }), x, y);
 }
 
 // Everything that stands on the ground except the horde, with the height on the map at which it does.
@@ -1210,9 +1219,10 @@ function standing() {
     if (s.place === 'wall' || TRAPS[b?.kind]) return;
     if (RELICS[s.place]) { list.push({ y: s.y + 6, draw: () => drawRelic(s, b) }); return; }
     if (isTower(b)) list.push({ y: s.y + 4, draw: () => sprung(i, () => drawTower(b, i)) });
-    else if (b) list.push({ y: s.y + 7, draw: () => sprung(i, () => put(sprite(`${b.kind}${b.level}${b.form}`, TALL, (g) => BUILDINGS[b.form ?? b.kind](g, b.level)), s.x, s.y)) });
+    else if (b) list.push({ y: s.y + 7, draw: () => sprung(i, () => drawBuilding(b, i)) });
     else if (corner(s)) list.push({ y: s.y + 3, draw: () => put(sprite('freetower', 16, (g) => spot(g, 'tower', false, true)), s.x, s.y) }); // over the wall; the other free places are part of the map
   });
+  for (const { x, y } of FOREMOST) list.push({ y: y + 3, draw: () => put(sprite(`end${tiled(x, y)}`, 34, (g) => { cornerWall(g, 0, 12, false); cornerRoof(g, 0, 12, tiled(x, y) ? '#c9573a' : undefined); }), x, y - 12) });
   for (const b of game.built) {
     if (b?.kind !== 'caravan') continue;
     const at = caravanAt(b);
@@ -1257,7 +1267,7 @@ function drawWalls(list) {
     const i = SECTIONS.indexOf(s);
     const [w, b] = [game.walls[i], game.built[SLOTS.findIndex((o) => o.section === i)]];
     if (!w.hp) continue;
-    if (game.built.some((o) => o?.form === 'thorn')) put(sprite(`thorns${i}`, 38, (g) => { g.translate(-s.x, -s.y); thorns(g, s); }), s.x, s.y);
+    if (game.built.some((o) => o?.form === 'thorn')) put(sprite(`thorns${i},${w.level}`, 38, (g) => { g.translate(-s.x, -s.y); thorns(g, s, w.level); }), s.x, s.y);
     if (b) put(sprite(`${b.kind}${i},${w.level},${b.level}${b.form}`, 46, (g) => { g.translate(-s.x, -s.y); garrison(g, { ...s, level: w.level }, b.kind, b.level, b.form); }), s.x, s.y);
   }
 }
@@ -1874,7 +1884,7 @@ function tallIcon(size, r, down, paint) {
 function kindIcon(kind, level, form, size = 40) {
   if (KINDS[kind].place === 'tower') return tallIcon(size, 16, 6, (g) => newTower(g, kind, level, true, form));
   if (TRAPS[kind]) return icon(size, KINDS[kind].radius + 1.5, (g) => TRAPS[form ?? kind](g, level));
-  if (RELICS[kind]) return icon(40, 19, (g) => { g.translate(0, 6); RELICS[kind](g, true); });
+  if (RELICS[kind]) return tallIcon(40, 19, 6, (g) => RELICS[kind](g, true));
   if (BUILDINGS[kind]) return tallIcon(size, 15.5, 4, (g) => BUILDINGS[form ?? kind](g, level));
   const k = { spears: 0.84, pots: 0.8, mages: 0.72 }[kind] ?? 1; // two of them, however tall
   return icon(size, 9.4, (g) => { for (const [x, y] of [[-3.8, 5], [0.8, 7.8]]) { g.save(); g.translate(x, y); g.scale(k, k); defender(g, kind, level, form); g.restore(); } });

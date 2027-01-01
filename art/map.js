@@ -2,9 +2,11 @@
 // The ground is made of outlined shapes: the edges of the land are traced from functions of a point, then drawn in flat colors.
 // What stands on it is drawn with the brushes of js/paint.js.
 import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS as ALL_SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
-import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, cone, house, door, hole, rock } from '../js/paint.js';
+import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, hole, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
-import { cornerRoof, cornerWall, spot } from '../js/works.js';
+import { house, slimTower } from '../js/village.js';
+import { cornerRoof, cornerWall } from '../js/walls.js';
+import { spot } from '../js/works.js';
 import { boat } from '../js/boats.js';
 import { bones, claw, fingers, mouth, vertebra } from '../js/giants.js';
 import { STONE, peak } from '../js/land.js';
@@ -781,24 +783,13 @@ const ROOFS = ['#c9573a', '#b0483a', '#4a78b8', '#c9573a', '#8a5a9c', '#a86a3a']
 function home(g, x, y, w, d, a, i) {
   const end = Math.abs(Math.sin(a)) > 0.7; // which side it turns to us
   const wide = (end ? d : w) * 0.94;
+  const yaw = (end ? [-0.4, -0.3, 0.34] : [-0.34, -0.2, 0.26])[i % 3]; // not all in one row
   const roof = MAP.id !== 5 ? ROOFS[Math.floor(hash(i, 5) * ROOFS.length)] : (second(x, y) ? ['#5b7fa8', '#6c8fb4', '#4d6e96'] : ['#cf6440', '#bd5636', '#dc7a4e'])[i % 3];
   // Old families there build upward. Only where the tower hides nothing you can tap.
   if (MAP.id === 5 && hash(i, 8) < 0.62 && [...SLOTS, ...CORES, ...(ANNEX ? [ANNEX] : [])].every((s) => Math.abs(s.x - x) > 14 || s.y > y + 2 || s.y < y - 42)) {
     const [h, t] = [20 + hash(i, 3) * 13, Math.min(7.6, wide * 0.72)];
-    const stone = ['#e0c99c', '#d3b98a', '#e9d8b4'][i % 3];
-    shadow(g, x + 2, y + 0.4, t, 2.6);
-    block(g, x, y, t, h, 1.6, stone);
-    for (let v = 5; v < h - 6; v += 6.4) hole(g, x + (hash(i, v) - 0.5) * t * 0.4, y - v - 2, 1.3, 1.9);
-    for (let v = 3; v < h - 3; v += 4.6) line(g, [[x - t * 0.36, y - v], [x - t * 0.36 + 1.6, y - v]], 0.35, darker(stone, 0.3));
-    if (i % 3 === 1) cone(g, x, y - h, t * 0.66, 5, roof); else { block(g, x, y - h, t + 1.6, 2, 1.8, stone); for (const u of [-0.42, 0, 0.42]) block(g, x + u * (t + 0.6), y - h - 2, 1.7, 1.9, 0.8, stone); }
+    slimTower(g, x, y - 1, t, h, ['#e0c99c', '#d3b98a', '#e9d8b4'][i % 3], { roof: i % 3 === 1 ? roof : null, seed: i, yaw });
     return;
   }
-  const wall = ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3];
-  shadow(g, x + 1.4, y + 0.2, wide * 0.62, 2.4);
-  house(g, x, y, wide, 4.4, end ? 4 : 4.8, wall, roof, end, w * 0.42);
-  if (end) { door(g, x, y, 2.2, 3.2, '#7a4526', null); hole(g, x, y - 4.6, 1.2, 1.3); } else {
-    door(g, x - wide * 0.2, y, 2.2, 3.2, '#7a4526', null);
-    hole(g, x + wide * 0.18, y - 1.2, 1.7, 1.8);
-    block(g, x + wide * 0.26, y - 6.6, 1.8, 3.4, 0.9, '#a5938a');
-  }
+  house(g, x, y - 1.8, { w: end ? wide : wide * 0.9, d: Math.min(7.4, (end ? w : d) * 0.8), tall: 4.4, end, yaw, roof, wall: ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3], seed: i });
 }
