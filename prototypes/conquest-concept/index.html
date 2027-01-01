@@ -64,12 +64,24 @@
   #toast { position: fixed; z-index: 2; left: 50%; translate: -50% 0; text-align: center; font: 400 30px/1.05 var(--title); color: var(--gold); text-shadow: var(--rim); letter-spacing: 1px; pointer-events: none; white-space: nowrap; animation: drop .25s; }
   #toast small { display: block; margin-top: 3px; color: var(--text); font: 600 14px/1.2 system-ui, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
   @keyframes drop { from { opacity: 0; transform: translateY(-14px); } }
-  #cover { position: fixed; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 12px 16px; text-align: center; background: radial-gradient(#1f1613d9, #1f1613f0); overflow: auto; }
+  #cover { position: fixed; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: max(12px, var(--top)) max(16px, var(--right)) max(12px, var(--bottom)) max(16px, var(--left)); text-align: center; background: radial-gradient(#1f1613d9, #1f1613f0); overflow: auto; touch-action: pan-y; }
+  #cover > * { flex: none; }
   #cover h1 { margin: 0; font: 400 clamp(34px, 13vh, 88px)/1 var(--title); letter-spacing: .03em; color: #ffc42e; -webkit-text-stroke: .13em #2b1a14; paint-order: stroke fill; text-shadow: 0 .06em 0 #b8321c, 0 .11em 0 #2b1a14; }
   #cover p { margin: 0; max-width: 60ch; font-size: 16px; text-shadow: var(--rim); }
   #cover ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 620px; text-align: left; }
   #cover li { display: flex; align-items: center; gap: 12px; font-size: 15px; text-shadow: var(--rim); }
   #cover .primary { min-width: 170px; min-height: 54px; font-size: 24px; }
+  /* A phone on its side with the bars of the browser open: barely 260 high. */
+  @media (max-height: 370px) and (min-aspect-ratio: 1/1) {
+    #cover { gap: 6px; padding-top: 7px; padding-bottom: 6px; } #cover h1 { font-size: 30px; } #cover p { font-size: 14px; } #cover h2 { margin-bottom: 3px; font-size: 17px; }
+    #cover li { font-size: 12.5px; line-height: 1.2; gap: 9px; } #cover li canvas { zoom: .8; } #cover .primary { min-height: 44px; font-size: 22px; }
+    #choice button { min-width: 84px; min-height: 56px; font-size: 13px; gap: 0; } #choice canvas { zoom: .74; } #cover > div:not(#intro) #choice { grid-template-columns: repeat(6, 1fr); }
+    #menu { border-width: 6px; padding: 3px; max-height: calc(100% - var(--top) - 50px); }
+    #menu.build { width: min(50vw, 360px); padding-right: 44px; } #menu.build header { position: absolute; top: 2px; right: 2px; padding: 0; margin: 0; } #menu.build header > span { display: none; }
+    #menu.build .option { flex: 0 1 42px; min-height: 36px; padding-bottom: 3px; border-width: 3px 9px; font-size: 16px; line-height: 1; } #menu.build small { font-size: 11.5px; line-height: 1.1; } #menu.build .option > canvas { zoom: .88; } #menu.build .price { font-size: 17px; }
+    #hint { max-width: 74vw; padding: 5px 12px; font-size: 13px; }
+  }
+  @media (max-height: 620px) and (max-aspect-ratio: 1/1) { #cover { gap: 6px; } #cover h1 { font-size: 34px; } #cover li { font-size: 13px; } #cover .primary { min-height: 46px; } }
   @media (max-width: 720px) { #state { gap: 6px; padding: 0 6px; } .bar { width: 66px; } #income { display: none; } #purse { padding: 0 8px 0 4px; gap: 3px; } #hud { gap: 4px; } }
   @media (max-width: 620px) { #hud { flex-wrap: wrap; } #state { order: 3; width: 100%; justify-content: space-between; } }
   @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
