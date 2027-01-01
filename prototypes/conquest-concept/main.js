@@ -366,8 +366,8 @@ function drawMenu() {
   const now = JSON.stringify([i, b?.kind, b?.level, options.map((o) => o.back || Object.entries(o.cost).map(([r, v]) => game[r] >= v))]);
   if (now === menuShown) return;
   menuShown = now;
-  menu.hidden = false; menu.className = (s.x - ox) * css < innerWidth / 2 ? 'right' : 'left';
-  menu.replaceChildren(el('header', {}, b ? `${nameOf(b.kind)}${MINES[b.kind] ? '' : ` ${b.level}`}` : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build', el('button', { ariaLabel: 'Close', onclick: () => { selected = null; updateHud(); } }, '✕')),
+  menu.hidden = false; menu.className = (s.x - ox) * css < innerWidth / 2 ? 'right' : 'left'; menu.classList.toggle('build', !b && s.place === 'tower');
+  menu.replaceChildren(el('header', {}, el('span', {}, b ? `${nameOf(b.kind)}${MINES[b.kind] ? '' : ` ${b.level}`}` : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build'), el('button', { ariaLabel: 'Close', onclick: () => { selected = null; updateHud(); } }, '✕')),
     ...(b ? [el('p', { textContent: ABOUT[b.kind](b.level) })] : []),
     ...options.map((o) => el('button', { className: 'option', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y + 3, 17, 0.7); selected = null; updateHud(); } }, o.pic(), el('span', {}, o.name, el('small', { textContent: o.info })), priceTag(o.cost, o.back))));
 }
