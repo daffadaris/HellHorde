@@ -1,6 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Paints the map of layout.js: the land, its water and everything on it that never moves. Twice: as hell keeps it, and healed.
-import { block, cel, darker, drum, ellipse, fbm, hash, hole, ink, lighter, line, noise, rect, rock, shadow, shape } from '../../../js/paint.js';
+import { cel, ellipse, fbm, hash, ink, lighter, line, noise, rect, rock, shadow, shape } from '../../../js/paint.js';
 import { barrel, charred, cottage, heart, leafy, pillars, remains, shrub, stoneheap, townSight, wallPiece, wallTower } from './forms.js';
 import { STONE } from './look.js';
 import { nearest, puffs } from './scene.js';
