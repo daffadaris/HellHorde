@@ -42,66 +42,58 @@ const flag = (g, V, x, h, z, long, color, k = 1) => {
 };
 const fire = (g, x, y, k) => { for (const [s, c, o] of [[1, '#d3331a', 1.8], [0.68, '#ff8b2b', 0], [0.36, '#ffe27a', 0]]) ink(g, shape([x - 11 * k * s, y], [x - 17 * k * s, y - 12 * k * s, x - 8 * k * s, y - 24 * k * s], [x - 6 * k * s, y - 16 * k * s], [x - 3 * k * s, y - 28 * k * s, x + 2 * k * s, y - 40 * k * s], [x + 3 * k * s, y - 24 * k * s, x + 7 * k * s, y - 18 * k * s], [x + 9 * k * s, y - 24 * k * s], [x + 17 * k * s, y - 10 * k * s, x + 11 * k * s, y]), c, o, '#5c1410'); };
 const ground = (g, rx, ry, ...earth) => { g.save(); g.translate(0, 2); soil(g, rx, ry, earth, 1.9); g.restore(); };
-const rubble = (g, V, n, rx, rz, color, seed) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + seed; const r = 2.4 + hash(i, seed) * 3.4; solid(g, V, lump(Math.cos(a) * rx, Math.sin(a) * rz, r, r * 1.2, i + seed), color, 1.1); } };
 const model = (draw, size = SIZE) => (g, x, y, ...rest) => { g.save(); g.translate(x, y); g.scale(size, size); draw(g, view(0, 0, 0), ...rest); g.restore(); };
 
 const STONE = S.wall;
 const WOOD = '#b0763c';
-/** An outpost of ours: four stout corners around a yard, and a round tower with a blue roof standing in it. */
-export const fort = model((g, V) => {
-  ground(g, 66, 34, ...EARTH);
-  const corner = (x, z) => [box(x, z, 24, 20, 0, 34, 0.76), box(x, z, 23, 19, 34, 42)];
-  const [bl, br, fl, fr] = [corner(-36, -24), corner(36, -24), corner(-38, 26), corner(38, 26)];
-  const tower = [turned(0, -8, [[24, 0], [19, 16], [18, 60]]), turned(0, -8, [[23, 58], [23, 70]]), turned(0, -8, [[28, 68], [15, 86], [2, 112]])];
-  const round = loft([[1, 0], [0.9, 32]].map(([k, h]) => Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 6.2832; return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * 50 * k, h, 1 + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * 34 * k]; })));
-  shade(g, [round, tower[0], tower[2]].map((f) => [V, f]));
-  for (const p of [bl, br]) { solid(g, V, p[0], STONE, 2); solid(g, V, p[1], lighter(STONE, 0.24), 2); }
-  solid(g, V, box(0, -28, 54, 9, 0, 27), STONE, 2);
-  for (const s of [-1, 1]) solid(g, V, box(s * 38, 0, 9, 40, 0, 25), STONE, 2);
-  g.fillStyle = darker(EARTH[0], 0.24); g.fill(poly([[-33, 0, -22], [33, 0, -22], [33, 0, 22], [-33, 0, 22]].map(V.at)));
-  solid(g, V, tower[0], S.pale, 2);
-  for (const [a, h, w] of [[-0.9, 22, 8], [0.4, 30, 9], [-0.2, 42, 9], [0.95, 46, 7], [-1, 52, 6], [0.5, 18, 8]]) { const [u, v] = V.at([Math.sin(a) * 18, h, -8 + Math.cos(a) * 18]); ink(g, shape([u - w / 2, v], [u + w / 2, v], [u + w / 2, v + 4.6], [u - w / 2, v + 4.6]), hash(h, w) > 0.5 ? '#e6ddcd' : S.dark, 0.8, '#877b6b'); }
-  { const [u, v] = V.at([0, 41, 10]); ink(g, shape([u - 4.4, v + 7], [u - 4.4, v - 4, u, v - 8], [u + 4.4, v - 4, u + 4.4, v + 7]), '#ffd35a', 2, LINE); line(g, [[u, v - 6], [u, v + 6.4]], 1.6, LINE); }
-  solid(g, V, tower[1], WOOD, 2);
-  for (let a = -1.4; a <= 1.4; a += 0.28) line(g, [V.at([Math.sin(a) * 23, 58.6, -8 + Math.cos(a) * 23]), V.at([Math.sin(a) * 23, 69, -8 + Math.cos(a) * 23])], 1.1, '#6d4627');
-  solid(g, V, tower[2], '#4a86cf', 2);
-  for (const [r, h] of [[23.6, 74], [18.6, 81], [11.4, 92]]) { const p = []; for (let a = -1.45; a <= 1.46; a += 0.29) p.push(V.at([Math.sin(a) * r, h, -8 + Math.cos(a) * r])); line(g, p, 1.3, '#2d568c'); }
-  flag(g, V, 0, 110, -8, 26, '#3f86e0', 0.95);
-  solid(g, V, box(0, 28, 58, 10, 0, 27), STONE, 2);
-  for (const x of [-22, -11, 11, 22]) solid(g, V, box(x, 28, 7.6, 10, 27, 33), lighter(STONE, 0.2), 1.5);
-  stones(g, V, [[-27, 17, 8, 5], [-24, 6, 7, 5], [15, 18, 8, 5], [19, 7, 7, 5]], STONE, 33.2);
-  for (const p of [fl, fr]) { solid(g, V, p[0], STONE, 2); solid(g, V, p[1], lighter(STONE, 0.24), 2); }
-  stones(g, V, [[-48, 4, 8, 5], [-39, 13, 7, 5], [-45, 24, 7, 5], [31, 12, 7, 5], [40, 4, 8, 5], [37, 25, 7, 5]], STONE, 35);
-  hollow(g, V, [[-10, 0, 33.2], [-10, 14, 33.2], [-6, 21, 33.2], [0, 23.5, 33.2], [6, 21, 33.2], [10, 14, 33.2], [10, 0, 33.2]], 6, '#7d6a50', '#4a2f1b', (h) => { for (const x of [-6, -2, 2, 6]) line(h, [V.at([x, 0, 30]), V.at([x, 24, 30])], 1, '#2b1a10'); for (const y of [6, 15]) line(h, [V.at([-10, y, 30]), V.at([10, y, 30])], 2, '#8b95a8'); }, 2.2);
-});
-
-const BLACK = '#5a4a57';
-/** The outpost while hell holds it: a twisted spire with a fire on it, horns around it, and a maw for a gate. */
-export const lair = model((g, V) => {
-  ground(g, 66, 34, ...SCORCHED);
-  const twist = (x, z, list, lean) => loft(list.map(([r, h], j) => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.2832 + j * 0.34; return [x + Math.cos(a) * r + lean * j, h, z + Math.sin(a) * r]; })));
-  const spire = twist(0, -8, [[27, 0], [20, 18], [17, 38], [13, 58], [16, 72], [13, 78]], 0);
-  const horn = (s, z, k) => tube([[s * 30, 0, z], [s * 47, 16 * k, z], [s * 50, 38 * k, z], [s * 39, 60 * k, z], [s * 24, 72 * k, z]], (t) => 10.4 * (1 - t) ** 0.8 + 0.4, 10);
-  const horns = [horn(-1, -16, 1), horn(1, -16, 1), horn(-1, 22, 0.66), horn(1, 22, 0.66)];
-  shade(g, [spire, ...horns].map((f) => [V, f]));
-  solid(g, V, horns[0], '#cdbb9c', 2); solid(g, V, horns[1], '#cdbb9c', 2);
-  solid(g, V, turned(0, 0, [[44, 0], [38, 12], [30, 15]], 9, false), BLACK, 2);
-  solid(g, V, spire, BLACK, 2.2);
-  for (const [x, h, s] of [[-4, 26, 1], [5, 44, -1], [-3, 58, 1]]) { const [u, v] = V.at([x, h, 6]); line(g, [[u, v], [u + s * 5, v - 5], [u + s * 3, v - 10], [u + s * 8, v - 15]], 3, '#c5361a'); line(g, [[u, v], [u + s * 5, v - 5], [u + s * 3, v - 10], [u + s * 8, v - 15]], 1.3, '#ffb347'); }
-  const [fx, fy] = V.at([0, 78, -8]);
-  fire(g, fx, fy + 2, 1);
-  for (const [x, z] of [[-14, -2], [14, -2], [0, 6]]) solid(g, V, prism(x, z - 4, 4.6, 22, x / 70, 0, 66), BLACK, 1.7);
-  cloth(g, V, -25, 30, 27, 13, 24, '#d23b2a', '#ffd35a'); cloth(g, V, 25, 30, 27, 13, 24, '#d23b2a', '#ffd35a');
-  // The gate: a skull with a burning mouth.
-  const bone = '#d8c8a6';
-  solid(g, V, loft([[15, 0, 0.8], [18, 9, 1], [21, 22, 1], [17, 33, 0.9], [7, 39, 0.6]].map(([r, h, d]) => Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 6.2832; return [Math.cos(a) * r, h, 26 + Math.sin(a) * 12 * d]; })), true), bone, 2.2);
-  const P = (x, h) => V.at([x, h, 38]);
-  for (const s of [-1, 1]) { ink(g, shape(P(s * 3, 21), P(s * 6, 28), P(s * 15, 27), P(s * 13, 18)), '#2a0d10', 1.6, LINE); const [u, v] = P(s * 8.6, 22.6); ink(g, ellipse(u, v, 2.8, 2.4), '#ff8b2b', 0); g.fillStyle = '#ffe27a'; g.fill(ellipse(u - 0.5, v - 0.6, 1.2)); }
-  ink(g, shape(P(-2, 14), P(0, 19), P(2, 14)), '#2a0d10', 1);
-  ink(g, shape(P(-11, -2), P(-11, 11), P(11, 11), P(11, -2)), '#8a1c10', 2, LINE); ink(g, shape(P(-8, -2), P(-6, 6), P(0, 8), P(6, 6), P(8, -2)), '#ff8b2b', 0);
-  for (const x of [-8.4, -2.8, 2.8, 8.4]) ink(g, shape(P(x - 2.7, 11.6), P(x, 5), P(x + 2.7, 11.6)), '#f3ead0', 1.1, LINE);
-  solid(g, V, horns[2], '#cdbb9c', 2); solid(g, V, horns[3], '#cdbb9c', 2);
-});
+const BLACK = '#5a4a57'; const BONE = '#d8c8a6'; const CHAR = '#6b4a3a';
+const skull = (g, V, x, h, z, k) => { const [u, v] = V.at([x, h, z]); const P = (a, b) => [u + a * k, v - b * k];
+  ink(g, shape(P(-6, -9), P(-6.6, -3.4), [...P(-12, -2), ...P(-12, 4)], [...P(-11, 12.6), ...P(0, 12.6)], [...P(11, 12.6), ...P(12, 4)], [...P(12, -2), ...P(6.6, -3.4)], P(6, -9)), BONE, 2, LINE);
+  g.fillStyle = lighter(BONE, 0.45); g.fill(ellipse(...P(-3, 7), 5.4 * k, 3 * k));
+  for (const s of [-1, 1]) { ink(g, shape(P(s * 1.6, -1), P(s * 3, 4), P(s * 8.6, 4.4), P(s * 7.6, -1.4)), '#2a0d10', 0); g.fillStyle = '#ffb02e'; g.fill(ellipse(...P(s * 4.8, 1.2), 1.7 * k)); }
+  for (const a of [-3, 0, 3]) line(g, [P(a, -5), P(a, -9)], 1.3, LINE); };
+const crack = (g, V, pts, w = 3) => { const p = pts.map(V.at); line(g, p, w, '#c5361a'); line(g, p, w * 0.45, '#ffb347'); };
+/** Boards: lines up the front of a box. */
+const boards = (g, V, x, z, w, d, h0, h1, n, color) => { for (let i = 1; i < n; i++) { const u = x + (i / n - 0.5) * w; line(g, [V.at([u, h0 + 0.8, z + d / 2]), V.at([u, h1 - 0.8, z + d / 2])], 1.1, color); } };
+const door = (g, V, w, high, z, hell, h0 = 0) => hollow(g, V, [[-w, h0, z], [-w, h0 + high * 0.6, z], [-w * 0.62, h0 + high * 0.9, z], [0, h0 + high, z], [w * 0.62, h0 + high * 0.9, z], [w, h0 + high * 0.6, z], [w, h0, z]], 4, hell ? '#3a1c1c' : '#5b3a20', hell ? '#ff7a22' : '#8a5a2e', (h) => {
+  if (hell) { ink(h, ellipse(...V.at([0, h0, z]), w * 0.8, high * 0.5), '#ffcf4a', 0); return; }
+  for (const x of [-w * 0.45, 0, w * 0.45]) line(h, [V.at([x, h0, z - 3]), V.at([x, h0 + high, z - 3])], 1, '#54351c'); line(h, [V.at([-w, h0 + high * 0.3, z - 3]), V.at([w, h0 + high * 0.3, z - 3])], 2, '#8b95a8'); line(h, [V.at([-w, h0 + high * 0.66, z - 3]), V.at([w, h0 + high * 0.66, z - 3])], 2, '#8b95a8'); }, 2);
+const pyramid = (x, z, w, d, h0, h1, tip = 0.06) => loft([slab(x, z, w, d, h0), slab(x, z, w * 0.56, d * 0.56, h0 + (h1 - h0) * 0.42), slab(x, z, w * tip, d * tip, h1)]);
+const courses = (g, V, x, z, w, d, h0, h1, color) => { for (const t of [0.16, 0.3, 0.52, 0.7]) { const k = t < 0.42 ? 1 - (t / 0.42) * 0.44 : 0.56 - ((t - 0.42) / 0.58) * 0.5; const h = h0 + (h1 - h0) * t; line(g, [V.at([x - (w / 2) * k, h, z + (d / 2) * k]), V.at([x + (w / 2) * k, h, z + (d / 2) * k])], 1.2, color); } };
+const stake = (x, z, h, r, color, g, V, foot = 0, lx = 0, lz = 0) => solid(g, V, loft([[r, foot], [r, foot + h * 0.74], [0.3, foot + h]].map(([q, y]) => { const t = (y - foot) / h; return Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.2832; return [x + lx * t + Math.cos(a) * q, y, z + lz * t + Math.sin(a) * q]; }); })), color, 1.6);
+const bell = (g, x, y, k, color, tilt = 0) => { g.save(); g.translate(x, y); g.rotate(tilt); g.scale(k, k);
+  ink(g, ellipse(0, 18.4, 3.4, 3), darker(color, 0.45), 1.8, LINE);
+  ink(g, shape([-12.6, 17], [-8, 12, -8, 5], [-8, -6, 0, -6], [8, -6, 8, 5], [8, 12, 12.6, 17]), color, 2, LINE);
+  g.fillStyle = lighter(color, 0.5); g.fill(shape([-7, 12.6], [-5.4, 7, -5, 1], [-3.4, -2.6, -1.6, -2], [-2.4, 6, -3.4, 12.6]));
+  line(g, [[-10.4, 14.2], [10.4, 14.2]], 2, darker(color, 0.26)); g.restore(); };
+/** An outpost: a stone tower with a bell that warns of an attack. While hell holds it, its roof is burnt away, a fire stands in it behind a skull, and the bell lies on the ground. */
+export const outpost = model((g, V, hell) => {
+  ground(g, 60, 31, ...(hell ? SCORCHED : EARTH));
+  const [stone, wood, Z] = [hell ? BLACK : STONE, hell ? CHAR : WOOD, -6];
+  const [foot, body] = [box(0, Z, 64, 52, 0, 13, 0.94), box(0, Z, 53, 43, 13, 58, 0.86)];
+  const cap = pyramid(0, Z, 68, 56, 95, 124);
+  shade(g, [[V, foot], [V, body], [V, hell ? box(0, Z, 50, 40, 58, 72, 0.6) : box(0, Z, 54, 40, 58, 104, 0.24)]]);
+  solid(g, V, foot, darker(stone, 0.06), 2.1); solid(g, V, body, stone, 2.1);
+  stones(g, V, [[-30, 4.4, 9, 5], [-20, 1.6, 8, 4.6], [13, 4.6, 9, 5], [22, 1.6, 7, 4.6]], stone, Z + 26.4);
+  stones(g, V, [[-5, 42, 10, 5.4], [-8, 50, 7, 4.8], [4, 34, 7, 5]], stone, Z + 20);
+  for (const x of [-19, 0, 19]) solid(g, V, box(x, Z + 19, 5.4, 9, 50, 60), wood, 1.5);
+  solid(g, V, box(0, Z, 64, 52, 58, 64), lighter(wood, 0.14), 2);
+  g.fillStyle = darker(wood, 0.5); g.fill(poly([[-28, 64.2, Z - 22], [28, 64.2, Z - 22], [28, 64.2, Z + 22], [-28, 64.2, Z + 22]].map(V.at)));
+  const post = (s, z, high) => (hell ? stake(s * 25, z, high, 4, wood, g, V, 64) : solid(g, V, box(s * 25, z, 6.4, 6.4, 64, 99), wood, 1.7));
+  post(-1, Z - 17, 42); post(1, Z - 17, 24);
+  if (hell) fire(g, ...V.at([0, 64, Z + 4]), 1.25); else { const [x, y] = V.at([0, 87.5, Z + 10]); bell(g, x, y, 1, '#f2b632'); }
+  solid(g, V, box(0, Z + 24, 58, 4, 64, 73), lighter(wood, 0.1), 1.9); boards(g, V, 0, Z + 24, 58, 4, 64, 73, 9, darker(wood, 0.4));
+  post(-1, Z + 23, 22); post(1, Z + 23, 36);
+  if (hell) {
+    for (const s of [-1, 1]) solid(g, V, tube([[s * 29, 62, Z + 27], [s * 42, 68, Z + 27], [s * 48, 84, Z + 27], [s * 42, 102, Z + 27]], (t) => 7 * (1 - t) ** 0.8 + 0.4, 9), BONE, 1.9);
+    skull(g, V, 0, 66, Z + 29, 1.2); crack(g, V, [[-1, 46, Z + 20], [5, 40, Z + 20], [-2, 34, Z + 20], [3, 28, Z + 21]]);
+  } else { const blue = '#3f7fd0'; solid(g, V, cap, blue, 2.1); courses(g, V, 0, Z, 68, 56, 95, 124, darker(blue, 0.4)); flag(g, V, 0, 121, Z, 16, '#3f86e0', 0.9); }
+  door(g, V, 9.5, 27, Z + 26.6, hell);
+  for (const s of [-1, 1]) cloth(g, V, s * 18, 47, Z + 22, 12, 25, hell ? '#d23b2a' : '#3f86e0', '#ffd35a');
+  const rock = hell ? '#4a3c48' : S.pale;
+  for (const [x, z, r] of [[-46, 18, 7], [-39, 29, 5]]) solid(g, V, lump(x, z, r, r * 1.3, x), rock, 1.5);
+  if (hell) { const [x, y] = V.at([49, 6, 32]); g.fillStyle = 'rgba(28,12,20,.34)'; g.fill(ellipse(x + 3, y + 7, 14, 5)); bell(g, x + 7, y - 2, 0.85, '#a98548', 1.95); } else solid(g, V, lump(46, 20, 7, 9, 44), rock, 1.5);
+}, 0.58);
 
 const ORE = { gold: '#f5b52a', iron: '#c4623a', crystal: '#bd72ee' };
 const heap = (g, V, x, z, kind, k = 1) => { // what lies ready to be carried off

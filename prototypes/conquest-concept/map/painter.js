@@ -64,7 +64,7 @@ const WALL = [...M.town.wall, M.town.wall[0]];
 const WAYS = M.town.streets.map((s) => bendy(s, false, 0.8, 30));
 export const seaAt = (x) => { for (let i = 1; i < SEA.length; i++) if (SEA[i][0] >= x) return SEA[i][1]; return 430; };
 /** The room that things take up in the picture: how far to each side, up and down. */
-export const ROOM = { outpost: [39, 70, 22], gold: [39, 43, 21], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [19.5, 18, 11.5], gate: [25, 49, 13], bridge: [36, 24, 25] };
+export const ROOM = { outpost: [37, 74, 20], gold: [39, 43, 21], iron: [35, 60, 19], crystal: [36, 56, 19], spot: [19.5, 18, 11.5], gate: [25, 49, 13], bridge: [36, 24, 25] };
 export const TAKEN = [...M.areas.map((a) => ['outpost', ...a.outpost]), ...M.mines, ...M.spots.map((s) => ['spot', ...s]), ...M.gates.map((s) => ['gate', ...s]), ...M.bridges.map((s) => ['bridge', ...s])];
 // Where burnt land can meet green land. What stands there would be half burnt and half green, so nothing does.
 let sides = null;

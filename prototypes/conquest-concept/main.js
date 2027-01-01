@@ -218,7 +218,7 @@ function standing() {
   SITES.forEach((s, i) => {
     const o = game.sites[i];
     if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite('portal', 62, (g) => F.portal(g, 0, 0)), s.x, s.y) }); return; }
-    list.push({ y: s.y + 8, draw: () => put(sprite(o.ours ? 'fort' : 'lair', 80, (g) => (o.ours ? F.fort : F.lair)(g, 0, 0)), s.x, s.y, o.ours ? pop(o.taken) : 1) });
+    list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours)), s.x, s.y, o.ours ? pop(o.taken) : 1) });
   });
   return list;
 }
@@ -280,7 +280,7 @@ function draw(part) {
   const free = ready(game).length;
   SITES.forEach((s, i) => {
     const o = game.sites[i];
-    if (o.ours) { if (o.hp < o.max - 1) { bar(s.x, s.y - 74, 46, o.hp / o.max, o.hp < 45 ? '#ff5a3a' : '#ffb62e'); if (o.hp < o.max * 0.9 && (calm || Math.floor(clock * 3) % 2)) put(sprite('warn', 10, warn), s.x, s.y - 84); } return; }
+    if (o.ours) { if (o.hp < o.max - 1) { bar(s.x, s.y - 79, 46, o.hp / o.max, o.hp < 45 ? '#ff5a3a' : '#ffb62e'); if (o.hp < o.max * 0.9 && (calm || Math.floor(clock * 3) % 2)) put(sprite('warn', 10, warn), s.x - 33, s.y - 78); } return; }
     if (o.hp <= 0 || !open(game, i) || game.phase !== 'play') return;
     if (o.hp < o.max && (isGate(i) || watched(i))) bar(s.x, Math.max(M.view.y0 + 3, s.y - (isGate(i) ? 52 : 72)), 46, o.hp / o.max, '#ff7a3a');
     const [x, y, size] = signAt(i);
@@ -290,7 +290,7 @@ function draw(part) {
     ctx.globalAlpha = 1;
   });
   if (free && game.phase === 'play') { // how many squads wait at the front
-    const r = rally(game); const [x, y] = r === null ? [M.bridges[0][0] - 42, M.bridges[0][1] - 26] : [SITES[r].x - 26, SITES[r].y - 53];
+    const r = rally(game); const [x, y] = r === null ? [M.bridges[0][0] - 42, M.bridges[0][1] - 26] : [SITES[r].x - 31, SITES[r].y - 50];
     put(sprite('ready', 12, (g) => { ink(g, ellipse(0, 0, 9.4), '#3f86e0', 1.5); }), x, y); word(`${free}`, x, y + 4.4, 13, '#fff');
   }
   for (const m of meteors) { const p = 1 - m.t / m.life; ctx.fillStyle = `rgba(30,14,20,${0.42 - p * 0.3})`; ctx.fill(ellipse(m.x, m.y, 34 - p * 20, (34 - p * 20) * 0.62)); const beat = Math.floor(clock * 14) % 3; put(sprite(`meteor${beat}`, 74, (g) => { g.translate(-17, 30); meteor(g, beat); }), m.x + 90 * p + 17, m.y - 150 * p - 30); }
