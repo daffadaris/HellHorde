@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION. Paints the map of this mode, as its mines and some rocks lie elsewhere. `?healed` for the land without hell. Save the pictures into art/. -->
+<meta charset="utf-8">
+<title>Bake the map</title>
+<p>Painting</p>
+<script type="module">
+  import './world.js';
+  import { paintMap } from '../../art/map.js';
+  const { map, glow } = paintMap();
+  const half = Object.assign(document.createElement('canvas'), { width: glow.width / 2, height: glow.height / 2 });
+  half.getContext('2d').drawImage(glow, 0, 0, half.width, half.height);
+  window.pictures = location.search.includes('healed') ? { 'healed.webp': map.toDataURL('image/webp', 0.72) } : { 'land.webp': map.toDataURL('image/webp', 0.86), 'glow.webp': half.toDataURL('image/webp', 0.7) };
+  document.querySelector('p').textContent = 'Done. Save these into art/: ';
+  for (const [download, href] of Object.entries(window.pictures)) document.querySelector('p').append(Object.assign(document.createElement('a'), { download, href, textContent: download }), ' ');
+</script>
