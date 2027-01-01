@@ -15,14 +15,14 @@ import { CLOUD } from './cloud.js';
 import { sound, isMuted, toggleMute } from './sound.js';
 import { music, hush, hasMusic, toggleMusic } from './music.js';
 import { KINDS_OF_PEOPLE, citizen } from './crowd.js';
-import { AREA, FLAT, INK, ellipse, hash, ink, line as streak, shape } from './paint.js';
+import { AREA, FLAT, INK, ellipse, hash, ink, line as streak, shape, tune } from './paint.js';
 import { paintCreatures, silhouette, FOOTMEN, FRAMES, COLORS, PLAIN, STANCE } from './creatures.js';
 import { MOUTH, net, tongue, webbed } from './bosses.js';
 import { newTower, mouth } from './forts.js';
 import { defender, firepot } from './garrison.js';
 import { TRAPS, spot } from './works.js';
 import { BUILDINGS, stirs } from './town.js';
-import { WALL_TOP, wallSection, garrison, banner, bannerAt, cornerRoof, cornerWall, core, thorns } from './walls.js';
+import { WALL_TOP, bastion, wallSection, garrison, banner, bannerAt, cornerFlag, cornerWall, townward, core, thorns } from './walls.js';
 import { aim, clawed, cracked, frosted, hurled, lance, leaf, risen, star } from './magic.js';
 import { BOOM_FRAMES, CRUMBS, LOW, MARKS, SHATTER, bolt, boom, burn, charred, crater, craterFront, craterGlow, embers, flame, fork, forkGlow, frostPatch, iceField, icePicture, meteor, patchPicture, pictureAt, rimSliver, rime, smolder, snowflake, swept, waveSpike, windStreak } from './vfx.js';
 import { RELICS, rider, caravan, griffin, flier } from './relics.js';
@@ -342,15 +342,15 @@ function drawDawn() {
   }
   ctx.restore();
 }
-// The towers at the ends of the town wall are in the painted map; their roofs and flags wear the color of the kingdom.
-const TWINS = CORES.length > 1; // the second of the Twin Towns keeps its red tiles
+// The towers at the ends of the town wall are in the painted map; their flags wear the color of the kingdom.
+const TWINS = CORES.length > 1; // the second of the Twin Towns keeps its red flags
 const ROOFTOPS = RING ? [] : LINES.flatMap((l) => [l[0], l.at(-1)]);
 const tiled = (x, y) => TWINS && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y);
 const FOREMOST = RING ? [] : LINES.flatMap((l) => [[l[0], l[1]], [l.at(-1), l.at(-2)]]).filter(([c, next]) => c.y > next.y).map(([c]) => c); // their wall comes from behind and ends at them
 function drawRoofs() {
   for (const { x, y } of ROOFTOPS) {
     const tiles = tiled(x, y);
-    put(sprite(`roof${tiles}`, 34, (g) => cornerRoof(g, 0, 20, tiles ? '#c9573a' : undefined)), x, y - 20);
+    put(sprite(`flag${x},${y}`, 34, (g) => cornerFlag(g, 0, 20, townward(x, y), tiles ? '#e8452e' : undefined)), x, y - 20);
   }
 }
 function drawPeople() {
@@ -1153,7 +1153,7 @@ const SWAY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7]; // the crew breathes in and ou
 function drawTower(b, i) {
   const { x, y } = SLOTS[i];
   const moved = calm.matches ? 0 : SWAY[Math.floor(clock * 5 + i * 2.7) % SWAY.length];
-  const picture = sprite(`tower${b.kind}${b.level}${b.form}${moved}`, TALL, (g) => newTower(g, b.kind, b.level, false, b.form, moved));
+  const picture = sprite(`tower${b.kind}${b.level}${b.form}${moved}`, TALL, (g) => { newTower(g, b.kind, b.level, false, b.form, moved); tune(g.canvas); });
   const kick = b.kind === 'beam' || b.kind === 'barracks' || calm.matches ? 0 : Math.max(0, b.cooldown * gear(b).rate - 0.8) * 5; // from 1 to 0 after a shot
   if (!kick) put(picture, x, y, 0, 1, facesLeft(b, i));
   if (b.web) { drawWeb(b, x, y); return; }
@@ -1167,7 +1167,7 @@ function drawTower(b, i) {
 
 function drawBuilding(b, i) { // the same slow rhythm for what moves on it: a banner, a crane, a bell
   const moved = calm.matches || !stirs(b.form ?? b.kind) ? 0 : SWAY[Math.floor(clock * 3 + i * 2.7) % SWAY.length];
-  put(sprite(`${b.kind}${b.level}${b.form}${moved || ''}`, TALL, (g) => BUILDINGS[b.form ?? b.kind](g, b.level, moved)), SLOTS[i].x, SLOTS[i].y);
+  put(sprite(`${b.kind}${b.level}${b.form}${moved || ''}`, TALL, (g) => { BUILDINGS[b.form ?? b.kind](g, b.level, moved); tune(g.canvas); }), SLOTS[i].x, SLOTS[i].y);
 }
 
 // The web of a Cinder Widow, once it has flown there, and what to do about it.
@@ -1220,9 +1220,9 @@ function standing() {
     if (RELICS[s.place]) { list.push({ y: s.y + 6, draw: () => drawRelic(s, b) }); return; }
     if (isTower(b)) list.push({ y: s.y + 4, draw: () => sprung(i, () => drawTower(b, i)) });
     else if (b) list.push({ y: s.y + 7, draw: () => sprung(i, () => drawBuilding(b, i)) });
-    else if (corner(s)) list.push({ y: s.y + 3, draw: () => put(sprite('freetower', 16, (g) => spot(g, 'tower', false, true)), s.x, s.y) }); // over the wall; the other free places are part of the map
+    else if (corner(s)) list.push({ y: s.y + 3, draw: () => { const level = Math.max(...SECTIONS.map((o, n) => ([o.a, o.b].some((e) => e.x === s.x && e.y === s.y) ? game.walls[n].level : 0))); put(sprite(`freetower${level}`, 18, (g) => { bastion(g, level); spot(g, 'sign'); }), s.x, s.y); } }); // over the wall; the other free places are part of the map
   });
-  for (const { x, y } of FOREMOST) list.push({ y: y + 3, draw: () => put(sprite(`end${tiled(x, y)}`, 34, (g) => { cornerWall(g, 0, 12, false); cornerRoof(g, 0, 12, tiled(x, y) ? '#c9573a' : undefined); }), x, y - 12) });
+  for (const { x, y } of FOREMOST) list.push({ y: y + 3, draw: () => put(sprite(`end${x},${y}`, 34, (g) => { const look = townward(x, y); cornerWall(g, 0, 12, look, false); cornerFlag(g, 0, 12, look, tiled(x, y) ? '#e8452e' : undefined); }), x, y - 12) });
   for (const b of game.built) {
     if (b?.kind !== 'caravan') continue;
     const at = caravanAt(b);
@@ -1882,7 +1882,7 @@ function tallIcon(size, r, down, paint) {
   }
 }
 function kindIcon(kind, level, form, size = 40) {
-  if (KINDS[kind].place === 'tower') return tallIcon(size, 16, 6, (g) => newTower(g, kind, level, true, form));
+  if (KINDS[kind].place === 'tower') return tallIcon(size, 16, 6, (g) => { newTower(g, kind, level, true, form); tune(g.canvas); });
   if (TRAPS[kind]) return icon(size, KINDS[kind].radius + 1.5, (g) => TRAPS[form ?? kind](g, level));
   if (RELICS[kind]) return tallIcon(40, 19, 6, (g) => RELICS[kind](g, true));
   if (BUILDINGS[kind]) return tallIcon(size, 15.5, 4, (g) => BUILDINGS[form ?? kind](g, level));
@@ -2415,7 +2415,7 @@ function kingdomScreen(then) {
   const take = $('cover').querySelector('.primary');
   function wear(id) {
     dress(id);
-    sample.replaceChildren(icon(108, 24, (g) => { g.translate(-9, 14); cornerWall(g, 0, 0); cornerRoof(g, 0, 0); g.translate(20, 3); g.scale(1.5, 1.5); defender(g, 'archers', 1); }));
+    sample.replaceChildren(icon(108, 24, (g) => { g.translate(-9, 14); cornerWall(g, 0, 0); cornerFlag(g, 0, 0); g.translate(20, 3); g.scale(1.5, 1.5); defender(g, 'archers', 1); }));
     take.textContent = `Choose ${KINGDOMS[id].name.toLowerCase()}`;
   }
   wear(kingdom);

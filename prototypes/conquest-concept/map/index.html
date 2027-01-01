@@ -4,13 +4,14 @@
 <body style="margin:0;background:#1f1613"><canvas id="c" style="display:block;width:100vw"></canvas>
 <script type="module">
   import { hash } from '../../../js/paint.js';
+  import { TURNS } from '../../../js/joinery.js';
   import { paintCreatures } from '../../../js/creatures.js';
   import { MAP1 as M } from './layout.js';
   import { RIVERS, ROOM, TAKEN, TRAILS } from './painter.js';
   import { clouds, homeside, nearest, puffs, target } from './scene.js';
   import * as F from './forms.js';
-  const outpost = (g, x, y, ours) => F.outpost(g, x, y, !ours);
-  const dig = (g, x, y, kind, built, burnt) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](g, x, y) : F.deposit(g, x, y, kind, burnt));
+  const outpost = (g, x, y, ours, turn) => F.outpost(g, x, y, !ours, turn);
+  const dig = (g, x, y, kind, built, burnt, turn) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](g, x, y, turn) : F.deposit(g, x, y, kind, burnt));
   const ask = new URLSearchParams(location.search);
   const mine = (ask.get('mine') || '').split(',').filter(Boolean).map(Number);
   const plan = ask.has('plan');
@@ -32,9 +33,9 @@
   M.bridges.forEach(([x, y], i) => F.bridge(g, x, y, M.turns.bridges[i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i]))));
   const things = [];
   for (const [x, y] of [...M.spots, ...M.town.spots]) if (seen(x, y)) things.push([y - 8, () => F.plot(g, x, y, !homeside(x, y) && !mine.includes(nearest(x, y)))]);
-  M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i))]); });
-  M.areas.forEach((a, i) => { if (a.gate !== null && plan && !mine.includes(i)) { const [x, y] = M.gates[a.gate]; things.push([y, () => F.portal(g, x, y)]); } });
-  M.mines.forEach(([kind, x, y], i) => { if (seen(x, y)) things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)))]); });
+  M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i), TURNS[M.turns.outposts[i]])]); });
+  M.areas.forEach((a, i) => { if (a.gate !== null && plan && !mine.includes(i)) { const [x, y] = M.gates[a.gate]; things.push([y, () => F.portal(g, x, y, TURNS[M.turns.gates[a.gate]])]); } });
+  M.mines.forEach(([kind, x, y], i) => { if (seen(x, y)) things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)), TURNS[M.turns.mines[i]])]); });
   if (ask.has('horde')) { // a crowd, to see how it fills the ground
     const horde = paintCreatures(k);
     const way = TRAILS[0].filter(([x]) => x > 470);

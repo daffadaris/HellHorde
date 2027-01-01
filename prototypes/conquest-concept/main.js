@@ -1,8 +1,9 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Draws the battle of sim.js on the map of map/, with the creatures and towers of the game, and takes the taps.
 import '../../js/skin.js';
-import { ENEMIES, KINDS, POWERS } from '../../js/data.js';
+import { KINDS, POWERS } from '../../js/data.js';
 import { INK, ellipse, hash, ink, line, shape } from '../../js/paint.js';
+import { TURNS } from '../../js/joinery.js';
 import { FOOTMEN, FRAMES, paintCreatures } from '../../js/creatures.js';
 import { mouth } from '../../js/forts.js';
 import { TALL, firm, tower } from './map/look.js';
@@ -16,7 +17,7 @@ import { MAP1 as M } from './map/layout.js';
 import { RIVERS } from './map/painter.js';
 import { billow, hellfire, homeside, nearest, puffs, smoke, target } from './map/scene.js';
 import * as F from './map/forms.js';
-import { AREAS, HOME, NODES, POWER_LIST, SITES, SPOTS, STEP, TO, TOWERS, build, canPay, cast, create, holds, income, open, priceOf, rally, ready, sell, send, shut, step, upgrade } from './sim.js';
+import { AREAS, NODES, POWER_LIST, SITES, SPOTS, STEP, TO, TOWERS, build, canPay, cast, create, holds, income, open, priceOf, rally, ready, sell, send, shut, step, upgrade } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -210,22 +211,21 @@ function standing() {
   const list = [];
   SPOTS.forEach((s, i) => {
     const b = game.built[i]; const ours = holds(game, s.area);
-    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(`${s.good}${s.y}`, 70, (g) => DIG[s.good](g, 0, 0, M.turns.mines[M.mines.findIndex(([, , y]) => y === s.y)])), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
+    if (s.place === 'mine') { list.push({ y: s.y, draw: () => (b ? put(sprite(`${s.good}${s.y}`, 70, (g) => DIG[s.good](g, 0, 0, TURNS[M.turns.mines[M.mines.findIndex(([, , y]) => y === s.y)]])), s.x, s.y, pop(b.born ??= game.time)) : put(sprite(`${s.good}raw${ours}`, 44, (g) => F.deposit(g, 0, 0, s.good, !ours)), s.x, s.y)) }); return; }
     if (!b) { list.push({ y: s.y - 9, draw: () => put(sprite(`plot${ours}`, 30, (g) => F.plot(g, 0, 0, !ours)), s.x, s.y) }); return; }
     const left = Math.cos(b.aim) < 0 && b.kind !== 'barracks';
     list.push({ y: s.y + 6, draw: () => put(sprite(`${b.kind}${b.level}${left}`, 50, (g) => { g.translate(0, 3); tower(g, b.kind, b.level, false, left); }), s.x, s.y, pop(b.born ??= game.time)) });
   });
   SITES.forEach((s, i) => {
     const o = game.sites[i];
-    if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite(`portal${i}`, 62, (g) => F.portal(g, 0, 0, M.turns.gates[i - AREAS.length])), s.x, s.y) }); return; }
-    list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${i}${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours, M.turns.outposts[i])), s.x, s.y, o.ours ? pop(o.taken) : 1) });
+    if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite(`portal${i}`, 62, (g) => F.portal(g, 0, 0, TURNS[M.turns.gates[i - AREAS.length]])), s.x, s.y) }); return; }
+    list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${i}${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours, TURNS[M.turns.outposts[i]])), s.x, s.y, o.ours ? pop(o.taken) : 1) });
   });
   return list;
 }
 const plus = (g) => { ink(g, ellipse(0, 0, 7.4), '#5cb52a', 0.9); line(g, [[-3.6, 0], [3.6, 0]], 3.2, INK); line(g, [[0, -3.6], [0, 3.6]], 3.2, INK); line(g, [[-3.2, 0], [3.2, 0]], 1.8, '#fff'); line(g, [[0, -3.2], [0, 3.2]], 1.8, '#fff'); };
 const warn = (g) => { ink(g, shape([0, -8], [8, 6.5], [-8, 6.5]), '#ffb62e', 1); line(g, [[0, -3.2], [0, 1.8]], 2, INK); line(g, [[0, 4.2], [0, 4.4]], 2, INK); };
 function outline(x, y, rx, ry, color) { for (const [w, c] of [[2.8, INK], [1.4, color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(ellipse(x, y, rx, ry)); } }
-const inSmoke = (s) => !isGate(s) && !holds(game, SITES[s].area);
 const watched = (s) => game.troops.some((t) => Math.hypot(t.x - SITES[s].x, t.y - SITES[s].y) < 76);
 /** Where the sign of a place to attack hangs, and how large it is. */
 function signAt(s) { const { x, y } = SITES[s]; if (isGate(s)) return [x - 36, y - 26, 0.66]; return watched(s) ? [x + 36, y - 36, 0.66] : [x, y, 1]; }

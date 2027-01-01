@@ -27,12 +27,12 @@ function dirt(g, rx, ry, color, salt) {
   g.restore();
 }
 
-/** A free place for `place`. Towers and camps show theirs tilted like everything that stands; plots and traps lie flat. `bad`: it lies in hell. `wall`: on a corner of the wall. */
-export function spot(g, place, bad, wall) {
+/** A free place for `place`. Towers and camps show theirs tilted like everything that stands; plots and traps lie flat. `bad`: it lies in hell.  On a corner of the wall only the board of it is drawn ('sign'). */
+export function spot(g, place, bad) {
   const earth = bad ? '#8f7d77' : '#c4a472';
-  const stone = bad ? '#c0b7b1' : '#c9bfa9';
+  const stone = bad ? '#c0b7b1' : '#d3c39c'; // that of the walls
   if (place === 'tower') { // a foundation: one ring of big stones around a paved floor, and a small board
-    if (!wall) dirt(g, 13.6, 9.8, earth, 0);
+    dirt(g, 13.6, 9.8, earth, 0);
     const [rx, ry, y0, up, n] = [10.6, 7.7, -0.9, 2.2, 10];
     const at = (a, k, down = 0) => [Math.cos(a) * rx * k, y0 + down + Math.sin(a) * ry * k];
     const arc = (a, b, k) => [0, 0.33, 0.67, 1].map((t) => at(a + (b - a) * t, k));
@@ -53,6 +53,8 @@ export function spot(g, place, bad, wall) {
       g.fillStyle = hash(i, m) > 0.5 ? floor : darker(floor, 0.07);
       g.fill(shape(...arc(a, b, k), ...arc(b, a, k - w + 0.02)));
     }
+  }
+  if (place === 'tower' || place === 'sign') { // the board that says so
     g.save();
     g.translate(0, -1.2);
     g.scale(0.79, 0.79);

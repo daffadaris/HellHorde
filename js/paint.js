@@ -179,3 +179,16 @@ export function rock(g, x, y, r, color = '#8d8a90', h = r * 1.1) {
   cel(g, shape([x - r, y], [x - r * 0.85 * j(1), y - h * 0.62], [x - r * 0.2, y - h * j(2)], [x + r * 0.55 * j(3), y - h * 0.8], [x + r, y - h * 0.15], [x + r * 0.6, y + r * 0.3], [x - r * 0.5, y + r * 0.32]), color, r * 0.36, Math.min(0.5, r * 0.16));
   if (r > 2) line(g, [[x - r * 0.1, y - h * 0.62], [x + r * 0.1, y - h * 0.3], [x - r * 0.06, y - h * 0.08]], 0.3, darker(color, 0.6));
 }
+
+/** Gives what is on a canvas the clear colors of the maps: wood like the timber of the houses, cloth like the blue of the banners. */
+export function tune(c) {
+  const g = c.getContext('2d', { willReadFrequently: true }); const p = g.getImageData(0, 0, c.width, c.height); const d = p.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, n, b] = [d[i], d[i + 1], d[i + 2]]; const [v, low] = [Math.max(r, n, b), Math.min(r, n, b)]; if (!d[i + 3] || v === low) continue;
+    const s = 1 - low / v; const a = (r === v ? (n - b) / (v - low) : n === v ? 2 + (b - r) / (v - low) : 4 + (r - n) / (v - low)) * 60; // how strong the color is, and which
+    const wood = a > 12 && a < 50 ? Math.min(1, Math.max(0, (s - 0.16) / 0.12)) : 0; const cloth = a > 203 && a < 235 ? Math.min(1, Math.max(0, (s - 0.2) / 0.12)) : 0;
+    const more = Math.min(1 + wood * 0.42 + cloth * 0.75, Math.max(s, 0.72) / s); const up = Math.min(1 + (wood * 0.13 + cloth * 0.1) * Math.min(1, v / 110), 255 / v);
+    for (const [k, q] of [[0, r], [1, n], [2, b]]) d[i + k] = Math.max(0, v - (v - q) * more) * up;
+  }
+  g.putImageData(p, 0, 0);
+}

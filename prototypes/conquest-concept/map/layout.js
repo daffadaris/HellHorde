@@ -16,7 +16,7 @@ export const MAP1 = {
     all([[1210, -230], [1180, -50], [1122, 90], [1190, 250], [1156, 410], [1236, 560], [1204, 660], [1226, 800]]),
   ],
   bridges: all([[597, 392], [1174, 191], [1219, 568]]), // over the middle of the river, as it is seen under the arch
-  turns: { bridges: [-0.1, 0.24, 0.5], outposts: [-0.42, 0.36, 0.62, -0.68], mines: [-0.36, -0.3, 0.3, 0.2], gates: [0.34, -0.36, -0.16] }, // which way each of them looks; a bridge follows its road
+  turns: { bridges: [-0.1, 0.24, 0.5], outposts: [7, 1, 0, 2], mines: [0, 1, 4, 1], gates: [1, 7, 0] }, // which way each looks: a bridge follows its road, the others stand in one of the 8 ways of TURNS
   heights: lines([
     [[884, 312], [940, 278], [1020, 282], [1070, 336], [1040, 404], [960, 424], [896, 392]],
     [[-500, -230], [250, -230], [350, -60], [310, 40], [210, 76], [70, 50], [-60, 100], [-500, 80]],

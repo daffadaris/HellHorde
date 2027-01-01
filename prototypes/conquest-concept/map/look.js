@@ -1,7 +1,7 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // One look for everything on the map. The towers and creatures come from the game itself, where they are drawn with thin lines and fine detail;
 // here they get the line, the ground and the shadow of forms.js, without a change to the game's own files.
-import { INK, ellipse, lighter } from '../../../js/paint.js';
+import { INK, ellipse, lighter, tune } from '../../../js/paint.js';
 import { newTower } from '../../../js/forts.js';
 import { LINE } from '../../../js/solids.js';
 
@@ -28,19 +28,6 @@ function flat(c, color) {
   return out;
 }
 const around = (g, c, r) => { const n = Math.max(8, Math.ceil(r * 5)); for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832; g.drawImage(c, Math.cos(a) * r, Math.sin(a) * r); } };
-
-/** Gives a picture from the game the clear colors of the map: wood like the timber of the houses, cloth like the blue of the banners. In the game itself both are greyer. */
-function tune(c) {
-  const g = c.getContext('2d', { willReadFrequently: true }); const p = g.getImageData(0, 0, c.width, c.height); const d = p.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const [r, n, b] = [d[i], d[i + 1], d[i + 2]]; const [v, low] = [Math.max(r, n, b), Math.min(r, n, b)]; if (!d[i + 3] || v === low) continue;
-    const s = 1 - low / v; const a = (r === v ? (n - b) / (v - low) : n === v ? 2 + (b - r) / (v - low) : 4 + (r - n) / (v - low)) * 60; // how strong the color is, and which
-    const wood = a > 12 && a < 50 ? Math.min(1, Math.max(0, (s - 0.16) / 0.12)) : 0; const cloth = a > 203 && a < 235 ? Math.min(1, Math.max(0, (s - 0.2) / 0.12)) : 0;
-    const more = Math.min(1 + wood * 0.42 + cloth * 0.75, Math.max(s, 0.72) / s); const up = Math.min(1 + (wood * 0.13 + cloth * 0.1) * Math.min(1, v / 110), 255 / v);
-    for (const [k, q] of [[0, r], [1, n], [2, b]]) d[i + k] = Math.max(0, v - (v - q) * more) * up;
-  }
-  g.putImageData(p, 0, 0);
-}
 
 /** A round patch of bare earth. */
 export const ground = (g, rx, ry, [color, rim], width = 0.9) => { g.fillStyle = rim; g.fill(ellipse(0, 0, rx + width, ry + width)); g.fillStyle = color; g.fill(ellipse(0, 0, rx, ry)); g.fillStyle = lighter(color, 0.16); g.fill(ellipse(-rx * 0.05, -ry * 0.07, rx * 0.86, ry * 0.8)); };

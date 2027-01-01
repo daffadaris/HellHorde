@@ -2,10 +2,12 @@
 // The ground is made of outlined shapes: the edges of the land are traced from functions of a point, then drawn in flat colors.
 // What stands on it is drawn with the brushes of js/paint.js.
 import { MAP, TIDAL, FIELD, RIFT, BRIDGES, PORTALS, ROCKS, BONES, PITS, RAVINES, OUTPOSTS, ROADS, STREETS, HOUSES, CORE, CORES, CORNERS, LINES, SLOTS as ALL_SLOTS, RING, cliffs, curve, outside, overRift, highGround } from '../js/data.js';
-import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, hole, rock } from '../js/paint.js';
+import { AREA, hash, noise, fbm, rnd, darker, lighter, ellipse, shape, rect, ink, cel, line, glow, shadow, drum, block, rock } from '../js/paint.js';
 import { bush, cypress, deadTree, flame, olive, spire, tree, tuft } from '../js/scenery.js';
-import { house, slimTower } from '../js/village.js';
-import { cornerRoof, cornerWall } from '../js/walls.js';
+import { bridge as span, spanOf } from '../js/bridge.js';
+import { facingTo } from '../js/joinery.js';
+import { HOUSE_KINDS, farmRuin, house, shrine, slimTower, tent } from '../js/village.js';
+import { cornerFlag, cornerWall, townward } from '../js/walls.js';
 import { spot } from '../js/works.js';
 import { boat } from '../js/boats.js';
 import { bones, claw, fingers, mouth, vertebra } from '../js/giants.js';
@@ -507,22 +509,8 @@ const RELICT = {
     for (const u of [-1.4, 1.2]) line(g, [[x + u, y - 1.4], [x + u, y + 0.2]], 0.9);
     ink(g, ellipse(x, y - 2.5, 2.8, 2), '#fbf4e4', 0.5); ink(g, ellipse(x + s * 2.7, y - 3, 1.1, 1.2), '#4a3a34', 0.3);
   },
-  shrine(g, x, y) { // a saint by the roadside, with flowers
-    shadow(g, x + 1, y + 0.6, 6, 2.2);
-    block(g, x, y, 7.4, 3, 2, '#d8c4a4'); block(g, x, y - 3, 5.4, 8, 1.6, '#efe2c4');
-    ink(g, shape([x - 1.7, y - 4], [x - 1.7, y - 8], [x - 1.7, y - 10, x, y - 10], [x + 1.7, y - 10, x + 1.7, y - 8], [x + 1.7, y - 4]), '#3d6fa8', 0.35);
-    ink(g, ellipse(x, y - 7.8, 0.8), '#f3d9b8', 0.2); ink(g, shape([x - 1, y - 4], [x, y - 7.2], [x + 1, y - 4]), '#fbf4e4', 0.2);
-    cel(g, shape([x - 4, y - 10.6], [x, y - 14.6], [x + 4, y - 10.6]), '#c9573a', 0.7, 0.5);
-    for (const [u, v] of [[-4.4, 1], [-3, 1.8], [3.4, 1.6], [4.6, 0.8]]) ink(g, ellipse(x + u, y + v, 0.9), '#e8452e', 0.25);
-  },
-  burnt(g, x, y) { // what is left of a farm: two walls, a chimney, a beam
-    shadow(g, x + 1, y + 1, 15, 4.4);
-    cel(g, shape([x - 12, y], [x - 12, y - 9], [x - 9, y - 11], [x - 6.6, y - 7], [x - 3, y - 8], [x - 0.6, y - 4], [x + 3, y - 5], [x + 5, y - 2], [x + 6, y]), '#8d7f7a', 1.2, 0.55);
-    ink(g, rect(x - 9.4, y - 5.6, 2.6, 3), '#241a20', 0.4);
-    block(g, x + 9, y - 0.6, 5, 17, 2, '#7a6c68'); hole(g, x + 9, y - 3, 1.6, 2.2);
-    line(g, [[x - 5, y - 0.6], [x + 4, y - 9]], 2.4); line(g, [[x - 5, y - 0.6], [x + 4, y - 9]], 1.2, '#4a3632');
-    flame(g, x - 2, y + 0.6, 0.9); flame(g, x + 4.6, y + 1, 0.7);
-  },
+  shrine: (g, x, y) => shrine(g, x, y + 1, 1.05, Math.floor(hash(x * 3, y * 7) * 8)),
+  burnt: (g, x, y) => farmRuin(g, x, y + 1, 1.8, Math.floor(hash(x * 3, y * 7) * 8)),
   neck(g, x, y) { for (const [dx, dy, k] of [[-9, -2, 1.05], [2, -1, 1.15], [13, 1, 1.2]]) { const V = view(x + dx, y + dy, 1.2, 0, k * 0.62); const parts = vertebra(10.4); shade(g, parts.map((f) => [V, f])); for (const f of parts) solid(g, V, f, BONE, 0.8); } },
   hand: (g, x, y) => small(g, x, y, 0.62, () => claw(g, fingers(0, 0), BONE)),
   bone(g, x, y) { long(g, x, y, 52, 0.2, 3.8); },
@@ -569,12 +557,7 @@ const RELICT = {
     line(g, [[x - 1, y - 4.6], [x + 1, y - 4.6]], 0.4, '#6d675e'); line(g, [[x - 1, y - 3], [x + 1, y - 3]], 0.4, '#6d675e');
   },
   columns(g, x, y, k) { shadow(g, x + 2, y + 2, 21 * k, 6 * k); pillar(g, x, y, 19 * k, 48 * k); pillar(g, x - 11 * k, y + 5 * k, 9 * k, 20 * k); },
-  tent(g, x, y) {
-    shadow(g, x + 1, y + 1, 11, 3.4);
-    cel(g, shape([x - 10, y + 1], [x - 1, y - 12], [x + 9.4, y + 0.6], [x, y + 2.4]), hash(x, y) > 0.5 ? '#e3d2ac' : '#c98a5a', 1.4, 0.7);
-    ink(g, shape([x - 3.4, y + 1.8], [x - 1, y - 9.4], [x + 2.6, y + 1.9]), '#3a2620', 0.5); cel(g, shape([x + 0.4, y - 7], [x + 5.4, y + 1.2], [x + 2.6, y + 1.8]), '#f1e3c2', 0.5, 0.4);
-    line(g, [[x - 1, y - 11], [x - 0.4, y - 15]], 1); cel(g, shape([x - 6.6, y - 5.2], [x - 3.2, y - 6], [x - 3.8, y - 2.6], [x - 7, y - 1.8]), '#8a9ab0', 0.5, 0.4); // a patch
-  },
+  tent: (g, x, y) => tent(g, x, y, 1.05, Math.floor(hash(x * 3, y * 7) * 8), hash(x, y) > 0.5 ? '#e3d2ac' : '#c98a5a'),
   campfire(g, x, y) {
     for (let i = 0; i < 7; i++) ink(g, ellipse(x + Math.cos(i * 0.9) * 4.4, y + Math.sin(i * 0.9) * 2.4, 1.2, 0.9), '#9a929c', 0.35);
     glow(g, x, y - 2, 13, '255,150,50', 0.5); line(g, [[x - 2.6, y + 0.6], [x + 2.6, y - 0.8]], 1.4, '#6b4226'); flame(g, x, y + 0.4, 1);
@@ -632,7 +615,6 @@ function ribs(g, q, { x, y, long: l, wide }) {
 
 // ---------- what stands on the ground ----------
 
-const fire = (g, q, x, y, r) => { for (const [c, k] of [[g, 0.7], [q, 0.7]]) glow(c, x, y, r * 3.4, '255,130,40', k); };
 function flower(g, x, y) {
   tuft(g, x, y);
   for (const [dx, dy] of [[-1, -1.6], [0.8, -1.9]]) { ink(g, ellipse(x + dx, y + dy, 0.75), hash(x, y) > 0.5 ? '#fff6e0' : '#ff7a5a', 0.25); ink(g, ellipse(x + dx, y + dy, 0.25), '#ffc233', 0); }
@@ -643,69 +625,15 @@ function barrel(g, x, y) {
   line(g, [[x - 1.6, y - 1.2], [x, y - 0.5], [x + 1.6, y - 1.2]], 0.4, '#5a3620');
 }
 
-function bridge(g, q, b) {
-  if (b.dy) { bridgeAcross(g, q, b); return; }
-  const { x, y, long, wide } = b;
+// Each lies a little askew on its road, and its arch is open, so that the river of the map runs through.
+function bridge(g, q, { x, y, dx, dy, long, wide }) {
   q.save();
   q.globalCompositeOperation = 'destination-out';
-  q.fillRect(x - long, y - wide - 3, long * 2, wide * 2 + 11);
+  if (dy) q.fillRect(x - wide - 3, y - long, wide * 2 + 6, long * 2); else q.fillRect(x - long, y - wide - 4, long * 2, wide * 2 + 7);
   q.restore();
-  const stone = '#b8a99c';
-  // The side towards us, with two arches the lava shines through.
-  cel(g, rect(x - long, y + wide - 1, long * 2, 8, 0.6), darker(stone, 0.2), 1.6, 0.55);
-  for (const s of [-1, 1]) ink(g, shape([x + s * 9 - 5, y + wide + 7.2], [x + s * 9 - 5, y + wide + 2, x + s * 9, y + wide + 1.8], [x + s * 9 + 5, y + wide + 2, x + s * 9 + 5, y + wide + 7.2]), MAP.coast ? '#3f9fc0' : '#ee5a1f', 0.5);
-  ink(g, rect(x - long - 1, y - wide, long * 2 + 2, wide * 2, 0.4), '#a89a8e', 0.55);
-  g.save();
-  g.clip(rect(x - long - 1, y - wide, long * 2 + 2, wide * 2, 0.4));
-  for (let row = 0, sy = y - wide - 1; sy < y + wide; row++, sy += 4) {
-    for (let sx = x - long - 1 - hash(row, 2) * 4, col = 0; sx < x + long; col++) {
-      const w = 4.6 + hash(col, row + x) * 3;
-      ink(g, rect(sx + 0.3, sy + 0.3, w - 0.6, 3.4, 0.8), hash(col * 3, row + y) > 0.5 ? '#cdbfb0' : '#bfb0a2', 0.22, '#7a6a60');
-      sx += w;
-    }
-  }
-  g.restore();
-  for (const s of [-1, 1]) {
-    const py = y + s * wide + (s > 0 ? 1.6 : 0.4);
-    for (let i = 0; i < 9; i++) block(g, x - long + 2.4 + (i * (long * 2 - 4.8)) / 8, py, (long * 2 - 4.8) / 8 + 0.1, 2.2, 1.6, stone);
-    for (const e of [-1, 1]) {
-      const bx = x + e * (long + 0.4);
-      drum(g, bx, py + 0.8, 2.4, 5, stone, { stones: 0 });
-      fire(g, q, bx, py - 5.4, 2);
-      flame(g, bx, py - 3.8, 0.8);
-    }
-  }
-}
-
-// A bridge that leads up or down the map: we look along it, so its side shows only at the parapet nearest to us.
-function bridgeAcross(g, q, { x, y, long, wide }) {
-  q.save();
-  q.globalCompositeOperation = 'destination-out';
-  q.fillRect(x - wide - 3, y - long, wide * 2 + 6, long * 2);
-  q.restore();
-  const stone = '#b8a99c';
-  g.fillStyle = 'rgba(60,16,10,.45)';
-  g.fill(rect(x - wide - 1, y - long + 3, wide * 2 + 8, long * 2 - 6, 2)); // its shadow on the lava
-  ink(g, rect(x - wide, y - long - 1, wide * 2, long * 2 + 2, 0.4), '#a89a8e', 0.55);
-  g.save();
-  g.clip(rect(x - wide, y - long - 1, wide * 2, long * 2 + 2, 0.4));
-  for (let row = 0, sy = y - long - 1; sy < y + long; row++, sy += 4) {
-    for (let sx = x - wide - hash(row, 2) * 4, col = 0; sx < x + wide; col++) {
-      const w = 4.6 + hash(col, row + x) * 3;
-      ink(g, rect(sx + 0.3, sy + 0.3, w - 0.6, 3.4, 0.8), hash(col * 3, row + y) > 0.5 ? '#cdbfb0' : '#bfb0a2', 0.22, '#7a6a60');
-      sx += w;
-    }
-  }
-  g.restore();
-  for (const e of [-1, 1]) {
-    if (e > 0) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) block(g, x + s * (wide + 0.6), y - long + 5 + (i * (long * 2 - 7)) / 8, 3, 2.4, 3.4, stone);
-    for (const s of [-1, 1]) {
-      const [bx, by] = [x + s * (wide + 0.6), y + e * long + 1.6];
-      drum(g, bx, by, 2.4, 5, stone, { stones: 0 });
-      fire(g, q, bx, by - 6.2, 2);
-      flame(g, bx, by - 4.6, 0.8);
-    }
-  }
+  const wet = MAP.coast || HEALED;
+  const askew = (hash(x, y) > 0.5 ? 1 : -1) * (dy ? 0.045 : 0.14);
+  span(g, x, y, { ...spanOf(dx, dy, long, wide, askew), A: 13, rise: 3.4, deep: 9, grain: 0.6, foam: wet ? '#dff3ea' : '#ffc83e', shade: wet ? 'rgba(14,34,48,.4)' : 'rgba(70,16,10,.5)' });
 }
 
 // A gate of hell: a burning pool in a ring of black fangs.
@@ -777,19 +705,25 @@ function knoll(g, { x, y }, bad) {
 }
 
 const second = (x, y) => LINES.length > 1 && Math.hypot(x - CORES[1].x, y - CORES[1].y) < Math.hypot(x - CORES[0].x, y - CORES[0].y); // of the Twin Towns: slate roofs there, red tiles here
-const cornerTower = (g, x, y) => { cornerWall(g, x, y); cornerRoof(g, x, y, ...(second(x, y) ? ['#c9573a', '#3f8fe0'] : ['#4a78b8', '#e8452e'])); }; // the game draws the roof once more, in the color of the kingdom
+const cornerTower = (g, x, y) => { const look = townward(x, y); cornerWall(g, x, y, look); cornerFlag(g, x, y, look, second(x, y) ? '#e8452e' : '#4b8cf2'); }; // the game draws the flag once more, in the color of the kingdom
 
 const ROOFS = ['#c9573a', '#b0483a', '#4a78b8', '#c9573a', '#8a5a9c', '#a86a3a'];
 function home(g, x, y, w, d, a, i) {
-  const end = Math.abs(Math.sin(a)) > 0.7; // which side it turns to us
-  const wide = (end ? d : w) * 0.94;
-  const yaw = (end ? [-0.4, -0.3, 0.34] : [-0.34, -0.2, 0.26])[i % 3]; // not all in one row
+  const size = (Math.max(w, d) + Math.min(w, d)) / 2;
+  // It looks at its street. Some stand crosswise to it, so that a row of them is not all alike.
+  const near = [...STREETS.map(curve), ...ROADS.map(curve)].flat().reduce((best, p) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(best.x - x, best.y - y) ? p : best));
+  const turn = (facingTo(near.x - x, near.y - y) + [0, 0, 0, 1, 7, 0, 2, 6][Math.floor(hash(i, 21) * 8)]) % 8;
   const roof = MAP.id !== 5 ? ROOFS[Math.floor(hash(i, 5) * ROOFS.length)] : (second(x, y) ? ['#5b7fa8', '#6c8fb4', '#4d6e96'] : ['#cf6440', '#bd5636', '#dc7a4e'])[i % 3];
   // Old families there build upward. Only where the tower hides nothing you can tap.
   if (MAP.id === 5 && hash(i, 8) < 0.62 && [...SLOTS, ...CORES, ...(ANNEX ? [ANNEX] : [])].every((s) => Math.abs(s.x - x) > 14 || s.y > y + 2 || s.y < y - 42)) {
-    const [h, t] = [20 + hash(i, 3) * 13, Math.min(7.6, wide * 0.72)];
-    slimTower(g, x, y - 1, t, h, ['#e0c99c', '#d3b98a', '#e9d8b4'][i % 3], { roof: i % 3 === 1 ? roof : null, seed: i, yaw });
+    const [h, t] = [20 + hash(i, 3) * 13, Math.min(8, size * 0.72)];
+    slimTower(g, x, y - 1, t, h, ['#e0c99c', '#d3b98a', '#e9d8b4'][i % 3], { roof: i % 3 === 1 ? roof : null, seed: i, turn });
     return;
   }
-  house(g, x, y - 1.8, { w: end ? wide : wide * 0.9, d: Math.min(7.4, (end ? w : d) * 0.8), tall: 4.4, end, yaw, roof, wall: ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3], seed: i });
+  // As large as its neighbors and the free places beside it allow. Where they stand close, only kinds with nothing at their sides.
+  const gap = Math.min(...HOUSES.filter(([u, v]) => u !== x || v !== y).map(([u, v]) => Math.hypot(u - x, (v - y) * 1.25)), ...SLOTS.filter((s) => !s.annex).map((s) => 2 * (Math.hypot(s.x - x, (s.y - y) * 1.25) - 12)));
+  const fits = gap < 13 ? [0, 4] : gap < 14 ? [0, 4, 1, 3] : Array.from({ length: HOUSE_KINDS }, (_, n) => n);
+  const kind = fits[Math.floor(hash(i, 13) * fits.length)];
+  const k = Math.max(0.94, Math.min(1.46, size / 6.5, gap / [11, 12.3, 11.8, 12.3, 11][kind]));
+  house(g, x, y - 1.2, kind, turn, { k: k * (kind === 4 ? 0.95 : 1), roof, wall: ['#efdfbb', '#e6cfa2', '#f3e8d0'][i % 3], beam: ['#b57d48', '#a06a3c'][i % 2], seed: i });
 }

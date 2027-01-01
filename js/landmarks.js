@@ -65,7 +65,7 @@ function hillTown(g, burnt, roof, salt, towers, houses) {
     S.put(loft([edge(1, 0), edge(1.03, 5), edge(0.95, 13)]), cliff, 1);
     S.face(edge(0.9, 13.1), burnt ? '#5c5566' : '#b9cc74', 0.7, burnt ? '#2f262e' : '#5b6a35');
   }, { ground: null, yaw: 0, y: 10.5 });
-  for (const [i, [x, y, h, w, spired]] of towers.entries()) slimTower(g, x, y, w, h, stone, { burnt, roof: spired ? roof : null, k: 1.5, seed: i + salt });
+  for (const [i, [x, y, h, w, spired]] of towers.entries()) slimTower(g, x, y, w, h, stone, { burnt, roof: spired ? roof : null, k: 1.5, seed: i + salt, turn: (i * 3 + salt) % 8 });
   for (const [x, y, k] of houses) cottage(g, x, y, roof, burnt, k);
   if (burnt) { flame(g, -30, 2, 1.7); flame(g, 32, 4, 1.5); } else { const [x, y, h, w] = towers.find((t) => t[4]); flag(g, x, y - h - w * 0.9, 9, salt ? '#3f86e0' : '#e8452e', 7); for (const [x, y] of [[-44, 5], [46, 4]]) cypress(g, x, y, 20); }
 }

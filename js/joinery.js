@@ -13,6 +13,11 @@ export const STEEL = '#b9c2d0';
 export const GOLD = '#f2b838';
 export const PLASTER = '#f3e2bb';
 
+/** The 8 ways a building can look: an eighth of a full turn apart, and none of them straight, so that two of its walls always show. 0 and 1 show its front, 4 and 5 its back. */
+export const TURNS = Array.from({ length: 8 }, (_, i) => (i - 0.5) * (Math.PI / 4));
+/** Which of them looks along `dx`, `dy` on the map. */
+export const facingTo = (dx, dy) => { const a = Math.atan2(dx, dy / 0.46); return ((Math.round(a / (Math.PI / 4) + 0.5) % 8) + 8) % 8; };
+
 const nothing = new Proxy(() => nothing, { get: () => nothing, set: () => true, apply: () => nothing }); // a canvas that paints nothing
 const turned = (n, r, h, rz = r, a0 = 0) => Array.from({ length: n }, (_, j) => { const a = a0 + (j / n) * Math.PI * 2; return [Math.cos(a) * r, h, Math.sin(a) * rz]; });
 export const ring = turned;
@@ -38,6 +43,34 @@ function site(g, { yaw = -0.42, x = 0, y = 0, k = 1, width = 0.5 }, casts) {
     front: (u, h, z) => (s, t, out = 0) => [u + s, h + t, z + out],
     right: (u, h, z) => (s, t, out = 0) => [u + out, h + t, z - s],
     left: (u, h, z) => (s, t, out = 0) => [u - out, h + t, z + s],
+    /** One of the four walls of a block `w` by `d` with its foot at u, h, z: 0 the front, then on to the right, 2 the back, 3 the left. A walk over it like those above, with `s` to the right for who stands before it. What `paint` puts on it shows only where we see that wall. */
+    wall(i, u, h, z, w, d, paint) {
+      const n = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][i];
+      if (!seen(V, n)) return null;
+      const far = (i % 2 ? w : d) / 2;
+      const P = (s, t, out = 0) => [u + n[0] * (far + out) + n[2] * s, h + t, z + n[2] * (far + out) - n[0] * s];
+      paint(P, i % 2 ? d : w, lit(V, n) < 0.46); // the last one: whether it lies in the shade
+      return P;
+    },
+    sees: (n) => seen(V, n),
+    /** A place on a round wall that belongs to the building, `a` from its front to the right of who stands inside. It shows only where we see it. */
+    curve(u, h, z, r, a, paint) { if (V.near([Math.sin(a), 0, Math.cos(a)]) > 0.3) paint((s, t, out = 0) => { const b = a + s / r; return [u + Math.sin(b) * (r + out), h + t, z + Math.cos(b) * (r + out)]; }); },
+    /** Paints parts from the back to the front, whichever way the building is turned: a list of [u, z, paint] with the middle of each. */
+    sorted(parts) { for (const [, , paint] of [...parts].sort((a, b) => V.near([a[0], 0, a[1]]) - V.near([b[0], 0, b[1]]))) paint(); },
+    /** Courses of blocks on a wall `w` wide, from `t0` to `t1` up. `s` runs from 0 to `w` in `P`. */
+    blocks(P, w, t0, t1, high, wide, seed = 1) {
+      const rows = Math.max(1, Math.round((t1 - t0) / high)); const step = (t1 - t0) / rows; const n = Math.max(1, Math.round(w / wide));
+      for (let i = 0; i < rows; i++) for (let j = -1; j < n; j++) {
+        const edge = (q) => Math.max(0, Math.min(w, ((q + (i % 2) * 0.5 + (hash(q + 3, i * 5 + seed) - 0.5) * 0.3) / n) * w));
+        const [a, b] = [j < 0 ? 0 : edge(j), j === n - 1 && i % 2 === 0 ? w : edge(j + 1)];
+        if (b - a < w / n / 5) continue;
+        const t = t0 + i * step; const m = [0, 0.5, 1].map((q) => a + (b - a) * q);
+        const pts = poly([...m.map((x) => P(x, t)), ...m.reverse().map((x) => P(x, t + step))].map(at));
+        const h = hash(j + 11, i * 3 + seed);
+        if (h > 0.66 || h < 0.3) { g.fillStyle = h > 0.66 ? 'rgba(255,246,222,.3)' : 'rgba(92,60,24,.17)'; g.fill(pts); }
+        g.strokeStyle = 'rgba(74,48,30,.5)'; g.lineWidth = 0.17 * k; g.stroke(pts);
+      }
+    },
     /** The same around a round wall of radius `r(t)`, `a` is the middle of it, 0 towards us as we look at it. */
     around: (u, h, z, r, a) => (s, t, out = 0) => { const q = typeof r === 'function' ? r(t) : r; const b = Math.PI / 2 + yaw - a - s / q; return [u + Math.cos(b) * (q + out), h + t, z + Math.sin(b) * (q + out)]; },
     /** A flat thing that looks straight at us, whichever way the building is turned. */

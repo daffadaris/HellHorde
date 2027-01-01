@@ -277,7 +277,7 @@ export const SMALLER = 0.62; // houses and the like, beside the smaller landmark
 const put = (...things) => (g, x, y) => { for (const [u, v, k, draw, ...rest] of things) { g.save(); g.translate(x + u, y + v); g.scale(k, k); g.translate(-x - u, -y - v); draw(g, x + u, y + v, ...rest); g.restore(); } };
 const home = (roof) => (g, x, y) => cottage(g, x, y, roof, false, 0.85);
 const stone = (r, color, h) => (g, x, y) => rock(g, x, y, r, color, h);
-const roofs = (...colors) => put(...[[0, -6], [-7, -3.4], [7, -3.4], [-2.6, -0.8], [4, 0.6], [-8.4, 3], [8.4, 4.4], [-3.6, 4.8], [2.4, 6.2], [-1, 10]].map(([u, v], i) => [u, v, 0.4, home(colors[i % colors.length])])); // a small town: many roofs close together
+const roofs = (...colors) => put(...[[0, -7], [-7.4, -4], [7.4, -4.6], [0.6, -0.4], [-8.6, 3], [8.8, 3.4], [-1.4, 6.6], [6.6, 9.4]].map(([u, v], i) => [u, v, 0.4, home(colors[i % colors.length])])); // a small town: many roofs close together
 const milled = put([0, 5, SMALLER, mill], [-7.6, 6.4, 0.4, home(0)], [7.4, 7.4, 0.4, home(0)]);
 const flock = put(...[[-6, -4], [1, -6], [6, -1], [-2, 0], [-8, 3], [3, 5], [-3, 7]].map(([u, v]) => [u, v, 0.7, sheep]));
 const shore = put([-7, 1, 0.4, home(1)], [0, -2.4, 0.4, home(1)], [7, 0.6, 0.4, home(0)], [-3, 6, 0.6, nets], [6.4, 7.4, 0.5, nets]);
