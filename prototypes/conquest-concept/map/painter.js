@@ -141,8 +141,7 @@ function town(g) {
   things.push([my + 8, () => { heart(g, mx, my + 2); }]);
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
 }
-/** The wall of the town with its broad open towers, with a gate to the bridge that stands open. */
-export function wall(g) {
+function wallParts() {
   const { wall: C, gate, middle: [, my] } = M.town; const big = (i) => i === gate || i === (gate + 1) % C.length; const thick = (i) => TOWER[big(i) ? 1 : 0] - 0.4;
   const parts = C.flatMap((a, i) => { const k = (i + 1) % C.length; return i === gate ? [] : [wallPiece(a, C[k], 1, thick(i), thick(k))]; });
   C.forEach(([x, y], i) => {
@@ -152,7 +151,17 @@ export function wall(g) {
     parts.push(wallTower(x, y, big(i), north, Math.max(-1.1, Math.min(1.1, facing))));
     if (big(i)) parts.push(gateLeaf(x + 8, y + (north ? 7 : -7), north ? -0.12 : 0.12)); // hung on the side of the tower where the road goes through
   });
-  raiseWall(g, parts);
+  return parts;
+}
+/** The wall of the town with its broad open towers, with a gate to the bridge that stands open. */
+export const wall = (g) => raiseWall(g, wallParts());
+/** The tower of the gate on our side of the road, and all that stands before it, as it is on the land: it hides who walks behind it. */
+export const GATE_TOWER = M.town.wall[M.town.gate];
+export function gateTower(g) {
+  const [x, y] = GATE_TOWER;
+  g.save(); g.clip(rect(x - 21, y - 96, 52, 94));
+  wallParts().filter((p) => p.y > y - 12).sort((a, b) => a.y - b.y).forEach((p) => p.paint(g));
+  g.restore();
 }
 
 // ---------- the land ----------

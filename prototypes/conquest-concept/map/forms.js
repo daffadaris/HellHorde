@@ -388,8 +388,10 @@ export function plot(g, x, y, burnt) {
   list.filter((a) => Math.sin(a) >= 0).forEach((a, i) => stone(a, i + 7));
   g.restore();
 }
-/** The bridge of the game, as wide as the streams here. `foul` is water that hell has spoilt. */
-export const bridge = (g, x, y, yaw = 0, foul = false) => span(g, x, y, { yaw, L: 31, Z: 20, A: 15.5, foam: foul ? '#a3a552' : '#dff3ea' });
+/** The size of a bridge here: half its length and width on the ground, and how far its middle stands higher. */
+export const SPAN = { L: 31, Z: 20, rise: 8 };
+/** The bridge of the game, as wide as the streams here. `foul` is water that hell has spoilt; `rail` paints only its railing on our side. */
+export const bridge = (g, x, y, yaw = 0, foul = false, rail = false) => span(g, x, y, { ...SPAN, yaw, A: 15.5, foam: foul ? '#a3a552' : '#dff3ea', rail });
 
 /** What stands where a street of the town ends: a well, a market stall, or a cart of hay. */
 export function townSight(g, x, y, kind) {

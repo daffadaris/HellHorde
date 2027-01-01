@@ -10,7 +10,7 @@
 - Live at https://hellhorde.vercel.app/prototypes/conquest-concept/ , from `main` at `263a586`. Nothing in the game links to it yet.
 - It is one map. It starts and ends, can be won and lost, and all 244 tests passed on 2027-01-01.
 - **The user has not yet said whether it is fun.** That is the question of this prototype.
-- Last done: nothing runs off the edge on phones from 320 wide, also with thousands in stock, and the tower cards keep their description (`evidence/narrow-upright.webp`, `evidence/narrow-sideways.webp`). Before that: the screens fit a phone on its side with the bars of the browser open, and the bars, menus and messages are those of the game.
+- Last done (asked for by the user after their first look): zoom as in the game, and soldiers no longer stand on the tower of the town gate or on each other. They walk behind the tower, over the arch of a bridge and between its railings, leave in a column, and wait in blocks on the street inside the gate (`evidence/soldiers-at-the-gate.webp`, `evidence/zoomed-in.webp`). Before that: nothing runs off the edge on phones from 320 wide, also with thousands in stock, and the tower cards keep their description (`evidence/narrow-upright.webp`, `evidence/narrow-sideways.webp`). Before that: the screens fit a phone on its side with the bars of the browser open, and the bars, menus and messages are those of the game.
 
 ## Decided by the user, don't ask again
 
@@ -36,6 +36,7 @@
 
 - On a screen under 290 high and about 570 wide (the smallest iPhone on its side with the browser bars open), the cards of Cannon, Frost and Soul beam show no description, as there is no room for it.
 - On that same phone the build menu scrolls a little below 245 high.
+- From the seventh squad that waits in the same place, soldiers stand close behind those of the first. A squad leaves by itself after 26 seconds, so this is rare.
 - Checked in simulated phones only, not on a real iPhone.
 
 ## Watch out
@@ -45,5 +46,7 @@
 - `main` goes live by itself in about 20 seconds.
 - After a change in `map/painter.js`, `forms.js`, `look.js` or `layout.js`, run `node bake.mjs` and `node check.mjs` in `map/`.
 - `?test` in the address gives the page `window.battle`: the running game, `step(n)` to run ahead, and `screen(x, y)` for taps. With `STYLES` from `bot.mjs` a browser test can play a whole battle in seconds.
+- The land is one painted picture. Something on it that soldiers can walk behind has to be drawn again over them: `gateTower` in `map/painter.js` and the `rail` of a bridge do that, from `standing()` in `main.js`.
+- `css`, `k`, `ox` and `oy` in `main.js` follow the zoom. `whole` has them for the whole map.
 - Check 844 × 280 as well as the usual sizes: it is about what the user's phone leaves with the browser bars open.
 - The HUD is a copy of the styles in the game's `index.html`. If the game's HUD changes, change it here too.

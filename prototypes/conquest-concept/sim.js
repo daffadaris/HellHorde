@@ -43,7 +43,26 @@ export const SITES = [
   ...M.areas.map((a, i) => ({ kind: 'outpost', area: i, name: a.name, x: a.outpost[0], y: a.outpost[1], foot: closest({ x: a.outpost[0], y: a.outpost[1] + 24 }) })),
   ...M.gates.map(([x, y], g) => ({ kind: 'gate', area: M.areas.findIndex((a) => a.gate === g), name: 'The hell gate', x, y, foot: closest({ x, y: y + 8 }) })),
 ];
-const MUSTER = closest({ x: M.bridges[0][0] - 40, y: M.bridges[0][1] }); // before the gate of the town
+const MUSTER = closest({ x: M.town.middle[0] + 64, y: M.town.middle[1] }); // on the street inside the gate, where no tower hides them
+export const MUSTERS = NODES[MUSTER];
+const START = closest({ x: M.town.middle[0] + 32, y: M.town.middle[1] }); // beside the heart, not on it
+/** Where the squads that wait stand, each in a block of its own, beside the middle of their place. */
+const BLOCKS = { town: [[22, 0], [-16, 0], [22, -13], [-16, -13], [22, 13], [-16, 13]], post: [[0, -4], [37, -4], [-37, -4], [0, 12], [-37, 12], [37, 12]] };
+const blockOf = (q, rank) => { const all = q.post === null ? BLOCKS.town : BLOCKS.post; const again = Math.floor(q.block / all.length); const [x, y] = all[q.block % all.length]; return [x + ((rank % 4) - 1.5) * 9 + again * 4.5, y + (Math.floor(rank / 4) - 0.5) * 6.5 + again * 3.2]; };
+/** Gives every squad that waits a free block. `post` is where they wait, null in the town. */
+function settle(game, post) {
+  const taken = new Set();
+  const stays = (q) => (q.goal === null ? post : typeof q.goal === 'number' && game.sites[q.goal].ours ? q.goal : undefined);
+  for (const q of game.squads) { const at = stays(q); if (at === undefined || at !== q.post) q.block = undefined; q.post = at; if (q.block !== undefined) { if (taken.has(`${at} ${q.block}`)) q.block = undefined; else taken.add(`${at} ${q.block}`); } }
+  for (const q of game.squads) if (q.post !== undefined && q.block === undefined) { let n = 0; while (taken.has(`${q.post} ${n}`)) n++; q.block = n; taken.add(`${q.post} ${n}`); }
+}
+/** Sets a squad on its way behind the others that leave now, so that they march in a column and not in a heap. */
+function leave(game, q) {
+  const men = game.troops.filter((t) => t.q === q); const rows = Math.ceil(men.length / 3);
+  game.column = Math.max(game.column, game.time);
+  for (const [i, t] of men.entries()) t.wait = game.column - game.time + Math.floor(i / 3) * 0.42;
+  game.column += rows * 0.42 + 0.2;
+}
 export const SPOTS = [
   ...M.town.spots.map(([x, y]) => ({ x, y, place: 'tower', area: -1 })),
   ...M.spots.map(([x, y]) => ({ x, y, place: 'tower', area: areaAt(x, y) })),
@@ -72,7 +91,7 @@ const TO_HOME = [0, 1, 2, 3].map((v) => flow([HOME.i], (n) => 1 + 0.9 * Math.abs
 export function create(seed = 1, powers = ['smite', 'meteor']) {
   const game = {
     seed: (seed * 48271 + 11) % 2147483647, time: 0, ...C.start, heart: C.heart, mana: C.mana.start, powers, phase: 'play', events: [], built: SPOTS.map(() => null),
-    troops: [], devils: [], waiting: [], squads: [], strikes: [], fires: [], graves: [], n: 0, militia: 1, looked: 0, debt: 0, turn: 0,
+    troops: [], devils: [], waiting: [], squads: [], strikes: [], fires: [], graves: [], n: 0, militia: 1, looked: 0, column: 0, debt: 0, turn: 0,
     sites: SITES.map((s, i) => { const hp = s.kind === 'gate' ? C.gate.hp[i - AREAS.length] : C.lair[i]; return { hp, max: hp, ours: false, warned: 0, taken: 0 }; }),
     taken: [], kills: 0, lost: 0, best: 0,
   };
@@ -127,7 +146,7 @@ export function send(game, s) {
   const men = (q) => game.troops.find((t) => t.squad === q.id);
   const free = ready(game).filter((q) => men(q)).sort((a, b) => TO[s][men(a).to] - TO[s][men(b).to]);
   if (!free.length) return null;
-  free[0].goal = s;
+  free[0].goal = s; leave(game, free[0]);
   return free[0];
 }
 /** Uses a power at a place. The dragon burns the road that runs through it. */
@@ -206,7 +225,7 @@ function form(game, goal = null) { const q = { id: game.n++, goal, men: 0, since
 function recruit(game, q, at, { life, dmg }, level, more = {}) {
   if (game.troops.length >= C.troops) return;
   const node = at.at ?? closest(at);
-  game.troops.push(unit(game, at.x, at.y, node, MEN.footman, { type: 'footman', level, hp: life, max: life, dmg, squad: q.id, q, place: [((q.id * 17) % 57) - 28 + ((q.men % 3) - 1) * 8, ((q.id * 7) % 15) - 5 + Math.floor(q.men / 3) * 5], ...more }));
+  game.troops.push(unit(game, at.x, at.y, node, MEN.footman, { type: 'footman', level, hp: life, max: life, dmg, squad: q.id, q, rank: q.men, place: [((q.id * 17) % 57) - 28 + ((q.men % 3) - 1) * 8, ((q.id * 7) % 15) - 5 + Math.floor(q.men / 3) * 5], ...more }));
   q.men++;
 }
 function muster(game, node, { men, life, dmg }, level) {
@@ -305,7 +324,7 @@ export function step(game, dt = STEP) {
   });
 
   // ---------- squads ----------
-  if ((game.militia -= dt) <= 0) game.militia = muster(game, HOME.i, C.militia, 1) ? C.militia.every : 1;
+  if ((game.militia -= dt) <= 0) game.militia = muster(game, START, C.militia, 1) ? C.militia.every : 1;
   const [devils, troops] = [sort(game.devils), sort(game.troops)];
   if ((game.looked -= dt) <= 0) { // now and then: who can be seen in the smoke, and which squad is tired of waiting
     game.looked = 0.2;
@@ -322,11 +341,12 @@ export function step(game, dt = STEP) {
       } else if (q.goal === null && game.time - q.since > C.patience) {
         const from = game.troops.find((t) => t.q === q).to;
         const goals = SITES.flatMap((_, s) => (open(game, s) && !game.sites[s].ours ? [s] : [])).sort((p, r) => TO[p][from] - TO[r][from]);
-        if (goals.length) q.goal = goals[0]; else q.since = game.time;
+        if (goals.length) { q.goal = goals[0]; leave(game, q); } else q.since = game.time;
       }
     }
   }
   const post = rally(game);
+  if (game.looked === 0.2) settle(game, post);
   for (const t of game.troops) {
     t.px = t.x; t.py = t.y; t.cool = Math.max(0, t.cool - dt); t.busy = false; t.hurt -= dt;
     if (t.leaves < game.time) { t.hp = 0; t.gone = true; continue; }
@@ -336,7 +356,7 @@ export function step(game, dt = STEP) {
     const near = far(foot, t) < 40;
     const foe = nearest(devils, t.x, t.y, C.reach + (near ? 26 : 11), (o) => !o.def.flies);
     room(t, troops, dt);
-    if ((t.wait -= dt) > 0) continue;
+    if ((t.wait -= dt) > 0 && !foe) continue;
     if (foe) {
       t.busy = true; t.aim = Math.atan2(foe.y - t.y, foe.x - t.x);
       if (Math.hypot(foe.x - t.x, foe.y - t.y) - foe.def.size * 0.6 > C.reach) { t.busy = false; go(t, foe.x, foe.y, C.march * 1.15, dt); t.at = t.to; }
@@ -348,7 +368,8 @@ export function step(game, dt = STEP) {
       if (!t.cool) { t.cool = 1; batter(game, goal, t.dmg * (top.kind === 'gate' ? C.gate.men : 1)); }
       continue;
     }
-    if (near || t.home) go(t, foot.x + t.place[0], foot.y + t.place[1], C.march, dt);
+    const [u, v] = t.q.block !== undefined && !t.home ? blockOf(t.q, t.rank) : t.place;
+    if (near || t.home || far({ x: foot.x + u, y: foot.y + v }, t) < 16) go(t, foot.x + u, foot.y + v, C.march, dt);
     else walk(t, s === null ? TO_MUSTER : TO[s], (t.def === MEN.footman ? 1 : 1.6) * C.march, dt);
   }
 
@@ -468,7 +489,7 @@ function take(game, a) {
   const own = SITES.findIndex((q, i) => q.kind === 'gate' && q.area === a && game.sites[i].hp > 0);
   const s = own >= 0 ? own : SITES.findIndex((q, i) => q.kind === 'gate' && game.sites[i].hp > 0);
   if (s >= 0 && !again) surge(game, C.surge.size + anger(game) * C.surge.anger, s);
-  for (const q of game.squads) if (q.goal === null) q.since = game.time;
+  for (const q of game.squads) if (q.goal === null) { q.since = game.time; if (q.block !== undefined) leave(game, q); }
 }
 function lose(game, a) {
   Object.assign(game.sites[a], { ours: false, hp: C.lair[a], max: C.lair[a], taken: game.time });

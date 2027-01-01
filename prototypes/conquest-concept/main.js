@@ -11,13 +11,14 @@ import { BOOM_FRAMES, LOW, bolt, boom, flame, iceField, icePicture, meteor, pict
 import { flier } from '../../js/relics.js';
 import { head, powerIcon, sign } from '../../js/icons.js';
 import { noTapZoom } from '../../js/taps.js';
+import { placeAt, steer } from '../../js/camera.js';
 import { isMuted, sound, toggleMute } from '../../js/sound.js';
 import { C } from './config.js';
 import { MAP1 as M } from './map/layout.js';
-import { RIVERS } from './map/painter.js';
+import { GATE_TOWER, RIVERS, gateTower } from './map/painter.js';
 import { billow, hellfire, homeside, nearest, puffs, smoke, target } from './map/scene.js';
 import * as F from './map/forms.js';
-import { AREAS, NODES, POWER_LIST, SITES, SPOTS, STEP, TO, TOWERS, build, canPay, cast, create, holds, income, open, priceOf, rally, ready, sell, send, shut, step, upgrade } from './sim.js';
+import { AREAS, MUSTERS, NODES, POWER_LIST, SITES, SPOTS, STEP, TO, TOWERS, build, canPay, cast, create, holds, income, open, priceOf, rally, ready, sell, send, shut, step, upgrade } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -35,7 +36,24 @@ const isGate = (s) => s >= AREAS.length;
 
 // ---------- the screen ----------
 const P = M.painted;
-let [css, k, ox, oy] = [1, 1, 0, 0];
+let [css, k, ox, oy] = [1, 1, 0, 0]; // as the player sees it now: screen and canvas pixels per map unit, and the map at the top left corner
+let whole = { css: 1, k: 1, ox: 0, oy: 0, w: 1, h: 1 }; // the same while the whole map shows; w, h: half the screen, in map units
+let eye = { z: 1, x: 0, y: 0 }; // where the player looks, see js/camera.js
+let grain = 1; // pixels per map unit in the sprites
+let [moved, settled, zoomed] = [false, 0, false];
+const inside = (at, size, from, to) => (size > to - from ? (from + to - size) / 2 : Math.max(from, Math.min(to - size, at)));
+const lens = () => ({ w: whole.w, h: whole.h, ox: -whole.ox, oy: -whole.oy });
+function look({ z, x, y }) { // never past the painted land, nor past what the whole map shows
+  const [w, h] = [whole.w / z, whole.h / z];
+  ox = inside(x - w, w * 2, Math.max(P.x0, whole.ox), Math.min(P.x1, whole.ox + whole.w * 2));
+  oy = inside(y - h, h * 2, Math.max(P.y0, whole.oy), Math.min(P.y1, whole.oy + whole.h * 2));
+  eye = { z, x: ox + w, y: oy + h }; css = whole.css * z; k = whole.k * z; moved = true;
+}
+const fineness = () => Math.max(whole.k, Math.min(k, 4));
+function paintSprites() { grain = fineness(); sprites.clear(); horde = firm(paintCreatures(grain), grain, FOOTMEN); }
+/** Moves the eye. Once it rests, what has become too coarse is painted finer. */
+function turnTo(to) { look(to); clearTimeout(settled); settled = setTimeout(() => { if (fineness() > grain * 1.15) paintSprites(); }, 250); }
+function wholeMap() { look({ z: 1, x: whole.ox + whole.w, y: whole.oy + whole.h }); }
 let horde;
 const sprites = new Map();
 const canvas = (w = 1, h = 1) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -44,21 +62,22 @@ function resize() {
   const { x0, x1, y0, y1 } = M.view;
   const top = $('hud').getBoundingClientRect().bottom + 2;
   const [w, h] = [innerWidth, innerHeight];
-  css = Math.min(w / (x1 - x0), (h - top) / (y1 - y0));
-  const hold = (at, size, from, to) => (size > to - from ? (from + to - size) / 2 : Math.max(from, Math.min(to - size, at)));
-  ox = hold((x0 + x1 - w / css) / 2, w / css, P.x0, P.x1);
-  oy = hold(y0 - top / css - ((h - top) / css - (y1 - y0)) / 2, h / css, P.y0, P.y1);
-  k = Math.min(css * Math.min(devicePixelRatio || 1, 2), 4);
+  const css = Math.min(w / (x1 - x0), (h - top) / (y1 - y0));
+  const ox = inside((x0 + x1 - w / css) / 2, w / css, P.x0, P.x1);
+  const oy = inside(y0 - top / css - ((h - top) / css - (y1 - y0)) / 2, h / css, P.y0, P.y1);
+  const k = Math.min(css * Math.min(devicePixelRatio || 1, 2), 4);
   for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
+  whole = { css, k, ox, oy, w: w / css / 2, h: h / css / 2 };
+  if (eye.z === 1) wholeMap(); else look(eye);
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
-  sprites.clear(); horde = firm(paintCreatures(k), k, FOOTMEN); paintLand(); paintSmoke(0, true);
+  paintSprites(); paintLand(); paintSmoke(0, true);
 }
 /** A picture painted once at the sharpness of the screen, `r` around its middle. */
 function sprite(key, r, paint) {
   let c = sprites.get(key);
   if (!c) {
-    c = Object.assign(canvas(Math.ceil(r * 2 * k), Math.ceil(r * 2 * k)), { r });
-    const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); paint(g); sprites.set(key, c);
+    c = Object.assign(canvas(Math.ceil(r * 2 * grain), Math.ceil(r * 2 * grain)), { r });
+    const g = c.getContext('2d'); g.setTransform(grain, 0, 0, grain, c.width / 2, c.height / 2); paint(g); sprites.set(key, c);
   }
   return c;
 }
@@ -192,15 +211,32 @@ let meteors = [];
 
 // ---------- drawing ----------
 const bar = (x, y, w, part, color = '#4fd12c') => { ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - 0.9, y - 0.9, w + 1.8, 4.6); ctx.fillStyle = '#5a1a18'; ctx.fillRect(x - w / 2, y, w, 2.8); ctx.fillStyle = color; ctx.fillRect(x - w / 2, y, w * Math.max(0, part), 2.8); };
+const RAIL = 0.46 * F.SPAN.Z; // how far before the middle of a bridge its railing stands
+/** Where something at x, y stands in the picture: who crosses a bridge goes over its arch, between the railings. The third is how far to the front it is drawn. */
+function footing(x, y) {
+  for (const [i, [bx, by]] of M.bridges.entries()) {
+    const [dx, dz] = [x - bx, (y - by) / 0.46]; if (Math.abs(dx) > 50 || Math.abs(dz) > 70) continue;
+    const [c, s] = [Math.cos(M.turns.bridges[i]), Math.sin(M.turns.bridges[i])];
+    const [u, v] = [dx * c - dz * s, dx * s + dz * c]; const { L, Z, rise } = F.SPAN;
+    const on = Math.max(0, Math.min(1, (L + 9 - Math.abs(u)) / 9)); if (!on || Math.abs(v) > 42) continue;
+    const w = v + (Math.max(5 - Z, Math.min(Z - 7, v * 0.75)) - v) * on;
+    const high = rise * Math.max(0, 1 - (u / L) ** 2);
+    const at = by + (w * c - u * s) * 0.46 - high * 0.89;
+    return [bx + u * c + w * s, at, Math.abs(u) < L + 4 ? by + RAIL - 1 : at];
+  }
+  return [x, y, y];
+}
 function drawUnit(o, part) {
-  const [x, y] = [o.px + (o.x - o.px) * part, o.py + (o.y - o.py) * part + o.def.size * 0.4];
+  const [fx, fy] = [o.px + (o.x - o.px) * part, o.py + (o.y - o.py) * part];
+  const [x, low] = o.def.flies ? [fx, fy] : footing(fx, fy);
+  const y = low + o.def.size * 0.4;
   const { sheet, cell, foot } = horde[o.type === 'footman' ? FOOTMEN[Math.min(o.level, 3)] : o.type];
   if (Math.abs(Math.cos(o.aim)) > 0.2) o.left = Math.cos(o.aim) < 0;
   const still = o.held > 0 || (o.x === o.px && o.y === o.py);
   const pace = o.q ? C.march * 1.5 : o.def.speed * C.pace;
   const frame = o.busy ? (o.cool > 0.72 ? FRAMES.blow : o.cool < 0.35 ? FRAMES.windup : FRAMES.walk) : o.hurt > 0 && o.def.size < 4 ? FRAMES.hurt : FRAMES.walk + (still ? 0 : Math.floor((clock * pace * 0.5) / o.def.size + o.id) % 4);
-  const w = cell / k;
-  ctx.drawImage(sheet, frame * cell, o.left ? cell : 0, cell, cell, x - w / 2, y - foot / k, w, w);
+  const w = cell / grain;
+  ctx.drawImage(sheet, frame * cell, o.left ? cell : 0, cell, cell, x - w / 2, y - foot / grain, w, w);
   if (o.slowLeft > 0 || o.held > 0) { ctx.fillStyle = 'rgba(160,225,255,.45)'; ctx.fill(ellipse(x, y - 1, o.def.size * 1.2, o.def.size * 0.6)); }
   if (o.def.size > 4 && o.hp < o.max) bar(x, y - o.def.size * 4.6, o.def.size * 2.4, o.hp / o.max, '#ff5a3a');
 }
@@ -220,6 +256,8 @@ function standing() {
     if (s.kind === 'gate') { if (o.hp > 0) list.push({ y: s.y, draw: () => put(sprite(`portal${i}`, 62, (g) => F.portal(g, 0, 0, TURNS[M.turns.gates[i - AREAS.length]])), s.x, s.y) }); return; }
     list.push({ y: s.y + 8, draw: () => put(sprite(`outpost${i}${o.ours}`, 84, (g) => F.outpost(g, 0, 0, !o.ours, TURNS[M.turns.outposts[i]])), s.x, s.y, o.ours ? pop(o.taken) : 1) });
   });
+  M.bridges.forEach(([x, y], i) => list.push({ y: y + RAIL, draw: () => put(sprite(`rail${i}`, 62, (g) => F.bridge(g, 0, 0, M.turns.bridges[i], false, true)), x, y) }));
+  { const [x, y] = GATE_TOWER; list.push({ y, draw: () => put(sprite('gatetower', 62, (g) => { g.translate(-x, 46 - y); gateTower(g); }), x, y - 46) }); }
   return list;
 }
 const plus = (g) => { ink(g, ellipse(0, 0, 7.4), '#5cb52a', 0.9); line(g, [[-3.6, 0], [3.6, 0]], 3.2, INK); line(g, [[0, -3.6], [0, 3.6]], 3.2, INK); line(g, [[-3.2, 0], [3.2, 0]], 1.8, '#fff'); line(g, [[0, -3.2], [0, 3.2]], 1.8, '#fff'); };
@@ -238,9 +276,9 @@ function draw(part) {
   ctx.setTransform(k, 0, 0, k, -ox * k + sx, -oy * k + sy);
   M.bridges.forEach(([x, y], i) => { const foul = ![[0], [1, 3], [2, 3]][i].some((a) => holds(game, a)); put(sprite(`bridge${i}${foul}`, 62, (g) => F.bridge(g, 0, 0, M.turns.bridges[i], foul)), x, y); });
   for (const d of dead) {
-    const { sheet, cell, foot } = horde[d.of];
+    const { sheet, cell, foot } = horde[d.of]; const [x, y] = footing(d.x, d.y);
     ctx.globalAlpha = Math.min(1, (2.4 - d.t) * 1.2);
-    ctx.drawImage(sheet, FRAMES.dead * cell, d.left ? cell : 0, cell, cell, d.x - cell / k / 2, d.y + 1 - foot / k, cell / k, cell / k);
+    ctx.drawImage(sheet, FRAMES.dead * cell, d.left ? cell : 0, cell, cell, x - cell / grain / 2, y + 1 - foot / grain, cell / grain, cell / grain);
   }
   ctx.globalAlpha = 1;
   for (const o of ices) put(sprite(`ice${icePicture(o.t, o.life - 0.5)}`, o.r * 1.25, (g) => iceField(g, o.r, icePicture(o.t, o.life - 0.5))), o.x, o.y);
@@ -259,7 +297,8 @@ function draw(part) {
 
   const things = standing().sort((a, b) => a.y - b.y);
   let n = 0;
-  for (const o of [...game.devils.filter((e) => !e.def.flies), ...game.troops].sort((a, b) => a.y - b.y)) { while (n < things.length && things[n].y < o.y) things[n++].draw(); drawUnit(o, part); }
+  const front = new Map([...game.devils.filter((e) => !e.def.flies), ...game.troops].map((o) => [o, footing(o.x, o.y)[2]]));
+  for (const [o, y] of [...front].sort(([p, a], [q, b]) => a - b || p.y - q.y)) { while (n < things.length && things[n].y < y) things[n++].draw(); drawUnit(o, part); }
   while (n < things.length) things[n++].draw();
   for (const f of game.fires) if (f.wait <= 0) put(sprite(`flame${Math.floor(clock * 14 + f.x) % 3}`, 23, (g) => flame(g, 0, Math.floor(clock * 14 + f.x) % 3)), f.x, f.y + 3, Math.min(0.8, f.left));
   for (const e of game.devils) if (e.def.flies) { ctx.fillStyle = 'rgba(30,14,20,.3)'; ctx.fill(ellipse(e.x, e.y + 1, 3.4, 1.5)); drawUnit(e, part); }
@@ -289,7 +328,7 @@ function draw(part) {
     ctx.globalAlpha = 1;
   });
   if (free && game.phase === 'play') { // how many squads wait at the front
-    const r = rally(game); const [x, y] = r === null ? [M.bridges[0][0] - 42, M.bridges[0][1] - 26] : [SITES[r].x - 31, SITES[r].y - 50];
+    const r = rally(game); const [x, y] = r === null ? [MUSTERS.x - 12, MUSTERS.y - 40] : [SITES[r].x - 31, SITES[r].y - 50];
     put(sprite('ready', 12, (g) => { ink(g, ellipse(0, 0, 9.4), '#3f86e0', 1.5); }), x, y); word(`${free}`, x, y + 4.4, 13, '#fff');
   }
   for (const m of meteors) { const p = 1 - m.t / m.life; ctx.fillStyle = `rgba(30,14,20,${0.42 - p * 0.3})`; ctx.fill(ellipse(m.x, m.y, 34 - p * 20, (34 - p * 20) * 0.62)); const beat = Math.floor(clock * 14) % 3; put(sprite(`meteor${beat}`, 74, (g) => { g.translate(-17, 30); meteor(g, beat); }), m.x + 90 * p + 17, m.y - 150 * p - 30); }
@@ -384,18 +423,21 @@ function drawMenu() {
   menu.replaceChildren(el('header', {}, b ? nameOf(b.kind) : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build a tower', ...(b && !MINES[b.kind] ? [pips(b.level, topLevel(b.kind))] : []), el('button', { ariaLabel: 'Close menu', onclick: () => { selected = null; updateHud(); } }, signIcon('cross', 20))),
     ...(b ? [el('p', { textContent: ABOUT[b.kind](b.level) })] : []),
     ...options.map((o) => el('button', { className: `option${Object.keys(o.cost).length > 1 ? ' dear' : ''}`, title: o.title ?? '', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y + 3, 17, 0.7); selected = null; updateHud(); } }, o.pic(), ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]), priceTag(o.cost, o.back))));
+  const hidden = s.y - oy - (menu.getBoundingClientRect().top - 34) / css; // upright the menu lies at the bottom, where it can cover the spot
+  if (wide < innerHeight && hidden > 0) turnTo({ ...eye, y: eye.y + hidden });
 }
 
 // One sentence at a time, worked out from the battle itself.
 let [sent, threw] = [0, 0];
+const fine = matchMedia('(hover: hover) and (pointer: fine)'); // a computer
 function hint() {
   if (game.phase !== 'play' || covered) return null;
-  if (innerHeight > innerWidth * 1.2 && game.time < 25) return { text: 'Turn your phone sideways for a bigger map.' };
+  if (innerHeight > innerWidth * 1.2 && game.time < 25) return { text: 'Turn your phone sideways for a bigger map, or zoom in with two fingers.' };
   const has = (f) => game.built.some((b) => b && f(b.kind));
   const top = (i, up) => [SPOTS[i].x, SPOTS[i].y - up];
   if (!has((x) => x === 'barracks')) { const s = SPOTS.find((q) => q.place === 'tower' && !game.built[q.i] && holds(game, q.area)); return { text: 'Build a Barracks. It sends a new squad every half a minute.', at: s && top(s.i, 12) }; }
   if (!sent) { const [x, y] = signAt(0); return ready(game).length && open(game, 0) && !game.sites[0].ours ? { text: 'Tap the swords in the smoke: one squad marches there. Each tap sends one more.', at: [x, y - 38] } : null; }
-  if (!holds(game, 0)) return null;
+  if (!holds(game, 0)) return zoomed ? null : { text: fine.matches ? 'Turn the mouse wheel to zoom in, and drag to look around.' : 'Zoom in with two fingers, and drag to look around.' }; // while the first squad marches
   const mine = SPOTS.find((s) => s.good === 'gold' && !game.built[s.i] && holds(game, s.area));
   if (!has((x) => TOWERS.includes(x) && x !== 'barracks')) return { text: 'The devils pass here on their way to your town. Build a tower beside this road.' };
   if (mine && !has((x) => x === 'gold')) return { text: 'There is gold in the ground here. Build a mill on it.', at: top(mine.i, 24) };
@@ -417,9 +459,38 @@ function order(s) {
   for (let n = 0; n < 200; n++) { const next = NODES[i].next.reduce((a, b) => (TO[s][b] < TO[s][a] ? b : a), i); if (next === i) break; i = next; at.push(NODES[i]); }
   marches.push({ at: at.filter((_, m) => m % 2 === 0), t: 0, life: 1.6 });
 }
+// Two fingers or the wheel zoom, one finger or the mouse moves the map while it is nearer, as in the game.
+const pointOf = (event) => ({ x: event.clientX / whole.css, y: event.clientY / whole.css });
+function zoomBy(times, from, to) { turnTo(steer(eye, lens(), times, from, to)); if (eye.z > 1) zoomed = true; }
+const fingers = new Map(); // their last events, by pointer
+let moving = false; // these fingers move the map, so they choose nothing
+view.addEventListener('pointerdown', (event) => { fingers.set(event.pointerId, event); moving = fingers.size > 1; });
+view.addEventListener('pointermove', (event) => {
+  const was = fingers.get(event.pointerId);
+  if (!was || covered) return;
+  if (!moving) {
+    if (eye.z === 1 || Math.hypot(event.clientX - was.clientX, event.clientY - was.clientY) < 8) return; // still a tap
+    moving = true; view.setPointerCapture(event.pointerId);
+  }
+  const [from, to] = [pointOf(was), pointOf(event)];
+  const other = [...fingers.values()].find((f) => f.pointerId !== event.pointerId);
+  fingers.set(event.pointerId, event);
+  if (!other) { zoomBy(1, from, to); return; }
+  const o = pointOf(other);
+  const middle = (p) => ({ x: (p.x + o.x) / 2, y: (p.y + o.y) / 2 });
+  const apart = (p) => Math.max(1, Math.hypot(p.x - o.x, p.y - o.y));
+  zoomBy(apart(to) / apart(from), middle(from), middle(to));
+});
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, (event) => fingers.delete(event.pointerId));
+view.addEventListener('wheel', (event) => {
+  event.preventDefault(); // or a pinch on a touchpad zooms the page
+  if (covered) return;
+  const turned = event.deltaY * (event.deltaMode ? 30 : 1) * (event.ctrlKey ? 6 : 1); // lines or pixels; a pinch comes in small steps
+  zoomBy(1.0018 ** -Math.max(-120, Math.min(120, turned)), pointOf(event));
+}, { passive: false });
 view.addEventListener('click', (event) => {
-  if (covered || game.phase !== 'play') return;
-  const [x, y] = [event.clientX / css + ox, event.clientY / css + oy];
+  if (covered || moving || game.phase !== 'play') return;
+  const { x, y } = placeAt(eye, lens(), pointOf(event));
   if (armed) { if (cast(game, armed, x, y)) threw++; armed = null; updateHud(); return; }
   const far = Math.max(17, 24 / css);
   const spots = SPOTS.filter((s) => holds(game, s.area)).map((s) => ({ i: s.i, d: Math.hypot(s.x - x, s.y - (game.built[s.i] ? 12 : 3) - y) - (s.place === 'mine' ? 8 : 0) }));
@@ -438,7 +509,7 @@ function pause() {
   cover('Paused', [el('div', { className: 'more' }, loud, el('button', { onclick: () => cover('Start over?', [el('p', { textContent: 'This battle is gone then.' }), el('div', { className: 'more' }, el('button', { onclick: uncover }, 'No, go on'))], 'Yes, start over', welcome) }, 'Start over'))], 'Resume', uncover);
 }
 $('pause').onclick = pause;
-addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'f') { speed = (speed % 3) + 1; updateHud(); } if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); if (e.key === 'Escape') { selected = null; armed = null; updateHud(); } });
+addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'f') { speed = (speed % 3) + 1; updateHud(); } if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); const times = { '+': 1.25, '=': 1.25, '-': 0.8, 0: 0 }[e.key]; if (times !== undefined && !e.ctrlKey && !e.metaKey) zoomBy(times, { x: whole.w, y: whole.h }); if (e.key === 'Escape') { selected = null; armed = null; updateHud(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const choice = () => { // two of six powers
@@ -450,7 +521,7 @@ function cover(title, kids, label, go) { covered = true; $('hud').style.visibili
 function uncover() { covered = false; $('hud').style.visibility = ''; $('cover').hidden = true; updateHud(); }
 function begin() {
   game = create(Date.now() % 1e6, powers); [selected, armed, sent, threw] = [null, null, 0, 0]; [booms, dead, marches, words, ices, riders, meteors] = [[], [], [], [], [], [], []];
-  reach.fill(0); scar.fill(1); hiddenNow = '?'; heaps = new Map(); paintLand(); paintSmoke(0, true); drawPowers();
+  wholeMap(); reach.fill(0); scar.fill(1); hiddenNow = '?'; heaps = new Map(); paintLand(); paintSmoke(0, true); drawPowers();
   uncover();
 }
 const pickTwo = () => el('div', {}, el('h2', { textContent: 'Pick two powers' }), choice());
@@ -483,8 +554,9 @@ function frame(at) {
   if (at - landed > 50) { if (spread(Math.min(0.12, (at - landed) / 1000))) paintLand(); landed = at; }
   if (at - smoked > 80) { paintSmoke(Math.min(0.15, (at - smoked) / 1000)); smoked = at; }
   if (at - ticked > 120) { ticked = at; updateHud(); }
+  if (moved) { moved = false; paintLand(); paintSmoke(0); }
   draw(Math.min(1, owed / STEP));
   requestAnimationFrame(frame);
 }
-if (new URLSearchParams(location.search).has('test')) window.battle = { get game() { return game; }, step: (n) => { for (let i = 0; i < n; i++) run(); owed = 0; }, screen: (x, y) => [(x - ox) * css, (y - oy) * css], signAt };
+if (new URLSearchParams(location.search).has('test')) window.battle = { get game() { return game; }, step: (n) => { for (let i = 0; i < n; i++) run(); owed = 0; }, screen: (x, y) => [(x - ox) * css, (y - oy) * css], signAt, get eye() { return { ...eye, grain }; } };
 requestAnimationFrame(frame);

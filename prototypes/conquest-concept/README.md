@@ -20,6 +20,7 @@
 - Mines fill a stock every 3 seconds: gold, iron in the north, crystal in the south. Cannons need iron, Frost and Soul beams need crystal.
 - Two of six powers, picked before the battle. Mana fills by itself. Their two large buttons stand at the bottom left.
 - All other bars, menus and messages look like those of the game: heart, gates and hell's strength in the middle, cards in two columns, sound and a new start behind the pause button.
+- Two fingers or the mouse wheel zoom, up to 3 times nearer. One finger or the mouse then moves the map. With keys: + and - zoom, 0 shows the whole map.
 - Shut all three hell gates to win. The town falls when its heart is empty. No boss on this map.
 
 ## Scale

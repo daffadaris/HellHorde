@@ -29,3 +29,19 @@ test('Conquest plays a minute of battle with the devils, soldiers, towers and po
     assert.ok(Number.isFinite(game.heart) && game.devils.every((d) => Number.isFinite(d.x + d.y + d.hp)), 'a number went missing');
   }
 });
+
+test('squads of Conquest that wait in the town stand beside each other, and not behind the tower of the gate', async () => {
+  const { MUSTERS, SPOTS, STEP, TOWERS, build, create, ready, step } = await import(`${CONQUEST}sim.js`);
+  const { GATE_TOWER } = await import(`${CONQUEST}map/painter.js`);
+  const SETTLED = 24; // seconds: every squad has reached its place, and none is tired of waiting yet
+  const game = create(1);
+  game.gold = 1e6;
+  SPOTS.filter((s) => s.place === 'tower' && s.area < 0).forEach((s) => assert.ok(build(game, s.i, TOWERS[0])));
+  for (let t = 0; t < SETTLED / STEP; t++) { game.devils.length = 0; step(game); }
+  const men = game.troops.filter((t) => ready(game).includes(t.q) && t.x === t.px && t.y === t.py);
+  assert.ok(new Set(men.map((t) => t.q)).size >= 4, 'too few squads wait');
+  for (const t of men) {
+    assert.ok(t.x < GATE_TOWER[0] - 17, `a soldier waits behind the tower of the gate, ${Math.round(t.x - MUSTERS.x)} from the middle of the place`);
+    for (const o of men) assert.ok(o === t || Math.hypot(o.x - t.x, o.y - t.y) > 4.5, 'two soldiers stand on each other');
+  }
+});
