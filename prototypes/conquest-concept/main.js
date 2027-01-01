@@ -9,7 +9,7 @@ import { mouth } from '../../js/forts.js';
 import { TALL, firm, tower } from './map/look.js';
 import { BOOM_FRAMES, LOW, bolt, boom, flame, iceField, icePicture, meteor, pictureAt } from '../../js/vfx.js';
 import { flier } from '../../js/relics.js';
-import { powerIcon, sign } from '../../js/icons.js';
+import { head, powerIcon, sign } from '../../js/icons.js';
 import { noTapZoom } from '../../js/taps.js';
 import { isMuted, sound, toggleMute } from '../../js/sound.js';
 import { C } from './config.js';
@@ -30,7 +30,7 @@ await document.fonts.load('20px Bangers').catch(() => {});
 
 let powers = ['smite', 'meteor'];
 let game = create(Date.now() % 1e6, powers);
-let [clock, owed, speed, paused, covered, selected, armed] = [0, 0, 1, false, true, null, null];
+let [clock, owed, speed, covered, selected, armed] = [0, 0, 1, true, null, null];
 const isGate = (s) => s >= AREAS.length;
 
 // ---------- the screen ----------
@@ -49,7 +49,6 @@ function resize() {
   ox = hold((x0 + x1 - w / css) / 2, w / css, P.x0, P.x1);
   oy = hold(y0 - top / css - ((h - top) / css - (y1 - y0)) / 2, h / css, P.y0, P.y1);
   k = Math.min(css * Math.min(devicePixelRatio || 1, 2), 4);
-  $('toast').style.top = `${top + (h < 371 ? 2 : 12)}px`;
   for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
   sprites.clear(); horde = firm(paintCreatures(k), k, FOOTMEN); paintLand(); paintSmoke(0, true);
@@ -326,13 +325,23 @@ const GOODS = {
 };
 const kindIcon = (kind, level = 1) => (DIG[kind] ? icon(40, 37, (g) => DIG[kind](g, 0, 0), 13) : icon(40, 31, (g) => tower(g, kind, level, true), 13));
 const text = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-$('coin').append(icon(26, 10.4, GOODS.gold)); $('ironicon').append(icon(24, 10.4, GOODS.iron)); $('crystalicon').append(icon(24, 10.4, GOODS.crystal));
-$('gateicon').append(icon(26, 27, (g) => F.portal(g, 0, 0), 17)); $('hearticon').append(icon(24, 10.4, (g) => { ink(g, shape([0, 8.4], [-13, -1, -7.4, -7], [-3, -10, 0, -4.4], [3, -10, 7.4, -7], [13, -1, 0, 8.4]), '#e8452e', 1.5); ink(g, ellipse(-4.2, -3.6, 1.9, 1.5), '#ffb09c', 0); }));
+const signIcon = (name, size) => icon(size, 10.4, (g) => sign(g, name));
+for (const node of document.querySelectorAll('[data-sign]')) node.prepend(signIcon(...node.dataset.sign.split(' ')));
+$('ironicon').append(icon(24, 10.4, GOODS.iron)); $('crystalicon').append(icon(24, 10.4, GOODS.crystal));
+$('devil').append(icon(28, 10.4, (g) => head(g, 'imp')));
+function meter(id, now, full) {
+  const bar = $(id);
+  if (bar.ariaValueNow === `${now}`) return;
+  bar.ariaValueNow = now; bar.ariaValueMax = full; bar.firstChild.style.width = `${(now / full) * 100}%`; bar.lastChild.textContent = now;
+}
 function updateHud() {
   text('gold', `${Math.floor(game.gold)}`); text('income', `+${income(game).toFixed(1)} a second`);
   for (const r of ['iron', 'crystal']) { text(r, `${game[r]}`); $(`${r}box`).hidden = !game[r] && !game.built.some((b) => b?.kind === r); }
-  text('gates', `${shut(game)} of ${M.gates.length} shut`);
-  $('heartbar').style.width = `${(game.heart / C.heart) * 100}%`; text('heart', `${Math.ceil(game.heart)}`);
+  text('closed', `${shut(game)}`); text('of', `/${M.gates.length}`);
+  meter('heart', Math.max(0, Math.ceil(game.heart)), C.heart);
+  const gates = game.sites.slice(AREAS.length);
+  meter('hell', Math.ceil((gates.reduce((n, s) => n + Math.max(0, s.hp) / s.max, 0) / gates.length) * 100), 100);
+  for (const [id, n] of Object.entries(SPEEDS)) $(id).ariaPressed = `${speed === n}`;
   const h = hint(); $('hint').hidden = !h || covered || selected !== null || Boolean(armed); if (h) text('hint', h.text);
   if (armed) { $('hint').hidden = false; text('hint', armed === 'dragon' ? 'Tap the road the dragon should burn' : `Tap where to use ${POWERS[armed].name}`); }
   for (const b of $('powers').children) { const p = POWERS[b.dataset.power]; const part = Math.min(1, game.mana / p.mana); b.ariaDisabled = `${part < 1}`; b.ariaPressed = `${armed === b.dataset.power}`; b.querySelector('i').style.height = `${100 - part * 100}%`; }
@@ -348,6 +357,9 @@ const ABOUT = {
   frost: (l) => `Slows them by ${Math.round(KINDS.frost.steps[l - 1].slow * 100)}%`, beam: (l) => `${KINDS.beam.steps[l - 1].dmg * 4} a second to one`,
   gold: () => `+${C.mines.gold.load} every ${C.every} s`, iron: () => `+${C.mines.iron.load} every ${C.every} s, for Cannons`, crystal: () => `+${C.mines.crystal.load} every ${C.every} s, for Frost and Soul beams`,
 };
+const GOOD_AT = { barracks: 'Soldiers', bolt: 'Hits a line', cannon: 'Hits many', frost: 'Slows all', beam: 'Melts one' };
+const pips = (level, top) => el('span', { className: 'pips', ariaLabel: `Level ${level} of ${top}` }, ...Array.from({ length: top }, (_, i) => el('i', { className: i < level ? 'on' : '' })));
+const topLevel = (kind, n = 1) => (priceOf(kind, n + 1) ? topLevel(kind, n + 1) : n);
 const MINES = { gold: 'Stamp mill', iron: 'Iron furnace', crystal: 'Crystal crane' };
 const nameOf = (kind) => MINES[kind] ?? KINDS[kind].name;
 const priceTag = (price, back) => el('span', { className: 'price' }, ...Object.entries(price).map(([r, v]) => el('span', { className: !back && game[r] < v ? 'short' : '' }, `${back ? '+' : ''}${v}`, icon(17, 10.4, GOODS[r]))));
@@ -361,15 +373,17 @@ function drawMenu() {
   const options = b ? [
     ...(better ? [{ name: 'Upgrade', info: ABOUT[b.kind](b.level + 1), cost: better, pic: () => kindIcon(b.kind, b.level + 1), act: () => upgrade(game, i) }] : []),
     { name: 'Sell', info: 'Frees this place', cost: { gold: Math.floor(b.spent * C.sell) }, back: true, pic: () => icon(34, 10.4, GOODS.gold), act: () => sell(game, i) },
-  ] : (s.place === 'mine' ? [s.good] : TOWERS).map((kind) => ({ name: nameOf(kind), info: ABOUT[kind](1), cost: priceOf(kind), pic: () => kindIcon(kind), act: () => build(game, i, kind) }));
+  ] : (s.place === 'mine' ? [s.good] : TOWERS).map((kind) => ({ name: nameOf(kind), info: s.place === 'mine' ? ABOUT[kind](1) : GOOD_AT[kind], title: ABOUT[kind](1), cost: priceOf(kind), pic: () => kindIcon(kind), act: () => build(game, i, kind) }));
   const can = (o) => o.back || canPay(game, o.cost);
   const now = JSON.stringify([i, b?.kind, b?.level, options.map((o) => o.back || Object.entries(o.cost).map(([r, v]) => game[r] >= v))]);
   if (now === menuShown) return;
   menuShown = now;
-  menu.hidden = false; menu.className = (s.x - ox) * css < innerWidth / 2 ? 'right' : 'left'; menu.classList.toggle('build', !b && s.place === 'tower');
-  menu.replaceChildren(el('header', {}, el('span', {}, b ? `${nameOf(b.kind)}${MINES[b.kind] ? '' : ` ${b.level}`}` : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build'), el('button', { ariaLabel: 'Close', onclick: () => { selected = null; updateHud(); } }, '✕')),
+  const [at, wide] = [(s.x - ox) * css, innerWidth];
+  menu.hidden = false; menu.className = at < wide / 2 ? 'right' : 'left'; menu.style.maxWidth = wide > innerHeight ? `${Math.max(320, (at < wide / 2 ? wide - at : at) - 28)}px` : ''; // stays clear of the spot
+  const many = options.length > 3; menu.classList.toggle('many', many);
+  menu.replaceChildren(el('header', {}, b ? nameOf(b.kind) : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build a tower', ...(b && !MINES[b.kind] ? [pips(b.level, topLevel(b.kind))] : []), el('button', { ariaLabel: 'Close menu', onclick: () => { selected = null; updateHud(); } }, signIcon('cross', 20))),
     ...(b ? [el('p', { textContent: ABOUT[b.kind](b.level) })] : []),
-    ...options.map((o) => el('button', { className: 'option', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y + 3, 17, 0.7); selected = null; updateHud(); } }, o.pic(), el('span', {}, o.name, el('small', { textContent: o.info })), priceTag(o.cost, o.back))));
+    ...options.map((o) => el('button', { className: `option${Object.keys(o.cost).length > 1 ? ' dear' : ''}`, title: o.title ?? '', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y + 3, 17, 0.7); selected = null; updateHud(); } }, o.pic(), ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]), priceTag(o.cost, o.back))));
 }
 
 // One sentence at a time, worked out from the battle itself.
@@ -415,13 +429,17 @@ view.addEventListener('click', (event) => {
   else if (hit.site !== undefined) order(hit.site); else selected = hit.i === selected ? null : hit.i;
   updateHud();
 });
-const setPause = (on) => { paused = on; $('pause').ariaPressed = `${on}`; };
-$('pause').onclick = () => setPause(!paused);
-$('fast').onclick = () => { speed = speed === 1 ? 2 : 1; $('fast').ariaPressed = `${speed === 2}`; };
-const drawMute = () => { $('mute').textContent = isMuted() ? '♪̸' : '♪'; };
-$('mute').onclick = () => { toggleMute(); drawMute(); }; drawMute();
-addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); setPause(!paused); } if (e.key === 'f') $('fast').click(); if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); if (e.key === 'Escape') { selected = null; armed = null; updateHud(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !covered) setPause(true); });
+const SPEEDS = { normal: 1, double: 2, triple: 3 };
+const narrow = matchMedia('(max-width: 900px)');
+for (const [id, n] of Object.entries(SPEEDS)) $(id).onclick = () => { speed = narrow.matches ? (n % 3) + 1 : n; updateHud(); };
+function pause() {
+  if (covered) return;
+  const loud = el('button', { onclick: () => { toggleMute(); tell(); } }); const tell = () => { loud.textContent = isMuted() ? 'Sound is off' : 'Sound is on'; }; tell();
+  cover('Paused', [el('div', { className: 'more' }, loud, el('button', { onclick: () => cover('Start over?', [el('p', { textContent: 'This battle is gone then.' }), el('div', { className: 'more' }, el('button', { onclick: uncover }, 'No, go on'))], 'Yes, start over', welcome) }, 'Start over'))], 'Resume', uncover);
+}
+$('pause').onclick = pause;
+addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'f') { speed = (speed % 3) + 1; updateHud(); } if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); if (e.key === 'Escape') { selected = null; armed = null; updateHud(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const choice = () => { // two of six powers
   const box = el('div', { id: 'choice' });
@@ -429,10 +447,11 @@ const choice = () => { // two of six powers
   show(); return box;
 };
 function cover(title, kids, label, go) { covered = true; $('hud').style.visibility = 'hidden'; $('cover').hidden = false; $('cover').replaceChildren(el('h1', { textContent: title }), ...kids, el('button', { className: 'primary', onclick: go }, label)); updateHud(); }
+function uncover() { covered = false; $('hud').style.visibility = ''; $('cover').hidden = true; updateHud(); }
 function begin() {
   game = create(Date.now() % 1e6, powers); [selected, armed, sent, threw] = [null, null, 0, 0]; [booms, dead, marches, words, ices, riders, meteors] = [[], [], [], [], [], [], []];
   reach.fill(0); scar.fill(1); hiddenNow = '?'; heaps = new Map(); paintLand(); paintSmoke(0, true); drawPowers();
-  covered = false; $('hud').style.visibility = ''; $('cover').hidden = true; setPause(false); updateHud();
+  uncover();
 }
 const pickTwo = () => el('div', {}, el('h2', { textContent: 'Pick two powers' }), choice());
 function finish(won) {
@@ -443,17 +462,18 @@ function finish(won) {
 // ---------- the clock ----------
 drawPowers(); resize(); addEventListener('resize', resize);
 const li = (pic, words) => el('li', {}, pic, el('span', { textContent: words }));
-cover('Conquest', [el('div', { id: 'intro' }, el('ul', {},
+const welcome = () => cover('Conquest', [el('div', { id: 'intro' }, el('ul', {},
   li(icon(38, 26, (g) => target(g, 0, 14)), 'Tap the swords in the smoke to send a squad. Take the outpost, and the land around it is yours.'),
   li(kindIcon('cannon'), 'Build towers on the land you hold, close to the fight. If hell takes it back, they fall.'),
   li(kindIcon('iron'), 'Mines dig up gold, iron and crystal. Better towers need them.'),
   li(icon(38, 32, (g) => F.portal(g, 0, 0), 18), 'Shut all three hell gates. The heart of your town must not break.')), pickTwo())], 'Attack', begin);
+welcome();
 let [last, ticked, landed, smoked] = [performance.now(), 0, 0, 0];
 const older = (list, dt) => list.filter((o) => (o.t += dt) < o.life);
 function run() { step(game); for (const e of game.events) SHOW[e.type]?.(e); game.events.length = 0; }
 function frame(at) {
   const real = Math.min(0.1, (at - last) / 1000); last = at;
-  const dt = (covered && game.phase === 'play') || paused ? 0 : real;
+  const dt = covered && game.phase === 'play' ? 0 : real;
   clock += real; owed += dt * speed;
   for (let n = 0; owed >= STEP && n < 6; n++) { run(); owed -= STEP; }
   if (owed > STEP) owed = STEP;
