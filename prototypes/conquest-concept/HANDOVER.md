@@ -10,7 +10,7 @@
 - Live at https://hellhorde.vercel.app/prototypes/conquest-concept/ , from `main` at `263a586`. Nothing in the game links to it yet.
 - It is one map. It starts and ends, can be won and lost, and all 244 tests passed on 2027-01-01.
 - **The user has not yet said whether it is fun.** That is the question of this prototype.
-- Last done: the screens fit a phone on its side with the bars of the browser open, and the bars, menus and messages are those of the game.
+- Last done: nothing runs off the edge on phones from 320 wide, also with thousands in stock, and the tower cards keep their description (`evidence/narrow-upright.webp`, `evidence/narrow-sideways.webp`). Before that: the screens fit a phone on its side with the bars of the browser open, and the bars, menus and messages are those of the game.
 
 ## Decided by the user, don't ask again
 
@@ -34,9 +34,8 @@
 
 ## Known flaws
 
-- On small phones the cards of Cannon, Frost and Soul beam show no description, as it doesn't fit beside two prices.
-- On a 320 wide phone held upright, the top bar runs off the edge with thousands of gold in stock.
-- Below 265 high the build menu scrolls a little.
+- On a screen under 290 high and about 570 wide (the smallest iPhone on its side with the browser bars open), the cards of Cannon, Frost and Soul beam show no description, as there is no room for it.
+- On that same phone the build menu scrolls a little below 245 high.
 - Checked in simulated phones only, not on a real iPhone.
 
 ## Watch out

@@ -51,7 +51,11 @@
   #menu.many .option > span { grid-area: 1 / 2 / 2 / 4; font-size: 17px; letter-spacing: 0; white-space: nowrap; }
   #menu.many .option small { grid-area: 2 / 3; align-self: center; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #menu.many .option .price { grid-area: 2 / 2; line-height: 1; font-size: 16px; gap: 5px; }
-  #menu.many small { font-size: 12px; } @media (max-width: 900px) { #menu.many .option { grid-template-columns: 33px auto 1fr; column-gap: 5px; padding: 0; border-inline-width: 9px; } #menu.many .option > canvas { zoom: .85; } #menu.many .option .price { font-size: 15px; gap: 2px; } #menu.many .price canvas { zoom: .88; } } #menu.many .option { container-type: inline-size; } @container (max-width: 164px) { #menu.many .dear small { display: none; } } @container (max-width: 128px) { #menu.many .option small { display: none; } } /* only where it fits beside the price */
+  #menu.many small { font-size: 12px; }
+  @media (max-width: 900px) { #menu.many .option { grid-template-columns: 33px auto 1fr; column-gap: 5px; padding: 0; border-inline-width: 9px; } #menu.many .option > canvas { zoom: .85; } #menu.many .option .price { font-size: 15px; gap: 2px; } #menu.many .price canvas { zoom: .88; } }
+  #menu.many .option { container-type: inline-size; }
+  @container (max-width: 164px) { #menu.many .option small { grid-area: 3 / 2 / 4 / 4; line-height: 1.1; } #menu.many .option canvas:first-child { grid-row: 1 / 4; } } /* no room beside two prices: a line of its own */
+  @media (max-height: 290px) { @container (max-width: 164px) { #menu.many .option small { grid-area: 2 / 3; } #menu.many .dear small { display: none; } } } /* and no height for that line either */
   .option { display: grid; grid-template-columns: 40px 1fr auto; gap: 0 9px; justify-content: stretch; text-align: left; }
   .option small { display: block; color: var(--dim); font: 400 13px/1.2 system-ui, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
   .price { color: var(--gold); font-size: 19px; display: flex; gap: 7px; }
@@ -98,7 +102,9 @@
   @media (max-width: 900px) { .bar { width: 76px; } #purse { gap: 5px; padding: 0 10px 0 6px; } }
   @media (max-width: 760px) { .bar { width: 62px; } #income { display: none; } #hud { gap: 4px; } }
   @media (max-width: 1000px) { #hud { grid-template-columns: 1fr auto auto; } } /* the middle one stays put while the purse grows */
-  @media (max-width: 620px) { #hud { grid-template-columns: 1fr auto; } #state { order: 3; grid-column: 1 / -1; } .bar { width: 104px; } }
+  @media (max-width: 620px) and (max-aspect-ratio: 1/1) { #hud { grid-template-columns: 1fr auto; } #state { order: 3; grid-column: 1 / -1; } .bar { width: 104px; } }
+  @media (max-width: 680px) and (min-aspect-ratio: 1/1) { .bar { width: 40px; } #purse { gap: 3px; padding: 0 6px 0 4px; } #gold, .good b { font-size: 18px; } #purse canvas { zoom: .8; } .good { margin: 0; } } /* all in one row, also with thousands in stock */
+  @media (max-width: 385px) { .bar { width: 72px; } }
   @media (max-width: 360px) { #purse { gap: 3px; padding: 0 5px 0 3px; } #gold, .good b { font-size: 17px; } #purse canvas { zoom: .75; } .good { margin: 0; } #hud { padding-inline: 4px; } }
   @media (min-width: 1200px) and (min-height: 640px) { #hud, #menu, #hint, #toast, #cover > * { zoom: 1.3; } }
   @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
