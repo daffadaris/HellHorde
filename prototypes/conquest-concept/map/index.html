@@ -4,14 +4,14 @@
 <body style="margin:0;background:#1f1613"><canvas id="c" style="display:block;width:100vw"></canvas>
 <script type="module">
   import { hash } from '../../../js/paint.js';
-  import { TURNS } from '../../../js/joinery.js';
-  import { paintCreatures } from '../../../js/creatures.js';
-  import { MAP1 as M } from './layout.js';
-  import { RIVERS, ROOM, TAKEN, TRAILS } from './painter.js';
+  import { paintUnit } from './units.js';
+  import { BIG, MAP1 as M } from './layout.js';
+  import { SPANS, MOVED, ROADS, ROOM, TAKEN, WATER } from './painter.js';
   import { clouds, homeside, nearest, puffs, target } from './scene.js';
   import * as F from './forms.js';
-  const outpost = (g, x, y, ours, turn) => F.outpost(g, x, y, !ours, turn);
-  const dig = (g, x, y, kind, built, burnt, turn) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](g, x, y, turn) : F.deposit(g, x, y, kind, burnt));
+  const on = (g, x, y, draw) => { g.save(); g.translate(x, y); g.scale(1 / BIG, 1 / BIG); draw(g); g.restore(); };
+  const outpost = (g, x, y, ours) => on(g, x, y, (q) => F.outpost(q, 0, MOVED.outpost, !ours));
+  const dig = (g, x, y, kind, built, burnt) => on(g, x, y, (q) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](q, 0, 0, 0) : F.deposit(q, 0, 0, kind, burnt)));
   const ask = new URLSearchParams(location.search);
   const mine = (ask.get('mine') || '').split(',').filter(Boolean).map(Number);
   const plan = ask.has('plan');
@@ -24,28 +24,31 @@
   g.drawImage(hell, ...A);
   { // green at home and where the land is won; the first river runs clean with the first area
     const m = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }); const q = m.getContext('2d'); q.setTransform(g.getTransform());
-    const bank = new Path2D(); [...RIVERS[0], ...Array.from({ length: 30 }, (_, i) => { const [x, y] = RIVERS[0].at(-1); return [x + Math.sin(i * 0.9) * 7 + Math.sin(i * 2.3) * 4, y + i * 6]; })].forEach(([x, y]) => bank.lineTo(x, y)); const home = new Path2D(bank); home.lineTo(-300, 700); home.lineTo(-300, -200); home.closePath();
-    q.fill(home); q.lineWidth = mine.includes(0) ? 130 : 39; q.lineJoin = 'round'; q.globalCompositeOperation = mine.includes(0) ? 'source-over' : 'destination-out'; q.stroke(bank); q.globalCompositeOperation = 'source-over';
+    const bank = new Path2D(); [...WATER[0], ...Array.from({ length: 30 }, (_, i) => { const [x, y] = WATER[0].at(-1); return [x + Math.sin(i * 0.9) * 7 + Math.sin(i * 2.3) * 4, y + i * 6]; })].forEach(([x, y]) => bank.lineTo(x, y)); const home = new Path2D(bank); home.lineTo(-300, 700); home.lineTo(-300, -200); home.closePath();
+    q.fill(home); q.lineWidth = mine.includes(0) ? 130 : 39 / BIG; q.lineJoin = 'round'; q.globalCompositeOperation = mine.includes(0) ? 'source-over' : 'destination-out'; q.stroke(bank); q.globalCompositeOperation = 'source-over';
     if (mine.length === 4) q.fillRect(-900, -900, 3000, 3000); else if (mine.length) for (const [x, y, r] of puffs(mine)) { q.beginPath(); q.ellipse(x, y, r + 12, r + 10, 0, 0, 7); q.fill(); }
     q.globalCompositeOperation = 'source-in'; q.drawImage(green, ...A); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
   }
   const seen = (x, y) => plan || homeside(x, y) || mine.includes(nearest(x, y));
-  M.bridges.forEach(([x, y], i) => F.bridge(g, x, y, M.turns.bridges[i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i]))));
+  M.bridges.forEach(([x, y], i) => on(g, x, y, (q) => F.bridge(q, 0, 0, SPANS[i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i])))));
   const things = [];
-  for (const [x, y] of [...M.spots, ...M.town.spots]) if (seen(x, y)) things.push([y - 8, () => F.plot(g, x, y, !homeside(x, y) && !mine.includes(nearest(x, y)))]);
-  M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i), TURNS[M.turns.outposts[i]])]); });
-  M.areas.forEach((a, i) => { if (a.gate !== null && plan && !mine.includes(i)) { const [x, y] = M.gates[a.gate]; things.push([y, () => F.portal(g, x, y, TURNS[M.turns.gates[a.gate]])]); } });
-  M.mines.forEach(([kind, x, y], i) => { if (seen(x, y)) things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)), TURNS[M.turns.mines[i]])]); });
+  for (const [x, y] of [...M.spots, ...M.town.spots]) if (seen(x, y)) things.push([y - 8, () => on(g, x, y, (q) => F.plot(q, 0, 0, !homeside(x, y) && !mine.includes(nearest(x, y))))]);
+  M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i))]); });
+  M.areas.forEach((a, i) => { if (a.gate !== null && (plan || mine.includes(i))) { const [x, y] = M.gates[a.gate]; things.push([y, () => on(g, x, y, (q) => (mine.includes(i) ? F.sealed(q, 0, MOVED.gate) : F.portal(q, 0, MOVED.gate, 0)))]); } });
+  M.mines.forEach(([kind, x, y], i) => { if (seen(x, y)) things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)))]); });
   if (ask.has('horde')) { // a crowd, to see how it fills the ground
-    const horde = paintCreatures(k);
-    const way = TRAILS[0].filter(([x]) => x > 470);
-    for (let i = 0; i < 420; i++) { const [u, v] = way[Math.floor(hash(i, 2) * way.length)]; const [x, y] = [u + (hash(i, 3) - 0.5) * 24, v + (hash(i, 4) - 0.5) * 20]; if (TAKEN.some(([kind, a, b]) => { const [w, up, down] = ROOM[kind]; return kind !== 'bridge' && Math.abs(a - x) < w + 5 && y > b - up && y - 14 < b + down; })) continue; const { sheet, cell, foot } = horde[i % 23 === 0 ? 'brute' : i % 7 === 0 ? 'hound' : 'imp']; things.push([y, () => g.drawImage(sheet, (i % 4) * cell, cell, cell, cell, x - cell / k / 2, y - foot / k, cell / k, cell / k)]); }
+    const way = ROADS[0].filter(([x]) => x > 470); const kinds = ['imp', 'imp', 'imp', 'mite', 'hound', 'raider', 'brute', 'shaman'];
+    for (let i = 0; i < 260; i++) {
+      const [u, v] = way[Math.floor(hash(i, 2) * way.length)]; const [x, y] = [u + (hash(i, 3) - 0.5) * 24, v + (hash(i, 4) - 0.5) * 20];
+      if (TAKEN.some(([kind, a, b]) => { const [w, up, down] = ROOM[kind]; return kind !== 'bridge' && Math.abs(x * BIG - a) < w && y * BIG > b - up && y * BIG < b + down; })) continue;
+      things.push([y, () => { const o = Object.assign(document.createElement('canvas'), { width: 40 * k, height: 40 * k }); const h = o.getContext('2d'); h.setTransform(k, 0, 0, k, 20 * k, 20 * k); paintUnit(h, kinds[i % kinds.length], i % 5, i % 4, hash(i, 5) * 1.2 + 2.6, 1); g.drawImage(o, x - 20 / BIG, y - 20 / BIG, 40 / BIG, 40 / BIG); }]);
+    }
   }
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
   if (!plan) {
     const hidden = [0, 1, 2, 3].filter((i) => !mine.includes(i));
     if (hidden.length) clouds(g, puffs(hidden), hidden);
-    for (const i of !mine.length ? [0] : hidden.filter((i) => i !== 3 || mine.includes(1) || mine.includes(2))) target(g, ...M.areas[i].outpost);
+    for (const i of !mine.length ? [0] : hidden.filter((i) => i !== 3 || mine.includes(1) || mine.includes(2))) target(g, M.areas[i].outpost[0], M.areas[i].outpost[1]);
   }
   document.title = 'done';
 </script>

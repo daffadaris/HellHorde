@@ -1,9 +1,22 @@
-<!DOCTYPE html><!-- PROTOTYPE - NOT FOR PRODUCTION: every form of forms.js, large and at the size of the game --><meta charset="utf-8"><title>Forms</title><body style="margin:0"><canvas id="c"></canvas><script type="module">
+<!DOCTYPE html><!-- PROTOTYPE - NOT FOR PRODUCTION: everything that is drawn in code, large and at the size of the game. ?units shows soldiers and devils: every look, then every pose. ?towers shows the towers. -->
+<meta charset="utf-8"><title>Forms</title><body style="margin:0"><canvas id="c" style="display:block"></canvas><script type="module">
 import * as F from './forms.js';
-const c = document.getElementById('c'); Object.assign(c, { width: 1680, height: 1080 }); const g = c.getContext('2d'); g.fillStyle = '#95a84a'; g.fillRect(0, 0, 1680, 1080); g.fillStyle = '#5e565b'; g.fillRect(420, 0, 420, 540);
-const all = [[F.outpost], [F.outpost, true], [F.mill], [F.furnace], [F.crane], [F.deposit, 'gold'], [F.deposit, 'iron'], [F.deposit, 'crystal']];
-const more = [[(g) => F.portal(g, 0, 0), 4], [(g) => F.bridge(g, 0, -10, 0), 4.6], [(g) => F.raiseWall(g, [F.wallTower(0, 6, true, false, 0.5), F.gateLeaf(8, 13, -0.12)]), 4.6], [(g) => { F.raiseWall(g, [F.wallPiece([-30, -14], [26, 4], 1, 12, 12), F.wallTower(-30, -14, false, true, 0.5), F.wallTower(26, 4, false, false)]); }, 4.6], [(g) => { F.cottage(g, -14, 0, 1, '#c9573a', '#efdfbb'); F.cottage(g, 14, 0, 4, '#4a78b8', '#e6cfa2'); F.cottage(g, 0, -24, 5, '#a86a3a', '#f3e8d0'); }, 6], [(g) => { F.leafy(g, -20, 0, 8, 1, '#5a972c'); F.leafy(g, 0, 0, 7, 3, '#5a972c'); F.leafy(g, 18, 0, 6, 2, '#77a834'); F.charred(g, -18, -26, 8, 1); F.charred(g, 14, -26, 7, 2); }, 6], [(g) => { F.remains(g, -18, 0, 0, 0.6); F.remains(g, 8, 0, 1, 0.6); F.remains(g, 26, 0, 2, 0.6); }, 6], [(g) => { F.plot(g, -14, 0); F.plot(g, 18, 0, true); }, 7]];
-if (location.search) more.forEach(([draw, k], i) => { g.save(); g.translate((i % 4) * 420 + 200, Math.floor(i / 4) * 540 + 400); g.scale(k, k); draw(g); g.restore(); });
-else all.forEach(([draw, ...rest], i) => { const [x, y] = [(i % 4) * 420, Math.floor(i / 4) * 540]; g.save(); g.translate(x + 200, y + 400); g.scale(5.2, 5.2); draw(g, 0, 0, ...rest); g.restore(); g.save(); g.translate(x + 370, y + 510); g.scale(1.65, 1.65); draw(g, 0, 0, ...rest); g.restore(); });
+import { SPANS } from './painter.js';
+import { tower } from './towers.js';
+import { LOOKS, UNITS, paintUnit } from './units.js';
+const c = document.getElementById('c'); const g = c.getContext('2d');
+const room = (w, h) => { Object.assign(c, { width: w, height: h }); g.fillStyle = '#a5bd45'; g.fillRect(0, 0, w, h); };
+/** One drawing at x, y, `k` times as large as on the map. */
+const show = (x, y, k, draw) => { const o = Object.assign(document.createElement('canvas'), { width: 110 * k, height: 110 * k }); const q = o.getContext('2d'); q.setTransform(k, 0, 0, k, 55 * k, 55 * k); draw(q); g.drawImage(o, x - 55 * k, y - 55 * k); };
+if (location.search === '?units') {
+  const rows = [['footman', 1], ['footman', 2], ['footman', 3], ...Object.keys(UNITS).filter((t) => t !== 'footman').map((t) => [t, 1])]; room(1560, rows.length * 118);
+  rows.forEach(([t, level], r) => { for (let v = 0; v < LOOKS; v++) { show(60 + v * 125, r * 118 + 59, 3.4, (q) => paintUnit(q, t, v, 0, 0.5, level)); show(700 + v * 42, r * 118 + 59, 1.4, (q) => paintUnit(q, t, v, 1, 0.5, level)); } for (let p = 1; p < 8; p++) show(935 + (p - 1) * 90, r * 118 + 59, 2.4, (q) => paintUnit(q, t, 1, p, 0.5, level)); });
+} else if (location.search === '?towers') {
+  const kinds = ['barracks', 'bolt', 'cannon', 'frost', 'beam']; room(1250, 780);
+  kinds.forEach((kind, i) => { for (let n = 0; n < 3; n++) show(125 + i * 250, 130 + n * 260, 4.4, (q) => tower(q, kind, n + 1)); });
+} else {
+  room(1680, 1240); const all = [[F.outpost], [F.outpost, true], [(q) => F.portal(q, 0, 0, 0)], [(q) => F.bridge(q, 0, 0, SPANS[0])], [F.mill, 0], [F.furnace, 0], [F.crane, 0], [F.heart], [F.deposit, 'gold'], [F.deposit, 'iron'], [F.deposit, 'crystal'], [F.plot], ...[0, 1, 2, 3].map((i) => [F.cottage, i, ['#c9573a', '#c79a4e', '#4a74c8', '#8a58b8'][i], 0.2])];
+  all.forEach(([draw, ...rest], i) => { const [x, y] = [(i % 4) * 420 + 190, Math.floor(i / 4) * 310 + 155]; show(x, y, 3.8, (q) => draw(q, 0, 0, ...rest)); show(x + 180, y + 90, 1, (q) => draw(q, 0, 0, ...rest)); });
+}
 document.title = 'done';
 </script>

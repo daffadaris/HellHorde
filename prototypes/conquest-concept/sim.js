@@ -3,7 +3,7 @@
 import { ENEMIES, KINDS, MEN, POWERS } from '../../js/data.js';
 import { C } from './config.js';
 import { MAP1 as M } from './map/layout.js';
-import { TRAILS } from './map/painter.js';
+import { ROADS } from './map/painter.js';
 import { homeside, nearest as areaAt } from './map/scene.js';
 
 export const STEP = 1 / 30;
@@ -19,7 +19,7 @@ export const NODES = [];
 {
   const near = (p, r) => NODES.reduce((best, n) => (far(n, p) < r && (!best || far(n, p) < far(best, p)) ? n : best), null);
   const link = (a, b) => { if (a !== b && !a.next.includes(b.i)) { a.next.push(b.i); b.next.push(a.i); } };
-  for (const road of [[...M.town.streets[0].slice().reverse()], ...TRAILS]) {
+  for (const road of [[...M.town.streets[0].slice().reverse()], ...ROADS]) {
     let [last, left] = [null, 0];
     road.forEach((p, i) => {
       const steps = i ? Math.ceil(Math.hypot(p[0] - road[i - 1][0], p[1] - road[i - 1][1]) / 2) : 1;
