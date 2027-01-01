@@ -43,6 +43,7 @@
 
 - **Start from `main`.** The branch `claude/loving-mendel-9ujwuj` has the same Conquest screens, but an older map, an older `js/` and an old loading picture. Don't merge it: everything of value in it is on `main`, apart from this file if it is not there yet.
 - Another session also works on `main`, and Conquest uses the game's own drawings from `js/`. A change there has broken Conquest once. `test/conquest.test.js` now fails when it can't start. Fetch before you push.
+- An iPhone can zoom into the page even though it is told not to, and makes only the long lines of text bigger when it lies on its side. Conquest stops both, and two fingers zoom a page out that is zoomed in all the same (`freeWhenZoomed` in `js/taps.js`, `.zoomed` in `index.html`). Not tried on a real iPhone yet.
 - `main` goes live by itself in about 20 seconds.
 - After a change in `map/painter.js`, `forms.js`, `look.js` or `layout.js`, run `node bake.mjs` and `node check.mjs` in `map/`.
 - `?test` in the address gives the page `window.battle`: the running game, `step(n)` to run ahead, and `screen(x, y)` for taps. With `STYLES` from `bot.mjs` a browser test can play a whole battle in seconds.

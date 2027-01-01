@@ -13,10 +13,12 @@
     --top: max(4px, env(safe-area-inset-top)); --left: max(8px, env(safe-area-inset-left)); --right: max(8px, env(safe-area-inset-right)); --bottom: max(6px, env(safe-area-inset-bottom)); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); color: var(--text); font: 500 14px/1.25 system-ui, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* or an iPhone on its side makes only the long lines bigger */
+  .zoomed, .zoomed * { touch-action: manipulation !important; } /* the page itself is zoomed in: let two fingers zoom it out */
   [hidden] { display: none !important; }
   canvas { display: block; flex: none; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; }
-  button { font: 400 18px/1.1 var(--title); color: var(--text); background: none; border: 10px solid transparent; border-image: var(--iron) 36 fill / 12px; min-width: 44px; min-height: 44px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; letter-spacing: .5px; text-shadow: var(--rim); touch-action: manipulation; cursor: pointer; }
+  button { font: 400 18px/1.1 var(--title); color: var(--text); background: none; border: 10px solid transparent; border-image: var(--iron) 36 fill / 12px; min-width: 44px; min-height: 44px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; letter-spacing: .5px; text-shadow: var(--rim); touch-action: pan-y; cursor: pointer; }
   button:active:not(:disabled) { transform: translateY(1px); filter: brightness(1.15); }
   button:focus-visible { outline: 2px solid #fff; border-radius: 9px; }
   button[aria-pressed=true] { border-image-source: var(--lit); }

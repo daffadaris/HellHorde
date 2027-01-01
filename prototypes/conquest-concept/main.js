@@ -9,7 +9,7 @@ import { burstOfIce, groundfire, strike } from './map/effects.js';
 import { BOOM_FRAMES, LOW, boom, iceField, icePicture, meteor, pictureAt } from '../../js/vfx.js';
 import { flier } from '../../js/relics.js';
 import { head, powerIcon, sign } from '../../js/icons.js';
-import { noTapZoom } from '../../js/taps.js';
+import { freeWhenZoomed, noTapZoom } from '../../js/taps.js';
 import { placeAt, steer } from '../../js/camera.js';
 import { isMuted, sound, toggleMute } from '../../js/sound.js';
 import { C } from './config.js';
@@ -521,6 +521,9 @@ function hint() {
 
 // ---------- taps ----------
 noTapZoom(document);
+const page = document.documentElement; const seen = window.visualViewport;
+freeWhenZoomed(page, seen); page.classList.toggle('zoomed', seen?.scale > 1.01); // it can be zoomed in from the start
+document.addEventListener('gesturestart', (event) => { if (!page.classList.contains('zoomed')) event.preventDefault(); }, { passive: false }); // an iPhone zooms the page with two fingers even where touch-action forbids it
 function order(s) {
   const q = send(game, s);
   selected = null;
