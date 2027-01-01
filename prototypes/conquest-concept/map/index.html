@@ -9,7 +9,7 @@
   import { RIVERS, ROOM, TAKEN, TRAILS } from './painter.js';
   import { clouds, homeside, nearest, puffs, target } from './scene.js';
   import * as F from './forms.js';
-  const outpost = (g, x, y, ours) => (ours ? F.fort : F.lair)(g, x, y);
+  const outpost = (g, x, y, ours) => F.outpost(g, x, y, !ours);
   const dig = (g, x, y, kind, built, burnt) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](g, x, y) : F.deposit(g, x, y, kind, burnt));
   const ask = new URLSearchParams(location.search);
   const mine = (ask.get('mine') || '').split(',').filter(Boolean).map(Number);

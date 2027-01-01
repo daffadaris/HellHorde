@@ -14,7 +14,7 @@
 
 - The map has four areas. Smoke hides everything in an area that hell holds, and opens only around your soldiers.
 - The town sends a squad now and then, each Barracks sends more. They gather at the outpost you took last. Each tap on crossed swords sends one squad there. A squad that waits 26 seconds goes by itself.
-- An outpost of hell has a crowd of devils around it. When it falls, the area is yours: the smoke rolls off, the land turns green, the water clean, and its building spots open.
+- An outpost is a stone tower with a bell. While hell holds it, its roof is burnt away and the bell lies on the ground. It has a crowd of devils around it. When it falls, the area is yours: the smoke rolls off, the land turns green, the water clean, and its building spots open.
 - Three areas have a hell gate. It stays open until squads and towers near it break it. Devils come out of every open gate all the time, some for the town, some for your closest outpost.
 - An outpost without soldiers loses health slowly, with a warning. If it falls, the area and everything built on it are lost.
 - Mines fill a stock every 3 seconds: gold, iron in the north, crystal in the south. Cannons need iron, Frost and Soul beams need crystal.
