@@ -53,8 +53,8 @@ let heart = CORES[0]; // the core that was tapped, where there are two
 let armed = null; // what the next tap on the map does: { power, x, y } calls down a power (one with a line is dragged from there `to` its end), { slot, x, y } sends a squad there
 const SPEEDS = { normal: 1, double: 2, triple: 3 }; // by their buttons
 const SPEED_KEY = 'hellhorde-speed'; // for the whole device, like the sound
-let speed = 1;
-try { speed = Object.values(SPEEDS).find((n) => n === Number(localStorage.getItem(SPEED_KEY))) ?? 1; } catch { /* storage blocked: starts at normal speed */ }
+let speed = SPEEDS.normal;
+try { speed = Object.values(SPEEDS).find((n) => n === Number(localStorage.getItem(SPEED_KEY))) ?? SPEEDS.normal; } catch { /* storage blocked: starts at normal speed */ }
 const AUTO_KEY = 'hellhorde-auto'; // for the whole device too
 const BREAK = 5; // seconds to repair and build before the horn sounds by itself
 let auto = false;
@@ -2229,8 +2229,8 @@ function updateMenu() {
     if (next[0]?.choice) note = next[1] ? 'Choose one, for good:' : 'It takes this form for good:';
     else if (!next.length && b.level === FORM_LEVEL - 1) note += '. Its next forms wait in the tech tree';
     options.push(...next);
-    if (gear(b).fame) for (const [who, h] of Object.entries(HEROES)) if (who !== b.hero) options.push({ name: h.name, info: h.short, more: `${HERO_TALE[who]}${game.phase === 'fight' ? '. Comes for the next wave' : ''}`, cost: 0, picture: () => manIcon(who, 40), act: () => invite(game, selected, who) });
-    if (b.post) options.push({ name: b.kind === 'cave' ? 'Move the giant' : b.kind === 'lodge' ? 'Move the rangers' : 'Move soldiers', info: 'Tap a place', more: 'Then tap the place to hold', cost: 0, picture: () => signIcon('flag', 34), act: () => aimSquad(selected) });
+    if (gear(b).fame) for (const [who, h] of Object.entries(HEROES)) if (who !== b.hero) options.push({ name: h.name, info: h.short, more: `${HERO_TALE[who]}${game.phase === 'fight' ? '. Comes for the next wave' : ''}`, picture: () => manIcon(who, 40), act: () => invite(game, selected, who) });
+    if (b.post) options.push({ name: b.kind === 'cave' ? 'Move the giant' : b.kind === 'lodge' ? 'Move the rangers' : 'Move soldiers', info: 'Tap a place', more: 'Then tap the place to hold', picture: () => signIcon('flag', 34), act: () => aimSquad(selected) });
   }
   if (doom) note = note ? `${note}. ${doom}` : `${doom}.`;
   const what = spot.place === 'wall' ? `wall${spot.section}` : selected;
@@ -2270,7 +2270,7 @@ function updateMenu() {
   showTip(options);
 }
 let shownOptions = [];
-const usable = (o) => !o.locked && o.cost <= game.gold;
+const usable = (o) => !o.locked && !(o.cost > game.gold); // what has no cost is free
 function point(name) {
   about = name;
   showTip(shownOptions);
@@ -2835,7 +2835,7 @@ function shortcut(key) {
   const take = (o) => { if (usable(o)) choose(o); else point(o.name); }; // the tooltip says what is missing
   if (cards && /^[1-9]$/.test(key)) {
     const card = cards[key - 1];
-    if (card && card.cost >= 0) take(card); // to sell takes two presses of its own key
+    if (card && !(card.cost < 0)) take(card); // to sell takes two presses of its own key
     return true;
   }
   const does = {
