@@ -18,7 +18,8 @@
 - Three areas have a hell gate. It stays open until squads and towers near it break it. Devils come out of every open gate all the time, some for the town, some for your closest outpost.
 - An outpost without soldiers loses health slowly, with a warning. If it falls, the area and everything built on it are lost.
 - Mines fill a stock every 3 seconds: gold, iron in the north, crystal in the south. Cannons need iron, Frost and Soul beams need crystal.
-- Two of six powers, picked before the battle. Mana fills by itself.
+- Two of six powers, picked before the battle. Mana fills by itself. Their two large buttons stand at the bottom left.
+- All other bars, menus and messages look like those of the game: heart, gates and hell's strength in the middle, cards in two columns, sound and a new start behind the pause button.
 - Shut all three hell gates to win. The town falls when its heart is empty. No boss on this map.
 
 ## Scale
