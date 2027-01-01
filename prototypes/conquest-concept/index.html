@@ -22,17 +22,17 @@
   button[aria-pressed=true] { border-image-source: var(--lit); }
   .primary { border-image-source: var(--hot); }
   .plaque { background: var(--ink); border: 3px solid; border-color: #b4b4b9 #85858b #5c5c62 #a0a0a6; border-radius: 9px; box-shadow: 0 0 0 2px #0f0b0b, inset 0 0 0 1.5px #0f0b0b; }
-  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: start; gap: 8px; pointer-events: none; padding: var(--top) var(--right) 0 var(--left); }
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: start; gap: 8px; pointer-events: none; padding: var(--top) var(--right) 0 var(--left); }
   #hud button { pointer-events: auto; }
-  #purse { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px 0 8px; white-space: nowrap; }
-  #gold { display: block; color: var(--gold); font: 400 22px/1 var(--title); min-width: 38px; }
-  #income { display: block; color: var(--dim); font-size: 12px; }
+  #purse { justify-self: start; display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px 0 8px; white-space: nowrap; }
+  #gold { display: block; color: var(--gold); font: 400 21px/1 var(--title); min-width: 38px; }
+  #income { display: block; color: var(--dim); font-size: 11px; line-height: 1.1; }
   #state { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; }
   #state > div { display: flex; align-items: center; gap: 6px; }
   .bar { position: relative; display: grid; place-items: center; width: 96px; height: 20px; background: #0f0b0b; border: 2px solid var(--line); border-radius: 5px; overflow: hidden; font: 400 14px/1 var(--title); }
   .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#ffffff66 45%, #0000 45%), var(--fill); }
   .bar b { position: relative; font-weight: 400; text-shadow: var(--rim); white-space: nowrap; }
-  #time { display: flex; }
+  #time { justify-self: end; display: flex; }
   #menu { position: fixed; top: calc(var(--top) + 48px); width: min(46vw, 330px); max-height: calc(100% - 56px); overflow: hidden auto; scrollbar-width: thin; touch-action: pan-y; border: 8px solid transparent; border-image: var(--panel) 84 fill / 28px / 4px round; padding: 4px; display: flex; flex-direction: column; gap: 1px; }
   #menu.left { left: var(--left); } #menu.right { right: var(--right); }
   #menu > * { flex: none; }
@@ -76,14 +76,18 @@
     #cover { gap: 6px; padding-top: 7px; padding-bottom: 6px; } #cover h1 { font-size: 30px; } #cover p { font-size: 14px; } #cover h2 { margin-bottom: 3px; font-size: 17px; }
     #cover li { font-size: 12.5px; line-height: 1.2; gap: 9px; } #cover li canvas { zoom: .8; } #cover .primary { min-height: 44px; font-size: 22px; }
     #choice button { min-width: 84px; min-height: 56px; font-size: 13px; gap: 0; } #choice canvas { zoom: .74; } #cover > div:not(#intro) #choice { grid-template-columns: repeat(6, 1fr); }
-    #menu { border-width: 6px; padding: 3px; max-height: calc(100% - var(--top) - 50px); }
+    #purse, #state { height: 34px; border-width: 2px; } #purse > div { display: flex; align-items: center; gap: 7px; } #gold { font-size: 20px; } #coin canvas { zoom: .86; } #state canvas { zoom: .84; } .good b, #gates { font-size: 18px; } .bar { height: 17px; font-size: 13px; }
+    #hud button { position: relative; min-height: 38px; height: 38px; margin-top: -2px; border-width: 7px; } #hud button::after { content: ""; position: absolute; inset: -10px -7px; } /* easy to hit all the same */
+    #toast { font-size: 21px; } #toast small { margin-top: 1px; font-size: 12px; }
+    #menu { top: calc(var(--top) + 40px); border-width: 6px; padding: 3px; max-height: calc(100% - var(--top) - 42px); }
     #menu.build { width: min(50vw, 360px); padding-right: 44px; } #menu.build header { position: absolute; top: 2px; right: 2px; padding: 0; margin: 0; } #menu.build header > span { display: none; }
     #menu.build .option { flex: 0 1 42px; min-height: 36px; padding-bottom: 3px; border-width: 3px 9px; font-size: 16px; line-height: 1; } #menu.build small { font-size: 11.5px; line-height: 1.1; } #menu.build .option > canvas { zoom: .88; } #menu.build .price { font-size: 17px; }
     #hint { max-width: 74vw; padding: 5px 12px; font-size: 13px; }
   }
   @media (max-height: 620px) and (max-aspect-ratio: 1/1) { #cover { gap: 6px; } #cover h1 { font-size: 34px; } #cover li { font-size: 13px; } #cover .primary { min-height: 46px; } }
   @media (max-width: 720px) { #state { gap: 6px; padding: 0 6px; } .bar { width: 66px; } #income { display: none; } #purse { padding: 0 8px 0 4px; gap: 3px; } #hud { gap: 4px; } }
-  @media (max-width: 620px) { #hud { flex-wrap: wrap; } #state { order: 3; width: 100%; justify-content: space-between; } }
+  @media (max-width: 1000px) { #hud { grid-template-columns: 1fr auto auto; } } /* the middle one stays put while the purse grows */
+  @media (max-width: 620px) { #hud { grid-template-columns: 1fr auto; } #state { order: 3; grid-column: 1 / -1; justify-content: space-between; } }
   @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
 </style>
 </head>
