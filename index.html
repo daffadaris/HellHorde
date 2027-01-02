@@ -17,6 +17,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); color: var(--text);
     font: 500 14px/1.25 system-ui, "Segoe UI", Roboto, sans-serif; font-variant-numeric: lining-nums tabular-nums; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* or an iPhone on its side makes only the long lines bigger */
   .zoomed, .zoomed * { touch-action: manipulation !important; } /* the page itself is zoomed in: let two fingers zoom it out */
   [hidden] { display: none !important; }
   canvas { display: block; flex: none; }
