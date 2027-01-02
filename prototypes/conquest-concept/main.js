@@ -15,9 +15,9 @@ import { isMuted, sound, toggleMute } from '../../js/sound.js';
 import { C } from './config.js';
 import { BIG, MAP1 as M } from './map/layout.js';
 import { MOVED, SPANS, WATER } from './map/painter.js';
-import { billow, hellfire, homeside, nearest, puffs, smoke, target } from './map/scene.js';
+import { puffs, target } from './map/scene.js';
 import * as F from './map/forms.js';
-import { AREAS, MUSTERS, NODES, POWER_LIST, SITES, SPOTS, STEP, TO, TOWERS, build, canPay, cast, create, holds, income, open, priceOf, rally, ready, sell, send, shut, step, upgrade } from './sim.js';
+import { AREAS, POWER_LIST, SITES, SPOTS, STEP, TOWERS, aimAt, build, canPay, cast, create, full, holds, income, middleOf, open, order, priceOf, sell, shut, step, strength, upgrade } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -31,6 +31,7 @@ await document.fonts.load('20px Bangers').catch(() => {});
 let powers = ['smite', 'meteor'];
 let game = create(Date.now() % 1e6, powers);
 let [clock, owed, speed, covered, selected, armed] = [0, 0, 1, true, null, null];
+let chosen = null; // the company that waits for a place to go to
 const isGate = (s) => s >= AREAS.length;
 
 // ---------- the screen ----------
@@ -85,7 +86,7 @@ function picture(type, v, pose, way, level) {
 /** A picture of something that stands on the land, painted in the measure of map/, which is BIG times that of the battle. */
 function thing(key, r, paint) { return sprite(key, r / BIG, (g) => { g.scale(1 / BIG, 1 / BIG); paint(g); }); }
 const wayOf = (a) => ((Math.round((a / (Math.PI * 2)) * WAYS) % WAYS) + WAYS) % WAYS;
-const [landC, maskC, smokeC] = [canvas(), canvas(), canvas()];
+const [landC, maskC] = [canvas(), canvas()];
 function resize() {
   const { x0, x1, y0, y1 } = M.view;
   const top = $('hud').getBoundingClientRect().bottom + 2;
@@ -94,11 +95,11 @@ function resize() {
   const ox = inside((x0 + x1 - w / css) / 2, w / css, P.x0, P.x1);
   const oy = inside(y0 - top / css - ((h - top) / css - (y1 - y0)) / 2, h / css, P.y0, P.y1);
   const k = Math.min(css * Math.min(devicePixelRatio || 1, 2), 4);
-  for (const c of [view, landC, smokeC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
+  for (const c of [view, landC]) { c.width = Math.ceil(w / css * k); c.height = Math.ceil(h / css * k); }
   whole = { css, k, ox, oy, w: w / css / 2, h: h / css / 2 };
   if (eye.z === 1) wholeMap(); else look(eye);
   maskC.width = Math.ceil(view.width / 2); maskC.height = Math.ceil(view.height / 2);
-  paintSprites(); paintLand(); paintSmoke(0, true);
+  paintSprites(); paintLand();
 }
 /** A picture painted once at the sharpness of the screen, `r` around its middle. */
 function sprite(key, r, paint) {
@@ -155,39 +156,6 @@ function spread(dt) {
   return moved;
 }
 
-// ---------- the smoke: heaps that roll away from your soldiers, and off the land you take ----------
-let heaps = new Map();
-let ground = { embers: [], fires: [] };
-let hiddenNow = '';
-function dress(hidden, at) { // which heaps there are, after an area changed hands
-  const s = hidden.length ? smoke(hidden) : { embers: [], fires: [], heaps: [] };
-  const old = heaps; heaps = new Map();
-  for (const [x, y, size, id] of s.heaps) { const was = old.get(id); heaps.set(id, { x, y, k: size, id, s: was ? was.s * (was.k / size) : 0, goal: 1, wait: was || !at ? 0 : Math.hypot(x - at[0], y - at[1]) / 300 }); }
-  for (const [id, h] of old) if (!heaps.has(id)) { h.goal = 0; h.wait = at ? Math.hypot(h.x - at[0], h.y - at[1]) / 300 : 0; heaps.set(id, h); }
-  heaps = new Map([...heaps].sort(([p], [q]) => hash(p, 5) - hash(q, 5)));
-  ground = { embers: s.embers, fires: s.fires };
-}
-function paintSmoke(dt, now) {
-  const hidden = AREAS.flatMap((_, a) => (holds(game, a) ? [] : [a]));
-  const key = hidden.join();
-  if (key !== hiddenNow) { const turned = AREAS.findIndex((_, a) => hiddenNow.includes(a) !== key.includes(a)); dress(hidden, now ? null : AREAS[turned]?.outpost); hiddenNow = key; }
-  const eyes = game.troops.filter((t) => !homeside(t.x, t.y) && !holds(game, nearest(t.x, t.y)));
-  const fights = AREAS.flatMap((a, i) => (!holds(game, i) && watched(i) ? [a.outpost] : [])); // the whole outpost shows while they fight for it
-  const clear = (x, y, r) => fights.some(([u, v]) => (u - x) ** 2 + (v - y) ** 2 < (r + 30) ** 2) || eyes.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < r * r);
-  const g = smokeC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, smokeC.width, smokeC.height); g.setTransform(k, 0, 0, k, -ox * k, -oy * k);
-  g.save(); g.beginPath(); g.rect(P.x0, P.y0, P.x1 - P.x0, P.y1 - P.y0); g.clip(); // no further than the painted land
-  hellfire(g, ground, (o) => { o[4] = now ? 0 : clear(o[0], o[1], 62) ? 1.1 : (o[4] ?? 1.1) - dt; const s = clear(o[0], o[1], 62) || o[4] > 0 ? 0 : 1; o[3] = now ? s : (o[3] ?? 0) + Math.max(-dt * 4, Math.min(dt * 1.2, s - (o[3] ?? 0))); return o[3]; });
-  for (const [id, h] of heaps) {
-    const goal = h.goal && clear(h.x, h.y, 30 + 30 * h.k) ? 0 : h.goal;
-    if (now) h.s = goal; else if ((h.wait -= dt) <= 0) h.s += Math.max(-dt * 2.6, Math.min(dt * 1.1, goal - h.s));
-    if (h.s <= 0.02) { if (!h.goal) heaps.delete(id); continue; }
-    const drift = calm ? 0 : Math.sin(clock * 0.7 + id) * 1.6;
-    const swell = calm ? 1 : 1 + Math.sin(clock * 0.9 + id * 1.7) * 0.02;
-    put(sprite(`heap${id % 9}`, 74, (c) => billow(c, 0, 0, 1.4, id % 9)), h.x + drift, h.y, (h.k / 1.4) * h.s * swell, false, 0, g);
-  }
-  g.restore();
-}
-
 // ---------- effects ----------
 let [booms, dead, streaks, words, marches, ices, riders, shake] = [[], [], [], [], [], [], [], 0];
 const play = (tone, x, y, r, life = 0.45, wait = 0, turn = 0) => { if (booms.length < 90) booms.push({ tone, x, y, r, life, turn, t: -wait }); };
@@ -206,8 +174,8 @@ const NEWS = [
   ['The Heights are yours!', 'The biggest gate of hell stands here. Shut it'],
 ];
 const SHOW = {
-  death(e) { if (dead.length < 160) dead.push({ ...e, level: 1, t: 0 }); sound('death'); },
-  man(e) { dead.push({ ...e, of: 'footman', t: 0 }); },
+  death(e) { if (dead.length > 40) dead.shift(); dead.push({ ...e, level: 1, t: 1.2 }); sound('death'); },
+  man(e) { dead.push({ ...e, of: 'footman', t: 0.2 }); },
   leave(e) { play('dawn', e.x, e.y, 10, 0.8); },
   shot(e) {
     const [x, y] = muzzle(e.i);
@@ -218,9 +186,10 @@ const SHOW = {
   load(e) { const s = SPOTS[e.i]; shout(`+${e.much}`, s.x, s.y - 15, GOOD[e.good][1]); },
   blast(e) { play('fire', e.x, e.y, e.r, 0.5); sound('blast'); },
   spit(e) { play('dark', e.x, e.y, e.r * 0.8, 0.7); shake = Math.max(shake, 2); sound('blast'); },
+  broken(e) { toast(`Company ${e.no} has fallen`, 'New men gather at home', '#ff7a3a'); sound('alarm'); },
   heart(e) { play('dark', e.x, e.y, 10, 0.5); shake = Math.max(shake, 1.5); sound('alarm'); },
   taken(e) { const [x, y] = [SITES[e.a].x, SITES[e.a].y]; play('slam', x, y, 28, 0.9); play('dawn', x, y, 34, 1.2, 0.2); shake = 5; sound('cleared'); toast(...NEWS[e.a]); setTimeout(() => sound('roar'), 1800); },
-  raided(e) { toast(`${AREAS[e.i].name} is under attack!`, 'Tap your outpost to send a squad back', '#ff7a3a'); sound('alarm'); },
+  raided(e) { toast(`${AREAS[e.i].name} is under attack!`, 'Send a company back', '#ff7a3a'); sound('alarm'); },
   retaken(e) { toast(`Hell took ${AREAS[e.a].name} back`, e.fell ? `${e.fell} of your buildings fell with it` : 'Take it again', '#ff7a3a'); shake = 6; sound('smash'); },
   fell(e) { play('slam', e.x, e.y, 17, 0.9); },
   shut(e) { for (let i = 0; i < 7; i++) play(i % 2 ? 'fire' : 'dark', e.x + Math.cos(i) * 10, e.y + Math.sin(i * 2) * 9, 22, 0.8, i * 0.09); shake = 8; sound('won'); const n = M.gates.length - shut(game); if (n) toast('A hell gate is shut!', `${n} left. Hell gets angrier`); },
@@ -273,7 +242,7 @@ function drawUnit(o, part) {
   const gap = Math.atan2(Math.sin(o.aim - (o.looks ?? o.aim)), Math.cos(o.aim - (o.looks ?? o.aim))); o.looks = (o.looks ?? o.aim) + gap * turning;
   if (!inSight(x, y, 20)) return;
   const still = o.held > 0 || (o.x === o.px && o.y === o.py);
-  const pace = o.q ? C.march * 1.5 : o.def.speed * C.pace;
+  const pace = o.def.speed ? o.def.speed * C.pace : C.march * 1.5;
   const pose = o.busy ? (o.cool > 0.72 ? POSES.blow : o.cool < 0.35 ? POSES.windup : POSES.walk) : o.hurt > 0 && o.def.size < 4 ? POSES.hurt : POSES.walk + (still ? 0 : Math.floor((clock * pace * 0.62) / o.def.size + o.id) % 4);
   const p = picture(o.type, o.id % LOOKS, pose, wayOf(o.looks), Math.max(1, Math.min(3, o.level ?? 1)));
   const w = p.size / grain;
@@ -313,14 +282,32 @@ const warn = (g) => { ink(g, shape([0, -8], [8, 6.5], [-8, 6.5]), '#ffb62e', 1);
 function outline(x, y, rx, ry, color) { for (const [w, c] of [[2.8, INK], [1.4, color]]) { ctx.lineWidth = w * mark(); ctx.strokeStyle = c; ctx.stroke(ellipse(x, y, rx, ry)); } }
 const watched = (s) => game.troops.some((t) => Math.hypot(t.x - SITES[s].x, t.y - SITES[s].y) < 76);
 /** Where the sign of a place to attack hangs, and how large it is. */
-function signAt(s) { const { x, y } = SITES[s]; const t = mark(); if (isGate(s)) return [x - 19 - 11 * t, y - 12, 0.66 * t]; return watched(s) ? [x + 18 + 13 * t, y - 16, 0.66 * t] : [x, y, t]; }
+function signAt(s) { const { x, y } = SITES[s]; const t = mark(); if (isGate(s)) return [x - 19 - 11 * t, y - 12, 0.66 * t]; return [x + 18 + 13 * t, y - 16, (watched(s) ? 0.66 : 0.9) * t]; }
+
+/** The flag of a company: its number, and how full it is with men. */
+const CLOTH = ['#3f86e0', '#f2ead8', '#1fa79a', '#8a55d8', '#3f9a3a', '#22468f'];
+let flags = [];
+function banner(g, no, part, picked) {
+  const c = CLOTH[no - 1]; const cloth = (top) => shape([-9.5, top], [9.5, top], [9.5, 6.5], [0, 10.5], [-9.5, 6.5]);
+  if (picked) ink(g, shape([-13, -12.5], [13, -12.5], [13, 8.6], [0, 14.4], [-13, 8.6]), '#ffd23a', 1.6);
+  ink(g, cloth(-9), '#3a2b2a', 1.8);
+  g.save(); g.clip(cloth(-9)); g.fillStyle = c; const top = -9 + 19.5 * (1 - part); g.fillRect(-10, top, 20, 30); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(-10, top, 20, 1.6); g.restore();
+  g.font = '15px Bangers'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3.4; g.strokeStyle = INK; g.strokeText(`${no}`, 0, 5); g.fillStyle = '#fff'; g.fillText(`${no}`, 0, 5);
+}
+const fights = (c) => game.time - c.fought < 1.2;
+function drawFlag({ c, x, y }) {
+  const part = Math.round((c.men.length / strength(game, c)) * 12) / 12; const t = mark(); const picked = chosen === c.id;
+  line(ctx, [[x, y + 8 * t], [x, y + 17 * t]], 3 * t, INK); line(ctx, [[x, y + 8 * t], [x, y + 16.5 * t]], 1.4 * t, '#c9a26a');
+  put(sprite(`flag${c.no}${part}${picked}`, 18, (g) => banner(g, c.no, part, picked)), x, y, t * (picked && !calm ? 1.12 + Math.sin(clock * 7) * 0.06 : 1.05));
+  if (fights(c) && !calm && part < 0.4 && Math.floor(clock * 5) % 2) put(sprite('warn', 10, warn), x + 13 * t, y - 8 * t, t * 0.8);
+}
 
 /** Places out of sight that can be attacked, or that hell attacks: where their sign stands at the edge of the screen, and which way they lie. */
 let edges = [];
 function beyond(free) {
   if (eye.z < 1.05) return [];
-  const list = []; const r = 15 / css; const [w, h] = [innerWidth / css, innerHeight / css]; const small = innerHeight < 500;
-  const box = [ox + 34 / css, oy + (small ? 78 : 96) / css, ox + w - 34 / css, oy + h - 34 / css];
+  const list = []; const r = 15 / css; const right = 60 / css; const [w, h] = [innerWidth / css, innerHeight / css]; const small = innerHeight < 500;
+  const box = [ox + 34 / css, oy + (small ? 78 : 96) / css, ox + w - 24 / css - right, oy + h - 34 / css];
   SITES.forEach((s, i) => {
     const o = game.sites[i]; const alarm = o.ours && o.hp < o.max * 0.9;
     if (o.hp <= 0 || (o.ours ? !alarm : !free || !open(game, i))) return;
@@ -345,7 +332,7 @@ function draw(part) {
   for (const d of dead) {
     const [x, y] = footing(d.x, d.y); if (!inSight(x, y, 20)) continue;
     const n = Math.round(d.x * 7 + d.y * 3); const p = picture(d.of, Math.abs(n) % LOOKS, POSES.dead, wayOf(hash(n, 3) * 6.28), Math.max(1, Math.min(3, d.level ?? 1))); const w = p.size / grain;
-    ctx.globalAlpha = Math.min(1, (2.4 - d.t) * 1.2);
+    ctx.globalAlpha = Math.min(0.5, (2.4 - d.t) * 0.7);
     ctx.drawImage(p.c, p.x, p.y, p.size, p.size, x - w / 2, y - w / 2, w, w);
   }
   ctx.globalAlpha = 1;
@@ -357,14 +344,14 @@ function draw(part) {
     const range = b && KINDS[b.kind]?.steps[b.level - 1].rate ? KINDS[b.kind].steps[b.level - 1].range : 0;
     if (range) { ctx.fillStyle = 'rgba(255,240,215,.1)'; ctx.fill(ellipse(s.x, s.y, range)); outline(s.x, s.y, range, range, '#fff3e0'); }
   }
-  for (const m of marches) { // steps along the road, from the squad to where it was sent
+  for (const m of marches) { // steps along the road, from the company to where it was sent
     ctx.globalAlpha = Math.min(1, (m.life - m.t) * 2);
     m.at.forEach((q, i) => { if (i > (m.t / m.life) * m.at.length * 1.8) return; ctx.fillStyle = INK; ctx.fill(ellipse(q.x, q.y, 3.4 * mark())); ctx.fillStyle = '#ffd23a'; ctx.fill(ellipse(q.x, q.y, 2.4 * mark())); });
   }
   ctx.globalAlpha = 1;
 
-  const [walkers, fliers] = [[...game.devils.filter((e) => !e.def.flies), ...game.troops], game.devils.filter((e) => e.def.flies)]; elbow(walkers); elbow(fliers);
-  for (const o of walkers.sort((p, q) => p.def.size - q.def.size || p.id - q.id)) drawUnit(o, part); // the small ones under the large ones
+  const [walkers, fliers] = [[...game.devils.filter((e) => !e.def.flies), ...game.troops], game.devils.filter((e) => e.def.flies)]; elbow(fliers);
+  for (const o of walkers.sort((p, q) => Boolean(p.level) - Boolean(q.level) || p.def.size - q.def.size || p.id - q.id)) { o.sx = o.sy = 0; drawUnit(o, part); } // the devils under your men, the small ones under the large ones
   standing();
   for (const f of game.fires) if (f.wait <= 0) { const beat = Math.floor(clock * 14 + f.x) % 3; put(sprite(`fire${beat}`, 24, (g) => groundfire(g, beat)), f.x, f.y, Math.min(0.85, f.left)); }
   for (const e of fliers) { ctx.fillStyle = 'rgba(30,14,20,.26)'; ctx.fill(ellipse(e.x + e.sx + 6, e.y + e.sy + 5, 3.6)); }
@@ -378,11 +365,10 @@ function draw(part) {
   for (const o of streaks) { ctx.globalAlpha = 1 - o.t / o.life; ctx.lineCap = 'round'; const p = 0.35 + (o.t / o.life) * 0.65; const x = o.x + (o.to[0] - o.x) * p; const y = o.y + (o.to[1] - o.y) * p; const q = Math.max(0, p - 0.4); for (const [w, c] of [[1.9, INK], [0.95, '#ffe9a8']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(o.x + (o.to[0] - o.x) * q, o.y + (o.to[1] - o.y) * q); ctx.lineTo(x, y); ctx.stroke(); } }
   ctx.globalAlpha = 1;
   drawBooms(false);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(smokeC, sx, sy); ctx.setTransform(k, 0, 0, k, -ox * k + sx, -oy * k + sy);
 
-  // Over the smoke: what you can do, and how the fights go.
+  // Over the land: what you can do, and how the fights go.
   if (game.phase === 'play') SPOTS.forEach((s, i) => { if (!game.built[i] && holds(game, s.area) && reach[Math.max(0, s.area)] > 300 * (s.area >= 0) && canPay(game, s.place === 'mine' ? priceOf(s.good) : priceOf('bolt'))) put(sprite('plus', 9, plus), s.x + (s.place === 'mine' ? 16 : 0), s.y - (s.place === 'mine' ? 12 : 0), mark() * (calm ? 1 : 1 + Math.sin(clock * 4 + i) * 0.08) * (s.place === 'mine' ? 1.1 : 0.9)); });
-  const free = ready(game).length;
+  const free = game.companies.some((c) => c.men.length);
   SITES.forEach((s, i) => {
     const o = game.sites[i];
     if (o.ours) { if (o.hp < o.max - 1) { bar(s.x, s.y - 26, 34, o.hp / o.max, o.hp < 45 ? '#ff5a3a' : '#ffb62e'); if (o.hp < o.max * 0.9 && (calm || Math.floor(clock * 3) % 2)) put(sprite('warn', 10, warn), s.x - 17 - 11 * mark(), s.y - 25, mark()); } return; }
@@ -390,13 +376,15 @@ function draw(part) {
     if (o.hp < o.max && (isGate(i) || watched(i))) bar(s.x, Math.max(M.view.y0 + 3, s.y - 29), 34, o.hp / o.max, '#ff7a3a');
     const [x, y, size] = signAt(i);
     ctx.globalAlpha = free ? 1 : 0.62;
-    put(sprite('target', 40, (g) => target(g, 0, 0)), x, y + (calm || !free ? 0 : Math.sin(clock * 4 + i) * 1.4 * mark()), size);
+    put(sprite('target', 40, (g) => target(g, 0, 0)), x, y + (calm || chosen === null ? 0 : Math.sin(clock * 4 + i) * 1.4 * mark()), size);
     ctx.globalAlpha = 1;
   });
-  if (free && game.phase === 'play') { // how many squads wait at the front
-    const r = rally(game); const [x, y] = r === null ? [MUSTERS.x, MUSTERS.y - 20] : [SITES[r].x - 17 - 9 * mark(), SITES[r].y - 20];
-    put(sprite('ready', 12, (g) => { ink(g, ellipse(0, 0, 9.4), '#3f86e0', 1.5); }), x, y, mark()); word(`${free}`, x, y + 4.4 * mark(), 13, '#fff');
+  flags = game.companies.filter((c) => c.men.length).map((c) => { const q = middleOf(c); return { c, x: q.x, y: q.y - 17 * mark() }; });
+  for (let n = 0; n < 6; n++) for (const f of flags) for (const o of flags) { // flags of companies that stand close stay readable
+    const near = 21 * mark() - Math.hypot(o.x - f.x, o.y - f.y); if (o.c.no <= f.c.no || near <= 0) continue;
+    const side = o.x < f.x ? -1 : 1; f.x -= (side * near) / 2; o.x += (side * near) / 2;
   }
+  for (const f of flags) drawFlag(f);
   for (const m of meteors) { const p = 1 - m.t / m.life; ctx.fillStyle = `rgba(30,14,20,${0.42 - p * 0.3})`; ctx.fill(ellipse(m.x, m.y, 34 - p * 20)); const beat = Math.floor(clock * 14) % 3; put(sprite(`meteor${beat}`, 74, (g) => { g.translate(-17, 30); meteor(g, beat); }), m.x + 90 * p + 17, m.y - 150 * p - 30); }
   for (const o of riders) {
     const u = Math.min(o.at.length - 1.001, Math.max(0, (o.t / o.life) * (o.at.length - 1))); const i = Math.floor(u); const [a, b] = [o.at[i], o.at[i + 1] ?? o.at[i]];
@@ -453,21 +441,42 @@ function updateHud() {
   meter('hell', Math.ceil((gates.reduce((n, s) => n + Math.max(0, s.hp) / s.max, 0) / gates.length) * 100), 100);
   for (const [id, n] of Object.entries(SPEEDS)) $(id).ariaPressed = `${speed === n}`;
   const h = hint(); $('hint').hidden = !h || covered || selected !== null || Boolean(armed); if (h) text('hint', h.text);
+  if (chosen !== null && sent) { $('hint').hidden = false; text('hint', `Tap where company ${game.companies.find((c) => c.id === chosen)?.no} should go`); }
   if (armed) { $('hint').hidden = false; text('hint', armed === 'dragon' ? 'Tap the road the dragon should burn' : `Tap where to use ${POWERS[armed].name}`); }
   for (const b of $('powers').children) { const p = POWERS[b.dataset.power]; const part = Math.min(1, game.mana / p.mana); b.ariaDisabled = `${part < 1}`; b.ariaPressed = `${armed === b.dataset.power}`; b.querySelector('i').style.height = `${100 - part * 100}%`; }
-  $('powers').hidden = covered;
+  $('powers').hidden = covered; drawCompanies();
   drawMenu();
 }
 function drawPowers() { // two large buttons; the shade on them sinks as the mana fills
   $('powers').replaceChildren(...powers.map((p) => { const b = el('button', { ariaLabel: `${POWERS[p].name}, ${POWERS[p].mana} mana`, title: `${POWERS[p].name}: ${POWERS[p].blurb}`, onclick: () => arm(p) }, icon(40, 10.4, (g) => powerIcon(g, p)), el('i'), el('small', { textContent: POWERS[p].short ?? POWERS[p].name })); b.dataset.power = p; return b; }));
 }
-function arm(p) { if (covered || game.phase !== 'play') return; if (game.mana < POWERS[p].mana) { toast('Not enough mana', 'It fills by itself'); return; } armed = armed === p ? null : p; selected = null; sound('spell'); updateHud(); }
+/** One button for each company, at the right edge: one tap chooses it, a second one goes to where it stands. */
+const chips = new Map(); // a button stays as long as its company, so that a tap or the keyboard never loses it
+function drawCompanies() {
+  const box = $('companies'); box.hidden = covered || game.phase !== 'play';
+  for (const [id, b] of chips) if (!game.companies.some((c) => c.id === id)) { b.remove(); chips.delete(id); }
+  for (const c of [...game.companies].sort((a, b) => a.no - b.no)) {
+    let b = chips.get(c.id);
+    if (!b) {
+      b = el('button', {});
+      const press = () => { if (chosen === c.id) { const q = middleOf(c); glideTo(q.x, q.y, Math.max(eye.z, NEAR() * 1.5)); } else choose(c); updateHud(); };
+      b.onpointerdown = (e) => { e.preventDefault(); press(); }; b.onclick = (e) => { if (!e.detail) press(); };
+      chips.set(c.id, b); box.insertBefore(b, [...box.children].find((o) => o.no > c.no) ?? null); b.no = c.no;
+    }
+    const most = strength(game, c); const now = `${c.men.length} ${most} ${chosen === c.id} ${fights(c)}`;
+    if (b.dataset.now === now) continue;
+    b.dataset.now = now; b.ariaLabel = `Company ${c.no}, ${c.men.length} of ${most} men${fights(c) ? ', fighting' : ''}`; b.ariaPressed = `${chosen === c.id}`; b.className = fights(c) ? 'fights' : '';
+    b.replaceChildren(icon(34, 14.6, (g) => banner(g, c.no, c.men.length / most, false)));
+  }
+}
+function choose(c) { chosen = c ? c.id : null; selected = null; armed = null; if (c) sound('chip'); }
+function arm(p) { if (covered || game.phase !== 'play') return; if (game.mana < POWERS[p].mana) { toast('Not enough mana', 'It fills by itself'); return; } armed = armed === p ? null : p; selected = null; chosen = null; sound('spell'); updateHud(); }
 const ABOUT = {
-  barracks: (l) => `${C.squad[l - 1].men} soldiers every ${C.squad[l - 1].every} s`, bolt: (l) => `${KINDS.bolt.steps[l - 1].dmg} to ${KINDS.bolt.steps[l - 1].pierce} in a line, flyers too`, cannon: (l) => `${KINDS.cannon.steps[l - 1].dmg} to a crowd`,
+  barracks: (l) => `A company of ${C.company[l - 1].men}, a new man every ${C.company[l - 1].every} s`, bolt: (l) => `${KINDS.bolt.steps[l - 1].dmg} to ${KINDS.bolt.steps[l - 1].pierce} in a line, flyers too`, cannon: (l) => `${KINDS.cannon.steps[l - 1].dmg} to a crowd`,
   frost: (l) => `Slows them by ${Math.round(KINDS.frost.steps[l - 1].slow * 100)}%`, beam: (l) => `${KINDS.beam.steps[l - 1].dmg * 4} a second to one`,
   gold: () => `+${C.mines.gold.load} every ${C.every} s`, iron: () => `+${C.mines.iron.load} every ${C.every} s, for Cannons`, crystal: () => `+${C.mines.crystal.load} every ${C.every} s, for Frost and Soul beams`,
 };
-const GOOD_AT = { barracks: 'Soldiers', bolt: 'Hits a line', cannon: 'Hits many', frost: 'Slows all', beam: 'Melts one' };
+const GOOD_AT = { barracks: 'A company', bolt: 'Hits a line', cannon: 'Hits many', frost: 'Slows all', beam: 'Melts one' };
 const pips = (level, top) => el('span', { className: 'pips', ariaLabel: `Level ${level} of ${top}` }, ...Array.from({ length: top }, (_, i) => el('i', { className: i < level ? 'on' : '' })));
 const topLevel = (kind, n = 1) => (priceOf(kind, n + 1) ? topLevel(kind, n + 1) : n);
 const MINES = { gold: 'Stamp mill', iron: 'Iron furnace', crystal: 'Crystal crane' };
@@ -481,11 +490,12 @@ function drawMenu() {
   if (!b && !holds(game, s.area)) { selected = null; return; }
   const better = b && priceOf(b.kind, b.level + 1);
   const options = b ? [
+    ...(b.company?.men.length ? [{ name: `Send company ${b.company.no}`, info: 'Then tap a place', cost: {}, back: true, calls: true, pic: () => icon(34, 14.6, (g) => banner(g, b.company.no, 1, false)), act: () => { choose(b.company); return true; } }] : []),
     ...(better ? [{ name: 'Upgrade', info: ABOUT[b.kind](b.level + 1), cost: better, pic: () => kindIcon(b.kind, b.level + 1), act: () => upgrade(game, i) }] : []),
     { name: 'Sell', info: 'Frees this place', cost: { gold: Math.floor(b.spent * C.sell) }, back: true, pic: () => icon(34, 10.4, GOODS.gold), act: () => sell(game, i) },
-  ] : (s.place === 'mine' ? [s.good] : TOWERS).map((kind) => ({ name: nameOf(kind), info: s.place === 'mine' ? ABOUT[kind](1) : GOOD_AT[kind], title: ABOUT[kind](1), cost: priceOf(kind), pic: () => kindIcon(kind), act: () => build(game, i, kind) }));
-  const can = (o) => o.back || canPay(game, o.cost);
-  const now = JSON.stringify([i, b?.kind, b?.level, options.map((o) => o.back || Object.entries(o.cost).map(([r, v]) => game[r] >= v))]);
+  ] : (s.place === 'mine' ? [s.good] : TOWERS).map((kind) => ({ name: nameOf(kind), info: s.place === 'mine' ? ABOUT[kind](1) : kind === 'barracks' && full(game) ? 'You have 6 already' : GOOD_AT[kind], title: ABOUT[kind](1), cost: priceOf(kind), pic: () => kindIcon(kind), act: () => build(game, i, kind) }));
+  const can = (o) => o.back || (canPay(game, o.cost) && !(o.name === KINDS.barracks.name && full(game)));
+  const now = JSON.stringify([i, b?.kind, b?.level, Boolean(b?.company?.men.length), full(game), options.map((o) => o.back || Object.entries(o.cost).map(([r, v]) => game[r] >= v))]);
   if (now === menuShown) return;
   menuShown = now;
   const [at, wide] = [(s.x - ox) * css, innerWidth];
@@ -493,7 +503,7 @@ function drawMenu() {
   const many = options.length > 3; menu.classList.toggle('many', many);
   menu.replaceChildren(el('header', {}, b ? nameOf(b.kind) : s.place === 'mine' ? `${GOOD[s.good][0]} in the ground` : 'Build a tower', ...(b && !MINES[b.kind] ? [pips(b.level, topLevel(b.kind))] : []), el('button', { ariaLabel: 'Close menu', onclick: () => { selected = null; updateHud(); } }, signIcon('cross', 20))),
     ...(b ? [el('p', { textContent: ABOUT[b.kind](b.level) })] : []),
-    ...options.map((o) => el('button', { className: `option${Object.keys(o.cost).length > 1 ? ' dear' : ''}`, title: o.title ?? '', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y, 12, 0.7); selected = null; updateHud(); } }, o.pic(), ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]), priceTag(o.cost, o.back))));
+    ...options.map((o) => el('button', { className: `option${Object.keys(o.cost).length > 1 ? ' dear' : ''}`, title: o.title ?? '', ariaDisabled: `${!can(o)}`, onclick: () => { if (!can(o) || !o.act()) return; if (!o.calls) { sound(o.back ? 'sell' : 'build'); play('build', s.x, s.y, 12, 0.7); } selected = null; updateHud(); } }, o.pic(), ...(many ? [el('span', { textContent: o.name }), el('small', { textContent: o.info })] : [el('span', {}, o.name, el('small', { textContent: o.info }))]), priceTag(o.cost, o.back))));
   const hidden = s.y - oy - (menu.getBoundingClientRect().top - 34) / css; // upright the menu lies at the bottom, where it can cover the spot
   if (wide < innerHeight && hidden > 0) turnTo({ ...eye, y: eye.y + hidden });
 }
@@ -506,16 +516,17 @@ function hint() {
   if (innerHeight > innerWidth * 1.2 && game.time < 25) return { text: 'Turn your phone sideways to see more of the land.' };
   const has = (f) => game.built.some((b) => b && f(b.kind));
   const top = (i, up) => [SPOTS[i].x, SPOTS[i].y - up];
-  if (!has((x) => x === 'barracks')) { const s = SPOTS.find((q) => q.place === 'tower' && !game.built[q.i] && holds(game, q.area)); return { text: 'Build a Barracks. It sends a new squad every half a minute.', at: s && top(s.i, 5) }; }
-  if (!sent) { const [x, y] = signAt(0); return ready(game).length && open(game, 0) && !game.sites[0].ours ? { text: 'Tap the swords in the smoke: one squad marches there. Each tap sends one more.', at: [x, y - 20 * mark()] } : null; }
-  if (!holds(game, 0)) return zoomed ? null : { text: fine.matches ? 'Drag to look around. The mouse wheel zooms.' : 'Drag to look around. Two fingers zoom.' }; // while the first squad marches
+  if (!has((x) => x === 'barracks')) { const s = SPOTS.find((q) => q.place === 'tower' && !game.built[q.i] && holds(game, q.area)); return { text: 'Build a Barracks. It raises a company of soldiers.', at: s && top(s.i, 5) }; }
+  if (chosen !== null && !sent) { const [x, y] = signAt(0); return { text: 'Now tap the outpost. The company marches there, and stays.', at: [x, y - 20 * mark()] }; }
+  if (!sent) { const f = flags[0]; return f ? { text: 'Tap a flag to choose a company.', at: [f.x, f.y - 12 * mark()] } : null; }
+  if (!holds(game, 0)) return zoomed ? null : { text: fine.matches ? 'Drag to look around. The mouse wheel zooms.' : 'Drag to look around. Two fingers zoom.' }; // while the first company marches
   const mine = SPOTS.find((s) => s.good === 'gold' && !game.built[s.i] && holds(game, s.area));
   if (!has((x) => TOWERS.includes(x) && x !== 'barracks')) return { text: 'The devils pass here on their way to your town. Build a tower beside this road.' };
   if (mine && !has((x) => x === 'gold')) return { text: 'There is gold in the ground here. Build a mill on it.', at: top(mine.i, 9) };
-  if (!threw && game.mana > 60 && game.devils.some((e) => e.seen)) return { text: `Your mana is full enough: use ${POWERS[powers[0]].name} on a crowd.` };
+  if (!threw && game.mana > 60 && game.companies.some(fights)) return { text: `Your mana is full enough: use ${POWERS[powers[0]].name} on a crowd.` };
   const ore = SPOTS.find((s) => s.place === 'mine' && s.good !== 'gold' && !game.built[s.i] && holds(game, s.area));
   if (ore) return { text: ore.good === 'iron' ? 'Build the furnace: Cannons need iron.' : 'Build the crane: Frost and Soul beams need crystal.', at: top(ore.i, 9) };
-  if (shut(game) === 0 && SITES.some((_, i) => isGate(i) && open(game, i))) return { text: 'Send squads to the hell gate, and build towers near it: they hurt it most.' };
+  if (shut(game) === 0 && SITES.some((_, i) => isGate(i) && open(game, i))) return { text: 'Send companies to the hell gate, and build towers near it: they hurt it most.' };
   return null;
 }
 
@@ -524,14 +535,12 @@ noTapZoom(document);
 const page = document.documentElement; const seen = window.visualViewport;
 freeWhenZoomed(page, seen); page.classList.toggle('zoomed', seen?.scale > 1.01); // it can be zoomed in from the start
 document.addEventListener('gesturestart', (event) => { if (!page.classList.contains('zoomed')) event.preventDefault(); }, { passive: false }); // an iPhone zooms the page with two fingers even where touch-action forbids it
-function order(s) {
-  const q = send(game, s);
-  selected = null;
-  if (!q) { toast('No squad is ready', 'The town and your Barracks send new ones', '#ffd23a'); sound('chip'); return; }
-  sent++; sound('horn');
-  let i = game.troops.find((t) => t.squad === q.id).to; const at = [NODES[i]];
-  for (let n = 0; n < 200; n++) { const next = NODES[i].next.reduce((a, b) => (TO[s][b] < TO[s][a] ? b : a), i); if (next === i) break; i = next; at.push(NODES[i]); }
-  marches.push({ at: at.filter((_, m) => m % 2 === 0), t: 0, life: 1.6 });
+/** Sends the chosen company to a place. */
+function go(x, y) {
+  const c = game.companies.find((o) => o.id === chosen); const to = aimAt(game, x, y); const way = c && order(game, c, x, y);
+  if (to.closed) { toast('Not yet', 'Take the land before it first', '#ffd23a'); sound('chip'); return; }
+  chosen = null; if (!way) return;
+  sent++; sound('horn'); marches.push({ at: way.filter((_, m) => m % 2 === 0), t: 0, life: 1.6 });
 }
 // Two fingers or the wheel zoom, one finger or the mouse moves the map while it is nearer, as in the game.
 const pointOf = (event) => ({ x: event.clientX / whole.css, y: event.clientY / whole.css });
@@ -567,12 +576,15 @@ view.addEventListener('click', (event) => {
   const { x, y } = placeAt(eye, lens(), pointOf(event));
   const edge = armed ? null : edges.find((o) => Math.hypot(o.x - x, o.y - y) < o.r + 8 / css); if (edge) { selected = null; glideTo(SITES[edge.site].x, SITES[edge.site].y); updateHud(); return; }
   if (armed) { if (cast(game, armed, x, y)) threw++; armed = null; updateHud(); return; }
+  const flag = flags.map((f) => ({ ...f, d: Math.hypot(f.x - x, f.y - y) })).sort((a, b) => a.d - b.d)[0];
+  if (flag?.d < Math.max(11 * mark(), 22 / css)) { choose(chosen === flag.c.id ? null : flag.c); updateHud(); return; }
+  if (chosen !== null) { const s = SITES.findIndex((_, i) => { const [u, v] = signAt(i); return game.sites[i].hp > 0 && !game.sites[i].ours && Math.hypot(u - x, v - y) < Math.max(14 * mark(), 22 / css); }); go(...(s >= 0 ? [SITES[s].x, SITES[s].y] : [x, y])); updateHud(); return; }
   const far = Math.max(12, 24 / css);
   const spots = SPOTS.filter((s) => holds(game, s.area)).map((s) => ({ i: s.i, d: Math.hypot(s.x - x, s.y - y) - (s.place === 'mine' ? 6 : 0) }));
   const signs = SITES.flatMap((s, q) => { const o = game.sites[q]; if (o.hp <= 0 || !open(game, q)) return []; const [u, v] = signAt(q); return [{ site: q, d: Math.min(o.ours ? 1e9 : Math.hypot(u - x, v - y) - 4, Math.hypot(s.x - x, s.y - y) - 10) }]; });
   const hit = [...spots, ...signs].sort((a, b) => a.d - b.d)[0];
   if (!hit || hit.d > far) selected = null;
-  else if (hit.site !== undefined) order(hit.site); else selected = hit.i === selected ? null : hit.i;
+  else if (hit.site !== undefined) { selected = null; toast('Choose a company first', 'Tap its flag, then the place', '#ffd23a'); } else selected = hit.i === selected ? null : hit.i;
   updateHud();
 });
 const SPEEDS = { normal: 1, double: 2, triple: 3 };
@@ -584,7 +596,7 @@ function pause() {
   cover('Paused', [el('div', { className: 'more' }, loud, el('button', { onclick: () => cover('Start over?', [el('p', { textContent: 'This battle is gone then.' }), el('div', { className: 'more' }, el('button', { onclick: uncover }, 'No, go on'))], 'Yes, start over', welcome) }, 'Start over'))], 'Resume', uncover);
 }
 $('pause').onclick = pause;
-addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'f') { speed = (speed % 3) + 1; updateHud(); } if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); const times = { '+': 1.25, '=': 1.25, '-': 0.8, 0: 0 }[e.key]; if (times !== undefined && !e.ctrlKey && !e.metaKey) zoomBy(times, { x: whole.w, y: whole.h }); const way = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (way) { const m = { x: whole.w, y: whole.h }; zoomBy(1, m, { x: m.x + way[0] * 70 / whole.css, y: m.y + way[1] * 70 / whole.css }); } if (e.key === 'Escape') { selected = null; armed = null; updateHud(); } });
+addEventListener('keydown', (e) => { if (covered) return; if (e.key === 'p' || e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'f') { speed = (speed % 3) + 1; updateHud(); } if (e.key === '1' || e.key === '2') arm(powers[e.key - 1]); const times = { '+': 1.25, '=': 1.25, '-': 0.8, 0: 0 }[e.key]; if (times !== undefined && !e.ctrlKey && !e.metaKey) zoomBy(times, { x: whole.w, y: whole.h }); const way = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (way) { const m = { x: whole.w, y: whole.h }; zoomBy(1, m, { x: m.x + way[0] * 70 / whole.css, y: m.y + way[1] * 70 / whole.css }); } if (e.key === 'Tab' || e.key === 'c') { e.preventDefault(); const all = game.companies.filter((c) => c.men.length); choose(all[(all.findIndex((c) => c.id === chosen) + 1) % all.length]); updateHud(); } if (e.key === 'Escape') { selected = null; armed = null; chosen = null; updateHud(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const choice = () => { // two of six powers
@@ -595,8 +607,8 @@ const choice = () => { // two of six powers
 function cover(title, kids, label, go) { covered = true; $('hud').style.visibility = 'hidden'; $('cover').hidden = false; $('cover').replaceChildren(el('h1', { textContent: title }), ...kids, el('button', { className: 'primary', onclick: go }, label)); updateHud(); }
 function uncover() { covered = false; $('hud').style.visibility = ''; $('cover').hidden = true; updateHud(); }
 function begin() {
-  game = create(Date.now() % 1e6, powers); [selected, armed, sent, threw] = [null, null, 0, 0]; [booms, dead, marches, words, ices, riders, meteors] = [[], [], [], [], [], [], []];
-  wholeMap(); glide = null; reach.fill(0); scar.fill(1); hiddenNow = '?'; heaps = new Map(); paintLand(); paintSmoke(0, true); drawPowers();
+  game = create(Date.now() % 1e6, powers); [selected, armed, sent, threw] = [null, null, 0, 0]; chosen = null; [booms, dead, marches, words, ices, riders, meteors] = [[], [], [], [], [], [], []];
+  wholeMap(); glide = null; reach.fill(0); scar.fill(1); paintLand(); drawPowers();
   uncover(); glideTo(M.town.middle[0] + 130, M.town.middle[1] - 6, NEAR());
 }
 const pickTwo = () => el('div', {}, el('h2', { textContent: 'Pick two powers' }), choice());
@@ -609,12 +621,12 @@ function finish(won) {
 drawPowers(); resize(); addEventListener('resize', resize);
 const li = (pic, words) => el('li', {}, pic, el('span', { textContent: words }));
 const welcome = () => cover('Conquest', [el('div', { id: 'intro' }, el('ul', {},
-  li(icon(38, 26, (g) => target(g, 0, 0)), 'Tap the swords in the smoke to send a squad. Take the outpost, and the land around it is yours.'),
+  li(icon(38, 17, (g) => banner(g, 1, 1, false)), 'Tap the flag of a company, then a place. It goes there and holds the road. Take an outpost, and the land around it is yours.'),
   li(kindIcon('cannon'), 'Build towers on the land you hold, close to the fight. If hell takes it back, they fall.'),
   li(kindIcon('iron'), 'Mines dig up gold, iron and crystal. Better towers need them.'),
   li(icon(38, 36, (g) => F.portal(g, 0, 0), 3), 'Shut all three hell gates. The heart of your town must not break.')), pickTwo())], 'Attack', begin);
 welcome();
-let [last, ticked, landed, smoked] = [performance.now(), 0, 0, 0];
+let [last, ticked, landed] = [performance.now(), 0, 0];
 const older = (list, dt) => list.filter((o) => (o.t += dt) < o.life);
 function run() { step(game); for (const e of game.events) SHOW[e.type]?.(e); game.events.length = 0; }
 function frame(at) {
@@ -628,11 +640,10 @@ function frame(at) {
   booms = older(booms, dt); streaks = older(streaks, dt); words = older(words, dt); marches = older(marches, dt); ices = older(ices, dt * speed); riders = older(riders, dt * speed); meteors = older(meteors, dt * speed);
   dead = dead.filter((b) => (b.t += dt) < 2.4);
   if (at - landed > 50) { if (spread(Math.min(0.12, (at - landed) / 1000))) paintLand(); landed = at; }
-  if (at - smoked > 80) { paintSmoke(Math.min(0.15, (at - smoked) / 1000)); smoked = at; }
   if (at - ticked > 120) { ticked = at; updateHud(); }
-  if (moved) { moved = false; paintLand(); paintSmoke(0); }
+  if (moved) { moved = false; paintLand(); }
   draw(Math.min(1, owed / STEP));
   requestAnimationFrame(frame);
 }
-if (new URLSearchParams(location.search).has('test')) window.battle = { get game() { return game; }, step: (n) => { for (let i = 0; i < n; i++) run(); owed = 0; }, screen: (x, y) => [(x - ox) * css, (y - oy) * css], signAt, get eye() { return { ...eye, grain }; }, get edges() { return edges.map((o) => ({ site: o.site, at: [(o.x - ox) * css, (o.y - oy) * css] })); } };
+if (new URLSearchParams(location.search).has('test')) window.battle = { get game() { return game; }, step: (n) => { for (let i = 0; i < n; i++) run(); owed = 0; }, get flags() { return flags; }, get chosen() { return chosen; }, screen: (x, y) => [(x - ox) * css, (y - oy) * css], signAt, get eye() { return { ...eye, grain }; }, get edges() { return edges.map((o) => ({ site: o.site, at: [(o.x - ox) * css, (o.y - oy) * css] })); } };
 requestAnimationFrame(frame);

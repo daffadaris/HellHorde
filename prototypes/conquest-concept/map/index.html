@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PROTOTYPE - NOT FOR PRODUCTION: a look at the map. ?mine=0,1 shows which areas are won, ?plan leaves the smoke out. -->
+<!-- PROTOTYPE - NOT FOR PRODUCTION: a look at the map. ?mine=0,1 shows which areas are won, ?plan leaves the signs out. -->
 <meta charset="utf-8"><title>Conquest: the map</title>
 <body style="margin:0;background:#1f1613"><canvas id="c" style="display:block;width:100vw"></canvas>
 <script type="module">
@@ -7,14 +7,13 @@
   import { paintUnit } from './units.js';
   import { BIG, MAP1 as M } from './layout.js';
   import { SPANS, MOVED, ROADS, ROOM, TAKEN, WATER } from './painter.js';
-  import { clouds, homeside, nearest, puffs, target } from './scene.js';
+  import { homeside, nearest, puffs, target } from './scene.js';
   import * as F from './forms.js';
   const on = (g, x, y, draw) => { g.save(); g.translate(x, y); g.scale(1 / BIG, 1 / BIG); draw(g); g.restore(); };
   const outpost = (g, x, y, ours) => on(g, x, y, (q) => F.outpost(q, 0, MOVED.outpost, !ours));
   const dig = (g, x, y, kind, built, burnt) => on(g, x, y, (q) => (built ? { gold: F.mill, iron: F.furnace, crystal: F.crane }[kind](q, 0, 0, 0) : F.deposit(q, 0, 0, kind, burnt)));
   const ask = new URLSearchParams(location.search);
   const mine = (ask.get('mine') || '').split(',').filter(Boolean).map(Number);
-  const plan = ask.has('plan');
   const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   const [hell, green] = await Promise.all([load('hell.webp'), load('green.webp')]);
   const { x0, y0, x1, y1 } = M.view; const k = 2.4; const P = M.painted;
@@ -29,13 +28,12 @@
     if (mine.length === 4) q.fillRect(-900, -900, 3000, 3000); else if (mine.length) for (const [x, y, r] of puffs(mine)) { q.beginPath(); q.ellipse(x, y, r + 12, r + 10, 0, 0, 7); q.fill(); }
     q.globalCompositeOperation = 'source-in'; q.drawImage(green, ...A); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
   }
-  const seen = (x, y) => plan || homeside(x, y) || mine.includes(nearest(x, y));
   M.bridges.forEach(([x, y], i) => on(g, x, y, (q) => F.bridge(q, 0, 0, SPANS[i], !(i === 1 ? mine.includes(1) || mine.includes(3) : mine.includes([0, 0, 2][i])))));
   const things = [];
-  for (const [x, y] of [...M.spots, ...M.town.spots]) if (seen(x, y)) things.push([y - 8, () => on(g, x, y, (q) => F.plot(q, 0, 0, !homeside(x, y) && !mine.includes(nearest(x, y))))]);
-  M.areas.forEach((a, i) => { if (seen(...a.outpost)) things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i))]); });
-  M.areas.forEach((a, i) => { if (a.gate !== null && (plan || mine.includes(i))) { const [x, y] = M.gates[a.gate]; things.push([y, () => on(g, x, y, (q) => (mine.includes(i) ? F.sealed(q, 0, MOVED.gate) : F.portal(q, 0, MOVED.gate, 0)))]); } });
-  M.mines.forEach(([kind, x, y], i) => { if (seen(x, y)) things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)))]); });
+  for (const [x, y] of [...M.spots, ...M.town.spots]) things.push([y - 8, () => on(g, x, y, (q) => F.plot(q, 0, 0, !homeside(x, y) && !mine.includes(nearest(x, y))))]);
+  M.areas.forEach((a, i) => { things.push([a.outpost[1], () => outpost(g, ...a.outpost, mine.includes(i))]); });
+  M.areas.forEach((a, i) => { if (a.gate !== null) { const [x, y] = M.gates[a.gate]; things.push([y, () => on(g, x, y, (q) => (mine.includes(i) ? F.sealed(q, 0, MOVED.gate) : F.portal(q, 0, MOVED.gate, 0)))]); } });
+  M.mines.forEach(([kind, x, y], i) => { things.push([y, () => dig(g, x, y, kind, mine.length === 4 || (mine.length > 0 && i === 0), !mine.includes(nearest(x, y)))]); });
   if (ask.has('horde')) { // a crowd, to see how it fills the ground
     const way = ROADS[0].filter(([x]) => x > 470); const kinds = ['imp', 'imp', 'imp', 'mite', 'hound', 'raider', 'brute', 'shaman'];
     for (let i = 0; i < 260; i++) {
@@ -45,9 +43,8 @@
     }
   }
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());
-  if (!plan) {
+  if (!ask.has('plan')) {
     const hidden = [0, 1, 2, 3].filter((i) => !mine.includes(i));
-    if (hidden.length) clouds(g, puffs(hidden), hidden);
     for (const i of !mine.length ? [0] : hidden.filter((i) => i !== 3 || mine.includes(1) || mine.includes(2))) target(g, M.areas[i].outpost[0], M.areas[i].outpost[1]);
   }
   document.title = 'done';

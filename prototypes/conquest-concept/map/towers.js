@@ -18,7 +18,7 @@ const BASE = {
   barracks(g, level) { // a guardhouse under a giant's helmet
     const [cap, rim] = [['#9a6a42', '#8f9bb0', '#b9c4d4'][level - 1], ['#6a4426', '#667084', BRASS][level - 1]];
     castRound(g, 0, 0, 15.5, 15);
-    for (const s of [-1, 1]) { // spears in a rack, and the doorstep where a squad comes out
+    for (const s of [-1, 1]) { // spears in a rack, and the doorstep where soldiers come out
       for (let i = 0; i < 3; i++) { const x = s * (13.6 + i * 1.5); line(g, [[x, 3], [x + s * 0.8, 14.4]], 1.3); line(g, [[x, 3], [x + s * 0.8, 14.4]], 0.65, '#b98a58'); ink(g, shape([x + s * 0.8 - 1.1, 13.6], [x + s * 0.8 + 1.1, 13.6], [x + s * 0.9, 17]), STEEL[level - 1], 0.4); }
     }
     ink(g, shape([-5, 11], [5, 11], [5.6, 19], [-5.6, 19]), STONE.pale, 0.8); for (const y of [13.6, 16.2]) line(g, [[-5.2, y], [5.2, y]], 0.5, darker(STONE.dark, 0.2));

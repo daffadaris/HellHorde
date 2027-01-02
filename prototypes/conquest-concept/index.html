@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>HellHorde: Conquest</title>
-<meta name="claude:search" content="A playable tower defense prototype in a storybook comic look. Squads march into the smoke and take the land area by area, the player builds towers and mines on it, and three gates of hell have to be shut. Real-time strategy, conquest, tug of war.">
+<meta name="claude:search" content="A playable tower defense prototype in a storybook comic look. Companies march out and take the land area by area, the player builds towers and mines on it, and three gates of hell have to be shut. Real-time strategy, conquest, tug of war.">
 <style>
   @font-face { font-family: Bangers; src: url(../../assets/bangers.woff2) format("woff2"); font-display: block; }
   :root { --ink: #1f1613; --line: #7c7c82; --text: #fff; --dim: #d9ccbd; --gold: #ffd23a; --title: Bangers, "Arial Narrow", Impact, sans-serif;
@@ -69,13 +69,18 @@
   #powers button { position: relative; flex-direction: column; gap: 0; width: 74px; height: 74px; padding: 0; overflow: hidden; }
   #powers small { font: 400 13px/1 var(--title); letter-spacing: .4px; margin-top: -3px; }
   #powers i { position: absolute; inset: 0 0 auto 0; background: #120b0bb8; pointer-events: none; }
+  #companies { position: fixed; right: var(--right); top: calc(var(--top) + 54px); bottom: var(--bottom); display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; }
+  #companies button { width: 46px; min-width: 46px; height: 44px; min-height: 44px; padding: 0; border-width: 6px; pointer-events: auto; }
+  #companies .fights canvas { animation: fight .5s ease-in-out infinite alternate; }
+  @keyframes fight { to { transform: translateY(-2px) rotate(4deg); } }
+  body:has(#menu.right:not([hidden])) #companies { visibility: hidden; }
   #intro { display: flex; gap: 22px; align-items: center; }
   h2 { margin: 0 0 6px; font: 400 20px/1 var(--title); color: var(--gold); letter-spacing: 1px; text-shadow: var(--rim); }
   #choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   #choice button { flex-direction: column; gap: 2px; font-size: 15px; padding: 0; min-width: 92px; white-space: nowrap; }
   #choice button[aria-pressed=false] { filter: brightness(.72); }
   @media (max-height: 460px) and (min-aspect-ratio: 1/1) { body:has(#menu.left:not([hidden])) #powers { visibility: hidden; } #powers { flex-direction: column; } #powers button { width: 64px; height: 64px; } #cover h1 { font-size: 40px; } #cover { gap: 8px; } #cover ul { gap: 3px; } #cover li { font-size: 13.5px; } }
-  @media (max-aspect-ratio: 1/1) { #intro { flex-direction: column; gap: 12px; } #menu, #menu.left, #menu.right { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; z-index: 1; } body #hint { bottom: calc(var(--bottom) + 84px); } body #toast { top: calc(var(--top) + 114px); font-size: 22px; } }
+  @media (max-aspect-ratio: 1/1) { #intro { flex-direction: column; gap: 12px; } #menu, #menu.left, #menu.right { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; z-index: 1; } body #hint { bottom: calc(var(--bottom) + 84px); } body #companies { top: calc(var(--top) + 104px); } body #toast { top: calc(var(--top) + 114px); font-size: 22px; } }
   @media (max-width: 720px) and (min-aspect-ratio: 1/1) { #intro { gap: 14px; } #choice button { min-width: 74px; font-size: 13px; } #cover li { font-size: 12.5px; gap: 8px; } #menu { width: min(50vw, 330px); } }
   .option[aria-disabled=true] { color: #b5a59c; border-image-source: var(--off); cursor: default; } .option[aria-disabled=true] > canvas { filter: saturate(.5) brightness(.75); }
   @media (max-height: 420px) { #menu { gap: 1px; } #menu header { min-height: 40px; } #menu small, #menu p { font-size: 12px; line-height: 1.1; } }
@@ -109,7 +114,7 @@
   @media (max-width: 385px) { .bar { width: 72px; } }
   @media (max-width: 360px) { #purse { gap: 3px; padding: 0 5px 0 3px; } #gold, .good b { font-size: 17px; } #purse canvas { zoom: .75; } .good { margin: 0; } #hud { padding-inline: 4px; } }
   @media (min-width: 1200px) and (min-height: 640px) { #hud, #menu, #hint, #toast, #cover > * { zoom: 1.3; } }
-  @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #toast, #companies .fights canvas { animation: none; } }
 </style>
 </head>
 <body>
@@ -125,6 +130,7 @@
   <div id="time" role="group" aria-label="Time"><button id="pause" aria-label="Pause" data-sign="pause 22"></button><button id="normal" aria-label="Normal speed" data-sign="play 22"></button><button id="double" aria-label="Double speed" data-sign="fast 22"></button><button id="triple" aria-label="Triple speed" data-sign="faster 22"></button></div>
 </div>
 <div id="powers" hidden></div>
+<div id="companies" role="group" aria-label="Companies" hidden></div>
 <div id="menu" hidden></div>
 <div id="hint" class="plaque" hidden></div>
 <div id="toast" class="plaque" role="status" hidden></div>
